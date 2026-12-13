@@ -26,9 +26,6 @@ local ruleCommands = {
 		if not rule then return ns.print("Rule not added: %s.", problem) end
 		table.insert(ns.db.rules, rule)
 		showMatches(#ns.db.rules, Rules.preview()[#ns.db.rules])
-		if rule.action == "bank" or rule.action == "mail" then
-			ns.print("This version cannot carry out %s rules yet.", rule.action)
-		end
 	end,
 	remove = function(text)
 		local number = ruleNumber(text)
@@ -53,25 +50,108 @@ local function ruleHelp()
 	ns.print("/bb rule list - show the rules; the first match wins")
 	ns.print("/bb rule preview - show what each rule matches now")
 	ns.print("/bb rule add <action> <conditions>, remove <number>, move <from> <to>")
-	ns.print("Actions: never, keep <number>, bank, mail <name>")
+	ns.print("Actions: never, keep <number>, bank, guild tab <number>, fetch <number> tab <number>, mail <name>")
+	ns.print("bank, guild and mail can be followed by keep <number>: all but this number")
 	ns.print("Conditions: item, quality, type, subtype, level, name, bind, price")
 	ns.print('Example: /bb rule add bank quality<=white type=Armor level<100 name="old"')
 end
 
+-- what to do at a place ------------------------------------------------------
+-- These commands can be used anywhere. They only save a rule, which is carried out
+-- at the next visit, or right now if the player is already there. Then it is
+-- removed, unless the command says "always".
+
+-- Splits "<item link> 20 tab 2 keep 5 always" into its parts, in any order. Returns nil
+-- if there is not exactly one link or something is left over.
+local function read(text)
+	local rest, links = text:gsub("|c%x+|Hitem:.-|h.-|h|r", " ")
+	if links ~= 1 then return end
+	local parts = { id = tonumber(text:match("|Hitem:(%d+)")) }
+	rest = " " .. rest:lower() .. " "
+	for _, name in ipairs({ "keep", "tab" }) do
+		rest = rest:gsub(" " .. name .. "%s+(%d+) ", function(number) parts[name] = tonumber(number) return " " end, 1)
+	end
+	parts.once = true
+	rest = rest:gsub(" always ", function() parts.once = nil return " " end, 1)
+	if parts.once then rest = rest:gsub(" once ", " ", 1) end -- allowed, but not needed
+	rest = rest:gsub(" (%d+) ", function(number) parts.number = tonumber(number) return " " end, 1)
+	if rest:find("%S") or parts.tab == 0 then return end
+	return parts
+end
+
+local function save(kind, rule, parts)
+	rule.once = parts.once
+	local removed = Rules.setForItem(rule, parts.id)
+	if removed then ns.print("Replaced: %s", Rules.text(removed)) end
+	showMatches(1, Rules.preview()[1])
+	ns.Visit.again(kind)
+end
+
+local function vendorCommand(text)
+	local verb, rest = text:match("^(%S*)%s*(.*)$")
+	local parts = read(rest)
+	if verb:lower() ~= "sell" or not parts or parts.number or parts.tab then
+		return ns.print("/bb vendor sell <item link> [keep <number>] [always] - sell this item at the next vendor, all but this number")
+	end
+	save("vendor", { action = "sell", keep = parts.keep }, parts)
+end
+
+local function bankCommand(text)
+	local verb, rest = text:match("^(%S*)%s*(.*)$")
+	local parts = read(rest)
+	verb = verb:lower()
+	if parts and not parts.tab and verb == "deposit" and not parts.number then
+		save("bank", { action = "bank", keep = parts.keep }, parts)
+	elseif parts and not parts.tab and verb == "withdraw" and parts.number and not parts.keep then
+		save("bank", { action = "keep", keep = parts.number }, parts)
+	else
+		ns.print("/bb bank deposit <item link> [keep <number>] [always] - put this item in the bank, all but this number")
+		ns.print("/bb bank withdraw <item link> <number> [always] - have this number in the bags: fetch what is missing, put away what is more")
+	end
+end
+
+local function guildCommand(text)
+	local verb, rest = text:match("^(%S*)%s*(.*)$")
+	local parts = read(rest)
+	verb = verb:lower()
+	local tab = parts and parts.tab or ns.guildOpen and GetCurrentGuildBankTab() or 1
+	if parts and verb == "deposit" and not parts.number then
+		save("guild", { action = "guild", tab = tab, keep = parts.keep }, parts)
+	elseif parts and verb == "withdraw" and parts.number and not parts.keep then
+		save("guild", { action = "fetch", tab = tab, keep = parts.number }, parts)
+	else
+		ns.print("/bb guild deposit <item link> [tab <number>] [keep <number>] [always] - put this item in the guild bank")
+		ns.print("/bb guild withdraw <item link> <number> [tab <number>] [always] - fetch what is missing to carry this number")
+		ns.print("Without a tab: the open one, or the first")
+	end
+end
+
+local function mailCommand(text)
+	local to, rest = text:match("^([^%s|=<>~]+)%s+(.*)$")
+	local parts = to and read(rest)
+	if not parts or parts.number or parts.tab then
+		return ns.print("/bb mail <name> <item link> [keep <number>] [always] - mail this item at the next mailbox, after asking")
+	end
+	save("mail", { action = "mail", to = to, keep = parts.keep }, parts)
+end
+
+local function stop()
+	local visit, transfer, mail = ns.Visit.stop(), ns.Transfer.stop(), ns.Mail.stop()
+	if ns.Sort.active() or not (visit or transfer or mail) then ns.Sort.stop() end
+end
+
 local commands = {
 	sort = function() ns.Sort.start() end,
-	stop = function() if not ns.Guild.stop() then ns.Sort.stop() end end,
-	guild = function(text) ns.Guild.command(text) end,
+	stop = stop,
+	bank = bankCommand,
+	guild = guildCommand,
+	vendor = vendorCommand,
+	mail = mailCommand,
 	button = function() ns.toggleButton() end,
 	rule = function(text)
 		local name, rest = text:match("^(%S*)%s*(.-)%s*$")
 		local command = ruleCommands[name:lower()]
 		if command then command(rest) else ruleHelp() end
-	end,
-	vendor = function(text)
-		local name, rest = text:match("^(%S*)%s*(.*)$")
-		if name:lower() == "sell" then return ns.Vendor.sell(rest) end
-		ns.print("/bb vendor sell <item link> - sell all stacks of this item to the open vendor")
 	end,
 	history = function(text)
 		text = text:lower()
@@ -95,9 +175,9 @@ SlashCmdList.BAGBRAIN = function(text)
 	if command then return command(rest) end
 	ns.print("/bb sort - sort the bags, or the bank while it is open")
 	ns.print("/bb stop - stop sorting or moving items")
-	ns.print("/bb rule - what to do with which items")
-	ns.print("/bb vendor sell <item link> - sell this item to the open vendor")
-	ns.print("/bb guild - deposit in or withdraw from the guild bank")
+	ns.print("/bb bank, /bb guild, /bb vendor, /bb mail - what happens with an item when you get there")
+	ns.print("    one time only; with always at the end: at every visit")
+	ns.print("/bb rule - show, remove and reorder these rules, add some for groups of items")
 	ns.print("/bb history - what BagBrAIn has recorded")
 	ns.print("/bb button - show or hide the button")
 end

@@ -105,13 +105,13 @@ hook("DeleteCursorItem", function()
 end)
 
 -- vendor --------------------------------------------------------------------
--- Everything sold since login: { id, count, entry }. The entry is missing if
--- recording was off. Needed to find the right one when it is bought back.
+-- Everything sold since login: { id, count, entry }. The entry is missing for
+-- sales by rule and if recording was off. Needed to find the right one when it is bought back.
 local sales = {}
+function History.sold(id, count, entry) table.insert(sales, { id = id, count = count, entry = entry }) end
 
 local function soldByHand(item)
-	local entry = add(item.info.id, "sell", item.count, item.features)
-	table.insert(sales, { id = item.info.id, count = item.count, entry = entry })
+	History.sold(item.info.id, item.count, add(item.info.id, "sell", item.count, item.features))
 end
 hook("PickupMerchantItem", function()
 	if held and not CursorHasItem() then watch(held, soldByHand) end
@@ -196,8 +196,10 @@ local function count(bags)
 end
 
 local atOpen, latest, stale
+local byRule = {} -- item ID -> how many BagBrAIn has deposited by rule, less those withdrawn
+function History.bankedByRule(id, n) byRule[id] = (byRule[id] or 0) + n end
 local function countBoth() return { bags = count(ns.BAGS), bank = count(ns.BANK) } end
-ns.on("BANKFRAME_OPENED", function() atOpen = countBoth(); latest, stale = atOpen, false end)
+ns.on("BANKFRAME_OPENED", function() atOpen = countBoth(); wipe(byRule); latest, stale = atOpen, false end)
 local function bankChanged() stale = true end
 ns.on("BAG_UPDATE", bankChanged)
 ns.on("PLAYERBANKSLOTS_CHANGED", bankChanged)
@@ -206,7 +208,7 @@ ns.on("BANKFRAME_CLOSED", function()
 	for id, now in pairs(latest.bank.counts) do
 		local deposited = now - (atOpen.bank.counts[id] or 0)
 		local taken = (atOpen.bags.counts[id] or 0) - (latest.bags.counts[id] or 0)
-		local n = math.min(deposited, taken)
+		local n = math.min(deposited, taken) - (byRule[id] or 0)
 		if n > 0 then add(id, "bank", n, describe(latest.bank.infos[id])) end
 	end
 	atOpen, latest = nil, nil

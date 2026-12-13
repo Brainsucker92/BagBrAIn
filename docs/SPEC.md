@@ -6,7 +6,9 @@ with items no rule covers.
 
 ## Principles
 
-1. **The player decides.** Rules act, the AI only recommends.
+1. **The player decides.** The player specifies what happens at the bank, guild
+   bank, vendor and mailbox. Visiting one of them carries it out. The AI only
+   recommends.
 2. **Nothing irreversible without a confirmation.** BagBrAIn never destroys items.
 3. **Honest status.** "Done" is reported only after the server has confirmed.
 4. **Local data.** Everything stays in the addon's saved variables.
@@ -15,9 +17,8 @@ with items no rule covers.
 
 | Version | Content |
 |---|---|
-| 0.1 | Sorting, rule list, selling and guild bank on command, recording the player's choices |
-| 0.2 | Bank deposit and withdrawal |
-| 0.3 | Mailing |
+| 0.1 | Sorting, rules, vendor, bank, guild bank, recording the player's choices |
+| 0.2 | Mailing |
 | 0.4 | Recommendations |
 
 ## Sorting (0.1)
@@ -57,44 +58,67 @@ with items no rule covers.
 - One ordered list, first match wins.
 - Conditions: item, quality, type/subtype, item level, name contains, bind type,
   vendor price. All conditions of a rule must match.
-- Actions: never touch, keep (with a number to carry), bank, mail to X. There
-  are no rules for selling.
+- Actions:
+  - never touch
+  - keep: stays in the bags. With a number to carry, the bank takes what is more
+    and gives what is missing.
+  - sell, bank, guild bank (tab), mail to X. With "keep n" all but this number.
+  - fetch n (tab): the guild bank gives what is missing to carry this number.
+- "Sell" is possible only for single items that the player has named, never for a
+  group such as all grey items.
+- Commands for a single item (`/bb bank`, `guild`, `vendor`, `mail`) work anywhere.
+  They put the rule first and replace the previous one for this item. If the
+  player is already at the place, it is carried out at once.
+- Such a command is carried out once: the rule is removed when nothing is left to
+  do. If something is left (bank full, window closed), or the player does not have
+  the item yet, it stays for the next visit. With `always` at the end the rule is
+  permanent. A one-time rule goes in front of a permanent one for the same item,
+  which applies again afterwards.
+- Rules added with `/bb rule add` are permanent.
+- The rules are carried out half a second after the window has opened. `/bb stop`
+  ends it. If there is nothing to do, nothing is printed.
 - Preview: list the items each rule matches right now, without acting.
 - Built in, always first: quest items, equipped items, items in equipment sets
-  and the hearthstone are never sold or mailed.
+  and the hearthstone are never sold, mailed or put in a bank. Bound items are not mailed or put
+  in the guild bank.
 
 ## Vendor (0.1)
 
-- Never sells anything by itself, not even grey items. The player names the item:
-  `/bb vendor sell <item link>` sells all its stacks to the open vendor.
-- Refuses protected items and items with a "never touch" or "keep" rule.
-- At most 12 stacks per visit, so everything can still be bought back.
+- `/bb vendor sell <item link> [keep <number>]`
+- Whole stacks only, at most 12 per visit, so everything can still be bought back.
 - Prints what was sold and the money earned. Never sells items without a price.
+
+## Bank (0.1)
+
+- `/bb bank deposit <item link> [keep <number>]`
+- `/bb bank withdraw <item link> <number>`: have this number in the bags
+- Deposits first, then withdraws. Numbers count for each kind of item.
+- Fills existing stacks first. Reports items that did not fit.
+- Different items move at the same time, the stacks of one item one after the other.
 
 ## Guild bank (0.1)
 
-- Only on command, only the tab that is open, one kind of item at a time:
-  - `/bb guild deposit <item link> [number]`, without a number everything
-  - `/bb guild withdraw <item link> [number or all]`, without a number one stack
-- Refuses to deposit bound and protected items and items with a "never touch" or
-  "keep" rule. Respects the permissions of the tab and the daily limit.
-- One move at a time, the next one only after the server has confirmed. Uses as
-  few moves as possible, because every withdrawal counts against the limit.
-- Never drops an item where it does not fit completely, so nothing is swapped.
-- Says how many were moved and why it stopped. Not recorded in the history.
+- `/bb guild deposit <item link> [tab <number>] [keep <number>]`
+- `/bb guild withdraw <item link> <number> [tab <number>]`
+- Without a tab: the one that is open, otherwise the first.
+- Opens only the tabs that are needed. Moves nothing before the server has sent the
+  tab: until then it looks empty, and a dropped item could push another one out.
+- Respects the permissions of the tab and the daily limit. Uses as few moves as
+  possible, because every withdrawal counts against the limit.
+- One move at a time, the next one only after the server has confirmed.
+- Never drops an item where it does not fit completely.
 
-## Bank (0.2)
+## Mail (0.2)
 
-- Deposits by rule; withdraws to reach the number to carry, e.g. 20 potions.
-- Fills existing stacks first. Reports items that did not fit.
-
-## Mail (0.3)
-
-- Groups items by recipient, up to 12 attachments per mail.
-- Shows recipient, items and postage, and asks before sending. Sent mail cannot
-  be recalled.
+- `/bb mail <name> <item link> [keep <number>]`
+- Groups items by recipient, up to 12 attachments per mail, whole stacks only.
+- Shows recipients, items and postage, and asks once per visit before sending. Sent
+  mail cannot be recalled.
+- Sends only what is still in the same slot as when the player agreed.
+- Does not touch a mail the player is writing.
 - Skips soulbound and conjured items. Sends the next mail only after the server
   has confirmed the previous one. Never mails to the current character.
+- After a missing answer it stops and does not send again.
 
 ## Learning (recording from 0.1, recommendations in 0.4)
 
@@ -103,7 +127,7 @@ with items no rule covers.
 | Player does | Label |
 |---|---|
 | destroys an item | trash |
-| sells it to a vendor, by hand or with `/bb vendor sell` | sell |
+| sells it to a vendor by hand | sell |
 | mails it by hand | mail + recipient |
 | deposits it and leaves it in the bank | bank |
 | carries it for a long time, or uses it | keep |
@@ -160,4 +184,5 @@ Ship the network only if it beats both.
 - Whether the tooltip shows how an item is bound and what the class cannot use
   (red text) in the client's language.
 - Guild bank: whether the open tab is updated by itself after each move, and
-  whether the client rejects an item that must not be deposited.
+  whether GUILDBANKBAGSLOTS_CHANGED comes after every query, also for empty tabs.
+- Mail: whether items can be attached while the inbox is shown.

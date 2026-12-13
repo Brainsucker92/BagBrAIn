@@ -23,6 +23,7 @@ function Sim.reset()
 	bags, queue, frames, cursor, sold, attached, originals = {}, {}, {}, nil, {}, {}, {}
 	Sim.messages, Sim.equipped, Sim.sets, Sim.actions, Sim.sentMail = {}, {}, {}, {}, {}
 	Sim.guildOpen, Sim.guildTabs, Sim.guildTab, Sim.guildQueries = false, {}, 1, 0
+	Sim.popup, Sim.purse, Sim.mailMoney = nil, 100000, 0
 	Sim.inCombat, Sim.targeting, Sim.mailFails = false, false, false
 	Sim.updateDelay = nil -- seconds between the updates of the two slots of a move
 	Sim.onRequest = nil -- called with every request, returns true to have the server ignore it
@@ -330,34 +331,71 @@ function BuybackItem(i)
 end
 
 -- mail: the attachments leave the bags once the mail has been accepted
-function ClickSendMailItemButton(i) if cursor and not attached[i] then attached[i] = cursor; cursor = nil end end
+function ClickSendMailItemButton(i)
+	if not cursor or attached[i] then return end
+	local d = items[bags[cursor[1]][cursor[2]].id]
+	if d.bind == ITEM_SOULBOUND or d.conjured then return end -- stays on the cursor
+	attached[i] = cursor; cursor = nil
+	Sim.fire("MAIL_SEND_INFO_UPDATE")
+end
+function ClearSendMail()
+	for _, a in pairs(attached) do bags[a[1]][a[2]].locked = nil end
+	attached = {}
+end
+function GetSendMailMoney() return Sim.mailMoney end
+function GetSendMailCOD() return 0 end
+function GetMoney() return Sim.purse end
+StaticPopupDialogs = {}
+function StaticPopup_Show(which, text)
+	if Sim.popup and Sim.popup.which == which then StaticPopupDialogs[which].OnCancel() end -- counts as an answer
+	Sim.popup = { which = which, text = StaticPopupDialogs[which].text:format(text) }
+end
+function StaticPopup_Hide(which) if Sim.popup and Sim.popup.which == which then Sim.popup = nil end end
+function Sim.answer(yes)
+	local dialog = StaticPopupDialogs[assert(Sim.popup, "no popup").which]
+	Sim.popup = nil
+	if yes then dialog.OnAccept() else dialog.OnCancel() end
+end
 local function attachment(i) local a = attached[i]; return a and bags[a[1]][a[2]] end
 function GetSendMailItemLink(i) local a = attachment(i); return a and linkOf(a.id, a.extra) end
 function GetSendMailItem(i) local a = attachment(i); if a then return items[a.id].name, "", a.count, items[a.id].quality or 1 end end
-function SendMail(to)
+function SendMail(to, subject)
 	local fails = Sim.mailFails
 	send({ answer = function()
 		if fails then return Sim.fire("MAIL_FAILED") end
-		for _, a in pairs(attached) do bags[a[1]][a[2]] = nil end
+		local n = 0
+		for _, a in pairs(attached) do bags[a[1]][a[2]] = nil; n = n + 1 end
 		attached = {}
-		table.insert(Sim.sentMail, to)
+		table.insert(Sim.sentMail, { to = to, subject = subject, count = n })
+		Sim.purse = Sim.purse - 30 * n
 		Sim.fire("MAIL_SEND_SUCCESS"); Sim.fire("BAG_UPDATE", 0)
 	end })
 end
 
 -- guild bank
--- tab: canDeposit, remaining (withdrawals today, -1 = no limit), hidden
+-- tab: canDeposit, remaining (withdrawals today, -1 = no limit), hidden,
+-- silent (the server does not answer queries). The contents of a tab are unknown
+-- to the client until it has asked for them; until then it looks empty.
 function Sim.setGuildTab(tab, def) Sim.guildTabs[tab] = def; bags[GUILD + tab] = { size = 98, family = 0 } end
 function Sim.openGuildBank() Sim.guildOpen = true; Sim.fire("GUILDBANKFRAME_OPENED") end
-function Sim.closeGuildBank() Sim.guildOpen = false; Sim.fire("GUILDBANKFRAME_CLOSED") end
+function Sim.closeGuildBank() Sim.guildOpen = false; for _, t in ipairs(Sim.guildTabs) do t.loaded = nil end; Sim.fire("GUILDBANKFRAME_CLOSED") end
 function GetNumGuildBankTabs() return #Sim.guildTabs end
 function GetCurrentGuildBankTab() return Sim.guildTab end
-function QueryGuildBankTab() Sim.guildQueries = Sim.guildQueries + 1 end
+function SetCurrentGuildBankTab(tab) Sim.guildTab = tab end
+function QueryGuildBankTab(tab)
+	Sim.guildQueries = Sim.guildQueries + 1
+	local t = Sim.guildTabs[tab]
+	if t.silent then return end
+	local answer = { at = Sim.now + Sim.latency, answer = function() if Sim.guildOpen then t.loaded = true; Sim.fire("GUILDBANKBAGSLOTS_CHANGED") end end }
+	local i = 1
+	while queue[i] and queue[i].at <= answer.at do i = i + 1 end
+	table.insert(queue, i, answer)
+end
 function GetGuildBankTabInfo(tab)
 	local t = Sim.guildTabs[tab]
 	if t then return "Tab", "", not t.hidden and 1 or nil, t.canDeposit and 1 or nil, t.remaining, t.remaining end
 end
-local function guildItem(tab, slot) return Sim.guildOpen and bags[GUILD + tab][slot] end
+local function guildItem(tab, slot) return Sim.guildOpen and Sim.guildTabs[tab].loaded and bags[GUILD + tab][slot] end
 function GetGuildBankItemLink(tab, slot) local i = guildItem(tab, slot); if i then return linkOf(i.id, i.extra) end end
 function GetGuildBankItemInfo(tab, slot)
 	local i = guildItem(tab, slot)
@@ -379,6 +417,8 @@ function SplitGuildBankItem(tab, slot, count) if not cursor and Sim.guildOpen th
 
 function Sim.openBank() Sim.bankOpen = true; Sim.fire("BANKFRAME_OPENED") end
 function Sim.closeBank() Sim.bankOpen = false; Sim.fire("BANKFRAME_CLOSED") end
+function Sim.openMail() Sim.fire("MAIL_SHOW") end
+function Sim.closeMail() ClearSendMail(); Sim.fire("MAIL_CLOSED") end
 function Sim.openMerchant() Sim.merchantOpen = true; Sim.fire("MERCHANT_SHOW") end
 function Sim.closeMerchant() Sim.merchantOpen = false; Sim.fire("MERCHANT_CLOSED") end
 

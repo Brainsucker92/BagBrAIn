@@ -99,6 +99,11 @@ end
 
 local function step()
 	local now = GetTime()
+	-- Selling or a transfer is still changing the bags: look when that is over.
+	if #job.pending == 0 and (ns.Vendor.busy() or ns.Transfer.busy() or ns.Mail.busy()) then
+		job.progress = now
+		return
+	end
 	local slots, content, locked = scan(job.bags)
 	if not slots then
 		if now - job.progress > STUCK then finish("Sorting stopped: the game has no data for %s yet.", content) end
@@ -117,7 +122,7 @@ local function step()
 	-- Waiting for the player is not being stuck. An item or spell on the cursor
 	-- would be used on the slot we click, so never act while there is one.
 	local combat = ns.inCombat or InCombatLockdown()
-	if combat or CursorHasItem() or GetCursorInfo() or SpellIsTargeting() or ns.Vendor.busy() or ns.Guild.busy() then
+	if combat or CursorHasItem() or GetCursorInfo() or SpellIsTargeting() then
 		if combat and not job.paused then
 			job.paused = true
 			ns.print("Sorting pauses until the fight is over.")

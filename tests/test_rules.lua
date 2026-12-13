@@ -22,7 +22,12 @@ local function setup(db)
 	Sim.setBag(0, 16)
 	load()
 end
-local function bb(text) Sim.messages = {}; SlashCmdList.BAGBRAIN(text) end
+-- The rules in these tests are permanent unless the text says once.
+local function bb(text)
+	Sim.messages = {}
+	local place = text:match("^bank ") or text:match("^guild ") or text:match("^vendor ") or text:match("^mail ")
+	SlashCmdList.BAGBRAIN(place and not text:find(" once$") and text .. " always" or text)
+end
 local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
 local function settle(seconds) local stop = Sim.now + (seconds or 1); Sim.run(function() return Sim.now >= stop end) end
 local function link(id) return (select(2, GetItemInfo(id))) end
@@ -32,12 +37,13 @@ local function last() return history[#history] or {} end
 setup()
 local function parse(text) local rule, problem = ns.Rules.parse(text); return rule and ns.Rules.text(rule) or problem end
 check("no rules at first", #ns.db.rules, 0)
-check("no rules for selling", parse("sell quality=grey"):find("/bb vendor sell", 1, true) ~= nil, true)
+check("guild", parse("guild tab 2 keep 5 type=Cloth"), "guild tab 2 keep 5 type=cloth"); check("guild, first tab", parse("guild type=Cloth"), "guild tab 1 type=cloth")
+check("fetch", parse("fetch 20 tab 3 item=6"), "fetch 20 tab 3 item=" .. link(6)); check("mail, keep", parse("mail Bob keep 5 item=2"), "mail Bob keep 5 item=" .. link(2)); check("bank, keep", parse("bank keep 5 type=Cloth"), "bank keep 5 type=cloth")
 check("link", parse("keep 20 item=" .. link(6)), "keep 20 item=" .. link(6))
 check("quotes, operators", parse('bank type="Trade Goods" quality <= green level<100 price>=1g20s'), 'bank type="trade goods" quality<=green level<100 price>=12000c')
 check("mail", parse("mail Bankalt subtype=Cloth"), "mail Bankalt subtype=cloth")
 check("never", parse("never name~sword"), "never name=sword")
-for _, bad in ipairs({ "", "burn quality=grey", "bank", "mail type=Cloth", "bank colour=red", "bank quality=shiny", "bank type<Armor",
+for _, bad in ipairs({ "", "burn quality=grey", "sell quality=grey", "sell item=1 quality=grey", "fetch item=1", "guild tab 0 item=1", "bank", "mail type=Cloth", "bank colour=red", "bank quality=shiny", "bank type<Armor",
 	"bank price=1x", "bank bind=tight", 'bank name=""', "bank quality=grey nonsense", "bank level=" }) do
 	check("rejected: " .. bad, (ns.Rules.parse(bad)), nil)
 end
@@ -59,7 +65,7 @@ end
 setup() -- commands; the list is saved
 bb("rule add bank quality=grey"); bb("rule add keep name=rat"); check("appended", #ns.db.rules, 2)
 bb("rule move 2 1"); check("moved", ns.db.rules[1].action, "keep")
-bb("rule add mail Bob item=2"); check("not yet", said("cannot carry out mail"), true)
+bb("rule add mail Bob item=2")
 bb("rule remove 9"); check("unknown number", said("no rule 9"), true); check("still three", #ns.db.rules, 3)
 local db = BagBrAInDB; setup(db); check("saved list", #ns.db.rules, 3)
 bb("rule remove 1"); bb("rule remove 1"); bb("rule remove 1"); db = BagBrAInDB
@@ -72,50 +78,44 @@ check("lists match", said("[Rat Tail]|h|r x3"), true); check("names protection",
 check("nothing done", Sim.stats.requests, 0); check("cursor", CursorHasItem(), nil)
 
 -- vendor --------------------------------------------------------------------
-local function sell(id) bb("vendor sell " .. link(id)) end
+local function visit() Sim.messages = {}; Sim.openMerchant(); settle(2) end
+local function sell(id, more) bb("vendor sell " .. link(id) .. " " .. (more or "")) end
 
-setup() -- nothing is sold by itself
-for slot = 1, 5 do Sim.put(0, slot, slot) end
-Sim.openMerchant(); settle(3); check("nothing sold", Sim.stats.requests, 0)
+setup() -- only items the player has named, greys are not sold as a group
+for slot = 1, 5 do Sim.put(0, slot, slot) end; visit(); check("nothing sold", Sim.stats.requests, 0); check("silent", #Sim.messages, 0)
+bb("rule add sell quality=grey"); check("no groups", said("only single items"), true); check("no rule", #ns.db.rules, 0)
 
-setup() -- all stacks of the named item, nothing else
-Sim.put(0, 1, 1, 3); Sim.put(0, 2, 2, 7); Sim.put(0, 5, 1, 5)
-sell(1); settle(); check("no vendor", said("Open a vendor"), true); check("not used", Sim.stats.requests, 0)
-Sim.openMerchant(); sell(1); Sim.step(); check("not reported before the answer", #Sim.messages, 0); settle()
-check("money", Sim.money, 40); check("report", said("Earned 40c"), true); check("item named", said("[Rat Tail]"), true); check("cloth kept", Sim.get(0, 2), 2)
-check("recorded as the player's choice", #history, 2); check("label", last().label, "sell")
-BuybackItem(1); settle(); check("bought back", #history, 1)
-sell(3); check("not in the bags", said("not in your bags"), true)
-for _, text in ipairs({ "vendor", "vendor sell", "vendor sell grey", "vendor sell " .. link(1) .. link(2) }) do
-	local requests = Sim.stats.requests; bb(text); check("usage: " .. text, said("/bb vendor sell <item link>"), true); check("no sale", Sim.stats.requests, requests)
-end
+setup() -- specified anywhere, sold at every visit
+Sim.put(0, 1, 1, 3); Sim.put(0, 2, 2, 7); Sim.put(0, 5, 1, 5); sell(1); check("rule", ns.Rules.text(ns.db.rules[1]), "sell item=" .. link(1)); check("nothing yet", Sim.stats.requests, 0)
+visit(); check("money", Sim.money, 40); check("report", said("Earned 40c"), true); check("cloth kept", Sim.get(0, 2), 2); check("by rule: not recorded", #history, 0)
+Sim.closeMerchant(); Sim.put(0, 1, 1, 1); visit(); check("again", Sim.money, 45); check("not used without a vendor", Sim.stats.busy, 0)
+BuybackItem(1); settle(2); check("bought back, not sold again at once", GetItemCount(1), 5)
+
+setup() -- at the vendor: at once; all but a number, only whole stacks
+Sim.put(0, 1, 2, 20); Sim.put(0, 2, 2, 15); Sim.put(0, 3, 2, 4); visit(); sell(2, "keep 10"); settle(2); check("at least ten stay", GetItemCount(2), 15)
 
 setup() -- what is never sold
 Sim.defineItem(7, { name = "Set Hat", price = 9 })
 Sim.equipped = { [16] = 3 }; Sim.sets = { { name = "Fire", items = { [1] = 7 } } }
-bb("rule add never item=1"); bb("rule add keep 20 item=6"); bb("rule add bank item=2"); Sim.openMerchant()
-for slot, case in ipairs({ { 3, "equipped" }, { 7, "equipment set" }, { 6948, "hearthstone" }, { 5, "quest item" }, { 4, "do not buy" }, { 1, "rule 1 says never" }, { 6, "rule 2 says keep" } }) do
-	Sim.put(0, slot, case[1]); sell(case[1]); settle(); check("refused: " .. case[2], said(case[2]), true); check("still there", Sim.get(0, slot), case[1])
+for slot, case in ipairs({ { 3, "equipped" }, { 7, "equipment set" }, { 6948, "hearthstone" }, { 5, "quest item" }, { 4, "do not buy" } }) do
+	Sim.put(0, slot, case[1]); sell(case[1]); check("told at once: " .. case[2], said(case[2]), true)
 end
-Sim.put(0, 9, 2); sell(2); settle(); check("bank rule does not prevent it", Sim.get(0, 9), nil)
+visit(); check("nothing sold", Sim.stats.requests, 0)
 
-setup() -- same item, other enchant: only the linked one
-Sim.put(0, 1, 3, 1, "9:0:0:0:0:0:0"); Sim.put(0, 2, 3); Sim.openMerchant(); bb("vendor sell " .. GetContainerItemLink(0, 1)); settle()
-check("linked one sold", Sim.get(0, 1), nil); check("other one kept", Sim.get(0, 2), 3)
-
-setup() -- at most 12 per visit, also with several commands
-for slot = 1, 11 do Sim.put(0, slot, 1) end; for slot = 12, 14 do Sim.put(0, slot, 6) end
-Sim.openMerchant(); sell(1); bb("vendor sell " .. link(6)); check("one after the other", said("Still selling"), true); settle()
-sell(6); settle(); check("twelve", Sim.totals()[6], 2); check("all can be bought back", GetNumBuybackItems(), 12); check("two more", said("2 more to sell"), true)
-Sim.closeMerchant(); Sim.openMerchant(); sell(6); settle(); check("next visit", Sim.totals()[6], nil)
+setup() -- at most 12 per visit
+sell(1); for slot = 1, 15 do Sim.put(0, slot, 1) end; visit(); check("twelve", Sim.totals()[1], 3); check("all can be bought back", GetNumBuybackItems(), 12); check("three more", said("3 more to sell"), true)
+Sim.closeMerchant(); visit(); check("next visit", Sim.totals()[1], nil)
 
 setup() -- no answer: says what was not sold
-Sim.latency = 100; Sim.put(0, 1, 1); Sim.openMerchant(); sell(1); settle(6); check("not sold", said("Not sold: " .. link(1)), true); check("no income", said("Earned"), false)
+sell(1); Sim.latency = 100; Sim.put(0, 1, 1); Sim.messages = {}; Sim.openMerchant(); settle(7); check("not sold", said("Not sold: " .. link(1)), true); check("no income", said("Earned"), false)
 
-setup() -- selling and sorting do not mix, the cursor is left alone
-Sim.put(0, 9, 1); Sim.put(0, 12, 3); Sim.openMerchant(); bb("sort"); sell(1); check("still sorting", said("Still sorting"), true); settle(3)
-sell(1); bb("sort"); settle(3); check("sold, then sorted", Sim.totals()[1], nil); check("in place", Sim.get(0, 1), 3); check("no clash", Sim.stats.busy, 0)
-Sim.put(0, 5, 1); PickupContainerItem(0, 1); sell(1); check("cursor", said("on the cursor"), true); ClearCursor()
+setup() -- sorting, closing at once, stopping
+sell(1); Sim.put(0, 9, 1); Sim.put(0, 12, 3); bb("sort"); visit(); check("sorted, then sold", Sim.totals()[1], nil); check("clean", Sim.stats.busy, 0); Sim.closeMerchant()
+Sim.put(0, 5, 1); Sim.openMerchant(); Sim.step(); Sim.closeMerchant(); settle(2); check("closed at once: not used", Sim.get(0, 5), 1); Sim.openMerchant(); bb("stop"); settle(2); check("stopped", Sim.get(0, 5), 1)
+
+for _, text in ipairs({ "vendor", "vendor sell", "vendor sell grey", "vendor sell " .. link(1) .. link(2), "vendor sell " .. link(1) .. " 5" }) do
+	setup(); bb(text); check("usage: " .. text, said("/bb vendor sell <item link>"), true); check("no rule", #ns.db.rules, 0)
+end
 
 -- recording -----------------------------------------------------------------
 setup() -- destroying
@@ -132,6 +132,10 @@ UseContainerItem(0, 1); settle(); check("sell", last().label .. last().count, "s
 PickupContainerItem(0, 2); PickupMerchantItem(0); settle(); check("dropped on vendor", #history, 2); check("red is unusable", last().f.usable, false)
 BuybackItem(1); settle(); check("bought back", #history, 1); check("the right one", last().id, 6)
 Sim.put(0, 5, 4); UseContainerItem(0, 5); settle(); check("no price, no sale", #history, 1)
+
+setup() -- buying back something sold by rule leaves the player's entry alone
+Sim.openMerchant(); settle(); Sim.put(0, 1, 2, 10); UseContainerItem(0, 1); settle(); Sim.closeMerchant(); Sim.put(0, 2, 2, 10); sell(2); Sim.openMerchant(); settle(2); check("rule sale not recorded", #history, 1)
+BuybackItem(2); settle(); check("entry stays", #history, 1); BuybackItem(1); settle(); check("entry goes", #history, 0)
 
 setup() -- mail
 Sim.put(0, 1, 2, 10); PickupContainerItem(0, 1); ClickSendMailItemButton(1)
@@ -165,4 +169,7 @@ Sim.put(0, 1, 6); UseContainerItem(0, 1); check("limit", #history, 2000); check(
 bb("history off"); Sim.put(0, 2, 3); PickupContainerItem(0, 2); DeleteCursorItem(); settle(); check("off", last().label, "keep")
 bb("history delete"); check("asks first", #history, 2000); bb("history delete yes"); check("deleted", #history, 0)
 db = BagBrAInDB; setup(db); check("stays off", ns.char.recording, false)
+setup() -- sell once, also if the window is closed before the answer
+sell(1, "once"); Sim.put(0, 1, 1, 5); Sim.openMerchant(); Sim.run(ns.Vendor.busy); Sim.closeMerchant(); settle(6); check("sold once", Sim.money, 25); check("sell rule gone", #ns.db.rules, 0)
+
 print(passed .. " checks passed")

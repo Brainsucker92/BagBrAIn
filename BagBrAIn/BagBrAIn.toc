@@ -10,7 +10,11 @@ Layout.lua
 Sort.lua
 Rules.lua
 History.lua
+Visit.lua
 Vendor.lua
+Transfer.lua
+Bank.lua
 Guild.lua
+Mail.lua
 Button.lua
 Commands.lua
