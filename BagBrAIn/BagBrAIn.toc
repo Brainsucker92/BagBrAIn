@@ -1,0 +1,6 @@
+## Interface: 30300
+## Title: BagBr|cff33ccffAI|rn
+## Notes: Sorts your bags and learns what you do with your items.
+## Version: 0.1-dev
+## SavedVariables: BagBrAInDB
+

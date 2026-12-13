@@ -1,0 +1,140 @@
+# BagBrAIn specification
+
+An inventory addon for WoW 3.3.5a. It sorts bags, handles items by rule at the
+bank, vendor and mailbox, and learns from the player to recommend what to do
+with items no rule covers.
+
+## Principles
+
+1. **The player decides.** Rules act, the AI only recommends.
+2. **Nothing irreversible without a confirmation.** BagBrAIn never destroys items.
+3. **Honest status.** "Done" is reported only after the server has confirmed.
+4. **Local data.** Everything stays in the addon's saved variables.
+
+## Versions
+
+| Version | Content |
+|---|---|
+| 0.1 | Sorting, rule list, selling grey items, recording the player's choices |
+| 0.2 | Bank deposit and withdrawal |
+| 0.3 | Mailing |
+| 0.4 | Recommendations |
+
+## Sorting (0.1)
+
+- One click or slash command sorts the bags, or the bank while it is open.
+- Result: partial stacks merged, items in a fixed order without gaps, items that
+  fit a special-purpose bag are put there first.
+- Default order: quality (high first), type, subtype, item level (high first),
+  name, item ID, stack size. Ties must be resolved, so that sorting sorted bags
+  does nothing.
+- Plan the complete layout in memory. In game, do only the merges and then the
+  swaps that bring an item directly to its final slot.
+- If a slot already holds the right item, leave it alone.
+- Run all merges and swaps that do not share a slot at the same time. Continue
+  when the game reports changed locks or bags, not on a fixed timer. Keep a slow
+  timer only as a fallback.
+- If the bags change while sorting (loot, trade), plan again.
+- Pause in combat and continue afterwards.
+- If nothing moves for 10 seconds, stop and name the item that is stuck.
+- A second click right after a finished sort reports that nothing is left to do.
+
+### Client behaviour to rely on
+
+- Placing the cursor item on an occupied slot swaps both items. The cursor is
+  empty afterwards; it does not hold the other item.
+- Placing it on a stack of the same item merges. A remainder stays in the source.
+- Both slots are locked until the server answers. A locked item cannot be moved.
+- An empty target slot shows no lock while an item is on its way to it.
+- The server rejects items that do not fit into a special-purpose bag.
+- `GetContainerItemInfo` returns texture, count, locked, quality, ... in that
+  order. Different items can share a texture; compare item links instead.
+
+## Rules (0.1)
+
+- One ordered list, first match wins.
+- Conditions: item, quality, type/subtype, item level, name contains, bind type,
+  vendor price. All conditions of a rule must match.
+- Actions: never touch, keep (with a number to carry), sell, bank, mail to X.
+- Preview: list the items each rule matches right now, without acting.
+- Built in, always first: quest items, equipped items, items in equipment sets
+  and the hearthstone are never sold or mailed.
+
+## Vendor (0.1)
+
+- Sells items whose rule says so when a vendor window opens. Default: grey items.
+- At most 12 stacks per visit, so everything can still be bought back.
+- Prints what was sold and the money earned. Never sells items without a price.
+
+## Bank (0.2)
+
+- Deposits by rule; withdraws to reach the number to carry, e.g. 20 potions.
+- Fills existing stacks first. Reports items that did not fit.
+
+## Mail (0.3)
+
+- Groups items by recipient, up to 12 attachments per mail.
+- Shows recipient, items and postage, and asks before sending. Sent mail cannot
+  be recalled.
+- Skips soulbound and conjured items. Sends the next mail only after the server
+  has confirmed the previous one. Never mails to the current character.
+
+## Learning (recording from 0.1, recommendations in 0.4)
+
+### Recording
+
+| Player does | Label |
+|---|---|
+| destroys an item | trash |
+| sells it to a vendor by hand | sell |
+| mails it by hand | mail + recipient |
+| deposits it and leaves it in the bank | bank |
+| carries it for a long time, or uses it | keep |
+| accepts or rejects a recommendation | that action, stronger weight |
+
+- Each entry stores the item ID, the features at that time, the label and the time.
+- Actions carried out by BagBrAIn's rules are **not** recorded.
+- Buying an item back removes the matching "sell" entry.
+- Limit the history (e.g. 2000 entries per character, oldest first out).
+- Recording can be switched off and deleted.
+
+### Recommending
+
+1. If this exact item has been treated the same way often enough, recommend that.
+2. Otherwise ask the network. It is for items the player has not handled before.
+3. Below a minimum confidence or number of examples, say nothing.
+
+- Output: action, confidence and a reason from the history, e.g. "Linen Cloth ->
+  mail to Bankalt (91%): you mailed cloth there 14 times".
+- The recipient comes from the history of similar items, not from the network.
+- If "trash" is predicted for an item with a vendor price, recommend selling.
+- Protected items (see Rules) never get a sell, mail or trash recommendation.
+
+### Network
+
+- About 30 inputs: quality, type, bind type, item level and required level
+  relative to the character, price, stack size, number owned, usable by the
+  class, profession use.
+- One hidden layer (about 12 units), softmax output: keep, bank, mail, sell, trash.
+- Learns in small steps while playing; spread work over frames. Measure the time.
+- Balance the labels, otherwise frequent ones (sell) drown rare ones (trash).
+- One model per character, optionally one shared by the account.
+- Store a version number with the features, so old weights are not misread.
+
+### Acceptance
+
+Train on the older part of the recorded history and test on the newer part.
+Compare with (a) the most frequent action per item type and (b) a linear model.
+Ship the network only if it beats both.
+
+## Publishing
+
+- Asking for donations is allowed on the download page only, never in the game.
+  The addon is free.
+- Use a public name and a no-reply address for commits from the first one on.
+- Choose a license before publishing. Check the name on CurseForge and GitHub.
+
+## Still to be checked in the game
+
+- Which hook still sees the item when it is destroyed, sold or mailed.
+- Whether vendor and bank actions need a pause between items.
