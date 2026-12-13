@@ -4,3 +4,12 @@
 ## Version: 0.1-dev
 ## SavedVariables: BagBrAInDB
 
+Core.lua
+Items.lua
+Layout.lua
+Sort.lua
+Rules.lua
+History.lua
+Vendor.lua
+Button.lua
+Commands.lua

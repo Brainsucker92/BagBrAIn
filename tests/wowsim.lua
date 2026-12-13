@@ -1,19 +1,29 @@
 -- A small simulation of the WoW 3.3.5a client for testing without the game.
--- It models bags, bank, cursor, slot locks, server delay, vendor and events.
--- Not simulated yet: mail, guild bank, equipment, tooltips.
+-- It models bags, bank, cursor, slot locks, server delay, vendor with buyback,
+-- sending mail, equipment and sets, item tooltips, combat and events.
+-- Not simulated yet: receiving mail, guild bank, trade.
 local Sim = { now = 0, latency = 0.1, merchantOpen = false, bankOpen = false, money = 0 }
 local items, bags, queue, frames, cursor = {}, {}, {}, {}, nil
+local sold, attached, originals = {}, {}, {}
 Sim.stats = { requests = 0, rejected = 0, busy = 0 }
 
 -- setup ---------------------------------------------------------------------
--- def: name, quality, level, type, subtype, stack, texture, price, family
+-- def: name, quality, level, type, subtype, stack, texture, price, family, equip,
+-- bind (a tooltip text such as ITEM_SOULBOUND), quest, red (cannot be used),
+-- uncached (the client has no data yet). For a bag, family is what it can hold.
 function Sim.defineItem(id, def) items[id] = def end
 -- bag -1 is the bank, 5-11 are bank bags; family ~= 0 makes it special-purpose
 function Sim.setBag(bag, size, family) bags[bag] = { size = size, family = family or 0 } end
-function Sim.put(bag, slot, id, count) bags[bag][slot] = id and { id = id, count = count or 1 } or nil end
+-- extra replaces the enchant, gem, ... part of the link
+function Sim.put(bag, slot, id, count, extra) bags[bag][slot] = id and { id = id, count = count or 1, extra = extra } or nil end
 function Sim.get(bag, slot) local i = bags[bag][slot]; if i then return i.id, i.count end end
 function Sim.reset()
-	bags, queue, frames, cursor = {}, {}, {}, nil
+	for name, original in pairs(originals) do _G[name] = original end
+	bags, queue, frames, cursor, sold, attached, originals = {}, {}, {}, nil, {}, {}, {}
+	Sim.messages, Sim.equipped, Sim.sets, Sim.actions, Sim.sentMail = {}, {}, {}, {}, {}
+	Sim.inCombat, Sim.targeting, Sim.mailFails = false, false, false
+	Sim.updateDelay = nil -- seconds between the updates of the two slots of a move
+	Sim.onRequest = nil -- called with every request, returns true to have the server ignore it
 	Sim.now, Sim.money, Sim.merchantOpen, Sim.bankOpen = 0, 0, false, false
 	Sim.stats = { requests = 0, rejected = 0, busy = 0 }
 end
@@ -36,13 +46,19 @@ local function locks(...) for _, p in ipairs({ ... }) do Sim.fire("ITEM_LOCK_CHA
 local function reachable(bag) return bags[bag] and (bag >= 0 and bag <= 4 or Sim.bankOpen) end
 local function fits(item, bag)
 	local family = bags[bag].family
-	return not item or family == 0 or bit.band(items[item.id].family or 0, family) ~= 0
+	if not item or family == 0 then return true end
+	local d = items[item.id]
+	return d.equip ~= "INVTYPE_BAG" and d.equip ~= "INVTYPE_QUIVER" and bit.band(d.family or 0, family) ~= 0
 end
 local function send(request) request.at = Sim.now + Sim.latency; Sim.stats.requests = Sim.stats.requests + 1; queue[#queue + 1] = request end
 local function answerMove(r)
 	local a, b = r.from, r.to
 	local x, y = bags[a[1]][a[2]], bags[b[1]][b[2]]
-	if x then
+	local yCount = y and y.count
+	if x and Sim.onRequest and Sim.onRequest(x.id, a, b) then
+		Sim.stats.rejected = Sim.stats.rejected + 1
+		x.locked = nil
+	elseif x then
 		local max = items[x.id].stack or 1
 		if y and y.id == x.id and y.count < max then
 			local n = math.min(r.count or x.count, max - y.count)
@@ -57,11 +73,24 @@ local function answerMove(r)
 		x.locked = nil
 	end
 	if y then y.locked = nil end
+	if Sim.updateDelay then -- the target slot is updated later than the source slot
+		local new = bags[b[1]][b[2]]
+		local late = { at = Sim.now + Sim.updateDelay, answer = function() bags[b[1]][b[2]] = new; Sim.fire("BAG_UPDATE", b[1]) end }
+		local i = 1
+		while queue[i] and queue[i].at <= late.at do i = i + 1 end
+		table.insert(queue, i, late)
+		bags[b[1]][b[2]] = y and { id = y.id, count = yCount, extra = y.extra }
+	end
 	locks(a, b); Sim.fire("BAG_UPDATE", a[1]); if a[1] ~= b[1] then Sim.fire("BAG_UPDATE", b[1]) end
 end
 local function answerRemove(r)
 	local i = bags[r.from[1]][r.from[2]]
-	if i and r.sell then Sim.money = Sim.money + (items[i.id].price or 0) * i.count end
+	if i and r.sell then
+		Sim.money = Sim.money + (items[i.id].price or 0) * i.count
+		i.locked = nil
+		table.insert(sold, i)
+		if #sold > 12 then table.remove(sold, 1) end
+	end
 	bags[r.from[1]][r.from[2]] = nil
 	Sim.fire("BAG_UPDATE", r.from[1])
 end
@@ -70,7 +99,7 @@ function Sim.step(dt)
 	Sim.now = Sim.now + dt
 	while queue[1] and queue[1].at <= Sim.now do
 		local r = table.remove(queue, 1)
-		if r.to then answerMove(r) else answerRemove(r) end
+		if r.answer then r.answer() elseif r.to then answerMove(r) else answerRemove(r) end
 	end
 	for _, f in ipairs(frames) do if f.shown and f.scripts.OnUpdate then f.scripts.OnUpdate(f, dt) end end
 end
@@ -102,16 +131,60 @@ bit = bit or { band = function(a, b)
 	return r
 end }
 function GetTime() return Sim.now end
-function InCombatLockdown() return nil end
+function InCombatLockdown() return Sim.inCombat and 1 or nil end
+function Sim.setCombat(on) Sim.inCombat = on; Sim.fire(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED") end
+function SpellIsTargeting() return Sim.targeting and 1 or nil end
+function IsShiftKeyDown() return nil end
+Sim.date = 1700000000
+function time() return math.floor(Sim.date + Sim.now) end
+function UnitName() return "Tester" end
+function GetRealmName() return "Realm" end
+function UnitLevel() return 80 end
+function UnitClass() return "Mage", "MAGE" end
+NUM_BAG_SLOTS, NUM_BANKBAGSLOTS, BANK_CONTAINER, ATTACHMENTS_MAX_SEND = 4, 7, -1, 12
+ITEM_SOULBOUND, ITEM_ACCOUNTBOUND, ITEM_BIND_TO_ACCOUNT = "Soulbound", "Account Bound", "Binds to account"
+ITEM_BIND_QUEST, ITEM_BIND_ON_PICKUP = "Quest Item", "Binds when picked up"
+ITEM_BIND_ON_EQUIP, ITEM_BIND_ON_USE = "Binds when equipped", "Binds when used"
+function GetCoinTextureString(copper) return copper .. "c" end
 wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 tinsert, tremove, format = table.insert, table.remove, string.format
 SlashCmdList = {}
-DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) Sim.lastMessage = text end }
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) Sim.lastMessage = text; table.insert(Sim.messages, text) end }
 function hooksecurefunc(name, hook)
-	local original = _G[name]
+	local original = assert(_G[name], "hooksecurefunc: no function " .. name)
+	originals[name] = originals[name] or original
 	_G[name] = function(...) local r = { original(...) }; hook(...); return unpack(r) end
 end
-function CreateFrame()
+local function texts(frameName, side, i)
+	local line = { frame = frameName, side = side, i = i }
+	function line:GetText() return self.text end
+	function line:GetTextColor() if self.red then return 1, 0.125, 0.125 end return 1, 1, 1 end
+	function line:IsShown() return self.text and 1 or nil end
+	_G[frameName .. "Text" .. side .. i] = line
+	return line
+end
+local function tooltip(f, name)
+	local lines = {}
+	for i = 1, 8 do lines[i] = { texts(name, "Left", i), texts(name, "Right", i) } end
+	local owner, used = nil, 0
+	local function line(text, red, right) used = used + 1; lines[used][1].text, lines[used][1].red, lines[used][2].text = text, red, right end
+	function f:SetOwner(o) owner = assert(o) end
+	function f:ClearLines() used = 0; for _, l in ipairs(lines) do l[1].text, l[2].text = nil, nil end end
+	function f:NumLines() return used end
+	local function show(id)
+		assert(owner, "tooltip without owner stays empty")
+		local d = items[id]
+		line(d.name)
+		if d.bind or d.quest then line(d.quest and ITEM_BIND_QUEST or d.bind) end
+		if d.red then line("Requires Level 99", true) end
+	end
+	function f:SetBagItem(bag, slot) local i = bag ~= -1 and bags[bag][slot]; if i then show(i.id) end end
+	function f:SetInventoryItem(_, slot) local i = slot > 39 and bags[-1][slot - 39]; if i then show(i.id) end end
+	function f:SetHyperlink(link) show(tonumber(link:match("item:(%d+)"))) end
+end
+function BankButtonIDToInvSlotID(slot) return slot + 39 end
+UIParent, WorldFrame = {}, {}
+function CreateFrame(kind, name)
 	local f = { events = {}, scripts = {}, shown = true }
 	function f:RegisterEvent(e) self.events[e] = true end
 	function f:UnregisterEvent(e) self.events[e] = nil end
@@ -120,15 +193,21 @@ function CreateFrame()
 	function f:Show() self.shown = true end
 	function f:Hide() self.shown = false end
 	function f:IsShown() return self.shown and 1 or nil end
+	for _, method in ipairs({ "SetWidth", "SetHeight", "SetText", "SetMovable", "SetClampedToScreen", "RegisterForDrag",
+		"StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetPoint" }) do f[method] = function() end end
+	if kind == "GameTooltip" then tooltip(f, name) end
+	if name then _G[name] = f end
 	frames[#frames + 1] = f
 	return f
 end
 
 local function idOf(item) return tonumber(item) or tonumber(tostring(item):match("item:(%d+)")) end
-local function linkOf(id) return "|cffffffff|Hitem:" .. id .. ":0:0:0:0:0:0:0:80|h[" .. items[id].name .. "]|h|r" end
+local function linkOf(id, extra)
+	return "|cffffffff|Hitem:" .. id .. ":" .. (extra or "0:0:0:0:0:0:0") .. ":80|h[" .. items[id].name .. "]|h|r"
+end
 function GetItemInfo(item)
 	local id = idOf(item); local d = id and items[id]
-	if not d then return end
+	if not d or d.uncached then return end
 	return d.name, linkOf(id), d.quality or 1, d.level or 1, d.required or 0, d.type or "Miscellaneous",
 		d.subtype or "Junk", d.stack or 1, d.equip or "", d.texture or "", d.price or 0
 end
@@ -144,14 +223,35 @@ function GetContainerItemInfo(bag, slot)
 	local i = reachable(bag) and bags[bag][slot]
 	if not i then return end
 	local d = items[i.id]
-	return d.texture or "", i.count, i.locked and 1 or nil, d.quality or 1, nil, nil, linkOf(i.id)
+	return d.texture or "", i.count, i.locked and 1 or nil, d.quality or 1, nil, nil, linkOf(i.id, i.extra)
 end
-function GetContainerItemLink(bag, slot) local i = reachable(bag) and bags[bag][slot]; if i then return linkOf(i.id) end end
+function GetContainerItemLink(bag, slot) local i = reachable(bag) and bags[bag][slot]; if i then return linkOf(i.id, i.extra) end end
 function GetContainerItemID(bag, slot) local i = reachable(bag) and bags[bag][slot]; if i then return i.id end end
+
+function GetContainerItemQuestInfo(bag, slot)
+	local i = reachable(bag) and bags[bag][slot]
+	if i then return items[i.id].quest and 1 or nil, nil, nil end
+end
+function GetItemCount(id)
+	local n = 0
+	for bag = 0, 4 do
+		for slot = 1, bags[bag] and bags[bag].size or 0 do local i = bags[bag][slot]; if i and i.id == id then n = n + i.count end end
+	end
+	return n
+end
+function GetInventoryItemID(_, slot) return Sim.equipped[slot] end
+-- Sim.sets: list of { name = name, items = { slot = id } }
+function GetNumEquipmentSets() return #Sim.sets end
+function GetEquipmentSetInfo(i) return Sim.sets[i] and Sim.sets[i].name end
+function GetEquipmentSetItemIDs(name) for _, set in ipairs(Sim.sets) do if set.name == name then return set.items end end end
+function PickupInventoryItem() end
+-- Sim.actions: action slot -> item ID
+function GetActionInfo(slot) if Sim.actions[slot] then return "item", Sim.actions[slot] end end
+function UseAction() end
 
 function CursorHasItem() return cursor and 1 or nil end
 function GetCursorInfo()
-	if cursor then local id = bags[cursor[1]][cursor[2]].id; return "item", id, linkOf(id) end
+	if cursor then local i = bags[cursor[1]][cursor[2]]; return "item", i.id, linkOf(i.id, i.extra) end
 end
 function ClearCursor()
 	if not cursor then return end
@@ -180,6 +280,52 @@ function SplitContainerItem(bag, slot, count) if not cursor and reachable(bag) t
 function DeleteCursorItem()
 	if cursor then local c = cursor; cursor = nil; send({ from = { c[1], c[2] } }) end
 end
+-- the vendor: dropping the cursor item on the window sells it
+function PickupMerchantItem()
+	if not cursor then return end
+	local c = cursor
+	if (items[bags[c[1]][c[2]].id].price or 0) == 0 then return ClearCursor() end
+	cursor = nil; send({ from = { c[1], c[2] }, sell = true })
+end
+function GetNumBuybackItems() return #sold end
+function GetBuybackItemLink(i) return sold[i] and linkOf(sold[i].id, sold[i].extra) end
+function GetBuybackItemInfo(i)
+	local s = sold[i]
+	if s then return items[s.id].name, "", items[s.id].price * s.count, s.count, -1, 1 end
+end
+function BuybackItem(i)
+	local s = sold[i]
+	if not s then return end
+	send({ answer = function()
+		table.remove(sold, i)
+		for slot = 1, bags[0].size do
+			if not bags[0][slot] then bags[0][slot] = s; Sim.money = Sim.money - items[s.id].price * s.count; break end
+		end
+		Sim.fire("BAG_UPDATE", 0)
+	end })
+end
+
+-- mail: the attachments leave the bags once the mail has been accepted
+function ClickSendMailItemButton(i) if cursor and not attached[i] then attached[i] = cursor; cursor = nil end end
+local function attachment(i) local a = attached[i]; return a and bags[a[1]][a[2]] end
+function GetSendMailItemLink(i) local a = attachment(i); return a and linkOf(a.id, a.extra) end
+function GetSendMailItem(i) local a = attachment(i); if a then return items[a.id].name, "", a.count, items[a.id].quality or 1 end end
+function SendMail(to)
+	local fails = Sim.mailFails
+	send({ answer = function()
+		if fails then return Sim.fire("MAIL_FAILED") end
+		for _, a in pairs(attached) do bags[a[1]][a[2]] = nil end
+		attached = {}
+		table.insert(Sim.sentMail, to)
+		Sim.fire("MAIL_SEND_SUCCESS"); Sim.fire("BAG_UPDATE", 0)
+	end })
+end
+
+function Sim.openBank() Sim.bankOpen = true; Sim.fire("BANKFRAME_OPENED") end
+function Sim.closeBank() Sim.bankOpen = false; Sim.fire("BANKFRAME_CLOSED") end
+function Sim.openMerchant() Sim.merchantOpen = true; Sim.fire("MERCHANT_SHOW") end
+function Sim.closeMerchant() Sim.merchantOpen = false; Sim.fire("MERCHANT_CLOSED") end
+
 -- simplified: at a vendor it sells; moving to and from the bank is up to the test
 function UseContainerItem(bag, slot)
 	local i = reachable(bag) and bags[bag][slot]

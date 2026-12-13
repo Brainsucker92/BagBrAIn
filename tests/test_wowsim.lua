@@ -55,4 +55,25 @@ hooksecurefunc("PickupContainerItem", function() hooked = hooked + 1 end)
 Sim.put(0, 1, 1); PickupContainerItem(0, 1); PickupContainerItem(0, 5); settle()
 check("one update for one bag", table.concat(events, ","), "BAG_UPDATE0"); check("hook", hooked, 2); check("OnUpdate", elapsed > 0, true)
 check("nothing lost", Sim.totals()[1], 1)
+setup() -- hooks are removed by a reset
+local before = hooked; Sim.put(0, 1, 1); PickupContainerItem(0, 1); check("hook gone", hooked, before)
+
+setup() -- a herb bag does not fit into a herb bag
+Sim.defineItem(4, { name = "Herb Bag", equip = "INVTYPE_BAG", family = 32 })
+Sim.put(0, 1, 4); PickupContainerItem(0, 1); PickupContainerItem(1, 1); settle(); check("bag rejected", Sim.get(0, 1), 4)
+
+setup() -- drop on the vendor window, buy back
+Sim.put(0, 3, 2, 10); Sim.merchantOpen = true; PickupContainerItem(0, 3); PickupMerchantItem(0); settle()
+check("dropped and sold", Sim.money, 20); check("buyback count", (select(4, GetBuybackItemInfo(1))), 10)
+BuybackItem(1); settle(); check("bought back", select(2, Sim.get(0, 1)), 10); check("paid", Sim.money, 0)
+
+setup() -- mail
+Sim.put(0, 1, 2, 10); PickupContainerItem(0, 1); ClickSendMailItemButton(1); check("attached", (select(3, GetSendMailItem(1))), 10)
+Sim.mailFails = true; SendMail("Bob", "x", ""); settle(); check("failed mail keeps item", Sim.get(0, 1), 2)
+Sim.mailFails = false; SendMail("Bob", "x", ""); settle(); check("mailed", Sim.get(0, 1), nil)
+
+setup() -- tooltip
+Sim.defineItem(5, { name = "Letter", quest = true, red = true }); Sim.put(0, 1, 5)
+local tip = CreateFrame("GameTooltip", "TestTip"); tip:SetOwner(UIParent); tip:ClearLines(); tip:SetBagItem(0, 1)
+check("tooltip lines", tip:NumLines(), 3); check("tooltip bind", TestTipTextLeft2:GetText(), ITEM_BIND_QUEST)
 print(passed .. " checks passed")

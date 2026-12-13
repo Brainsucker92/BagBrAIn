@@ -15,7 +15,7 @@ with items no rule covers.
 
 | Version | Content |
 |---|---|
-| 0.1 | Sorting, rule list, selling grey items, recording the player's choices |
+| 0.1 | Sorting, rule list, selling on command, recording the player's choices |
 | 0.2 | Bank deposit and withdrawal |
 | 0.3 | Mailing |
 | 0.4 | Recommendations |
@@ -55,14 +55,17 @@ with items no rule covers.
 - One ordered list, first match wins.
 - Conditions: item, quality, type/subtype, item level, name contains, bind type,
   vendor price. All conditions of a rule must match.
-- Actions: never touch, keep (with a number to carry), sell, bank, mail to X.
+- Actions: never touch, keep (with a number to carry), bank, mail to X. There
+  are no rules for selling.
 - Preview: list the items each rule matches right now, without acting.
 - Built in, always first: quest items, equipped items, items in equipment sets
   and the hearthstone are never sold or mailed.
 
 ## Vendor (0.1)
 
-- Sells items whose rule says so when a vendor window opens. Default: grey items.
+- Never sells anything by itself, not even grey items. The player names the item:
+  `/bb vendor sell <item link>` sells all its stacks to the open vendor.
+- Refuses protected items and items with a "never touch" or "keep" rule.
 - At most 12 stacks per visit, so everything can still be bought back.
 - Prints what was sold and the money earned. Never sells items without a price.
 
@@ -86,7 +89,7 @@ with items no rule covers.
 | Player does | Label |
 |---|---|
 | destroys an item | trash |
-| sells it to a vendor by hand | sell |
+| sells it to a vendor, by hand or with `/bb vendor sell` | sell |
 | mails it by hand | mail + recipient |
 | deposits it and leaves it in the bank | bank |
 | carries it for a long time, or uses it | keep |
@@ -138,3 +141,7 @@ Ship the network only if it beats both.
 
 - Which hook still sees the item when it is destroyed, sold or mailed.
 - Whether vendor and bank actions need a pause between items.
+- Whether the slots of a cursor item and of mail attachments can still be read in
+  the hooks (`BagBrAIn/History.lua` relies on it).
+- Whether the tooltip shows how an item is bound and what the class cannot use
+  (red text) in the client's language.
