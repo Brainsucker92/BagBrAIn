@@ -8,6 +8,10 @@ local same = Layout.same
 local FALLBACK = 0.5 -- look again after this time even without an event
 local GRACE = 0.5    -- an unlocked slot may be updated a little later
 local STUCK = 10     -- give up after this time without any progress
+-- Moves under way at the same time. Every move causes about six events, and every
+-- addon that watches the bags works on each of them. The answers to many moves
+-- arrive in the same frame, so a high limit can freeze the game.
+local LIMIT = 4
 
 -- job.pending: moves the server has not answered yet, each with the contents of
 -- both slots before (a, b) and after (afterA, afterB) the move.
@@ -129,7 +133,10 @@ local function step()
 		local link = move and move.a.info.link or job.rejected or blocked and content[blocked.from.id].info.link
 		return finish("Sorting stopped: %s cannot be moved.", link or "an item")
 	end
-	for _, move in ipairs(moves) do execute(move, content) end
+	for _, move in ipairs(moves) do
+		if #job.pending >= LIMIT then break end
+		execute(move, content)
+	end
 end
 
 frame:SetScript("OnUpdate", function(_, elapsed)

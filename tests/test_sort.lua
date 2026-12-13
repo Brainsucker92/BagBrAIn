@@ -72,6 +72,12 @@ setup() -- merges run at the same time, too
 for i = 1, 4 do Sim.put(0, i, 2, 10) end; Sim.put(0, 5, 1)
 start(); check("only merges first", Sim.inFlight(), 2); finish(); check("merged", row(0, 4), "1x1 2x20 2x20 -")
 
+setup() -- never many moves at once: their events would freeze a game with many addons
+for i = 1, 16 do Sim.defineItem(100 + i, { name = ("Item %02d"):format(i) }); Sim.put(0, 17 - i, 100 + i) end
+start(); local most = Sim.inFlight()
+while ns.Sort.active() do Sim.step(); most = math.max(most, Sim.inFlight()) end
+check("at most four at once", most, 4); check("all eight swaps", Sim.stats.requests, 8); check("in order", Sim.get(0, 16), 116)
+
 setup() -- bank while it is open, bags untouched; closing it stops
 Sim.setBag(-1, 28); Sim.setBag(5, 8)
 Sim.put(-1, 4, 2, 5); Sim.put(5, 3, 1); Sim.put(0, 7, 1)

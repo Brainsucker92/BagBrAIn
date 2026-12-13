@@ -31,7 +31,9 @@ with items no rule covers.
 - Plan the complete layout in memory. In game, do only the merges and then the
   swaps that bring an item directly to its final slot.
 - If a slot already holds the right item, leave it alone.
-- Run all merges and swaps that do not share a slot at the same time. Continue
+- Run up to four merges or swaps that do not share a slot at the same time. More
+  would be faster, but the answers arrive together and cause hundreds of bag events
+  in one frame. All other addons react to them, which can freeze the game. Continue
   when the game reports changed locks or bags, not on a fixed timer. Keep a slow
   timer only as a fallback.
 - If the bags change while sorting (loot, trade), plan again.
