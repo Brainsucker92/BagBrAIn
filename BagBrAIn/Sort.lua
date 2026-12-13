@@ -113,7 +113,7 @@ local function step()
 	-- Waiting for the player is not being stuck. An item or spell on the cursor
 	-- would be used on the slot we click, so never act while there is one.
 	local combat = ns.inCombat or InCombatLockdown()
-	if combat or CursorHasItem() or GetCursorInfo() or SpellIsTargeting() or ns.Vendor.busy() then
+	if combat or CursorHasItem() or GetCursorInfo() or SpellIsTargeting() or ns.Vendor.busy() or ns.Guild.busy() then
 		if combat and not job.paused then
 			job.paused = true
 			ns.print("Sorting pauses until the fight is over.")

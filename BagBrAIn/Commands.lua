@@ -60,7 +60,8 @@ end
 
 local commands = {
 	sort = function() ns.Sort.start() end,
-	stop = function() ns.Sort.stop() end,
+	stop = function() if not ns.Guild.stop() then ns.Sort.stop() end end,
+	guild = function(text) ns.Guild.command(text) end,
 	button = function() ns.toggleButton() end,
 	rule = function(text)
 		local name, rest = text:match("^(%S*)%s*(.-)%s*$")
@@ -93,9 +94,10 @@ SlashCmdList.BAGBRAIN = function(text)
 	local command = commands[name:lower()]
 	if command then return command(rest) end
 	ns.print("/bb sort - sort the bags, or the bank while it is open")
-	ns.print("/bb stop - stop sorting")
+	ns.print("/bb stop - stop sorting or moving items")
 	ns.print("/bb rule - what to do with which items")
 	ns.print("/bb vendor sell <item link> - sell this item to the open vendor")
+	ns.print("/bb guild - deposit in or withdraw from the guild bank")
 	ns.print("/bb history - what BagBrAIn has recorded")
 	ns.print("/bb button - show or hide the button")
 end

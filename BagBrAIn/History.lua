@@ -95,7 +95,9 @@ local function pickedUp(bag, slot, count)
 end
 hook("PickupContainerItem", function(bag, slot) pickedUp(bag, slot) end)
 hook("SplitContainerItem", pickedUp)
-hook("PickupInventoryItem", function() held = nil end)
+for _, name in ipairs({ "PickupInventoryItem", "PickupGuildBankItem", "SplitGuildBankItem" }) do
+	hook(name, function() held = nil end)
+end
 
 hook("DeleteCursorItem", function()
 	if held then watch(held, function(item) add(item.info.id, "trash", item.count, item.features) end) end

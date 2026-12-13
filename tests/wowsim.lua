@@ -1,7 +1,8 @@
 -- A small simulation of the WoW 3.3.5a client for testing without the game.
 -- It models bags, bank, cursor, slot locks, server delay, vendor with buyback,
--- sending mail, equipment and sets, item tooltips, combat and events.
--- Not simulated yet: receiving mail, guild bank, trade.
+-- sending mail, equipment and sets, item tooltips, combat, events
+-- and the guild bank.
+-- Not simulated yet: receiving mail, trade.
 local Sim = { now = 0, latency = 0.1, merchantOpen = false, bankOpen = false, money = 0 }
 local items, bags, queue, frames, cursor = {}, {}, {}, {}, nil
 local sold, attached, originals = {}, {}, {}
@@ -21,6 +22,7 @@ function Sim.reset()
 	for name, original in pairs(originals) do _G[name] = original end
 	bags, queue, frames, cursor, sold, attached, originals = {}, {}, {}, nil, {}, {}, {}
 	Sim.messages, Sim.equipped, Sim.sets, Sim.actions, Sim.sentMail = {}, {}, {}, {}, {}
+	Sim.guildOpen, Sim.guildTabs, Sim.guildTab, Sim.guildQueries = false, {}, 1, 0
 	Sim.inCombat, Sim.targeting, Sim.mailFails = false, false, false
 	Sim.updateDelay = nil -- seconds between the updates of the two slots of a move
 	Sim.onRequest = nil -- called with every request, returns true to have the server ignore it
@@ -42,7 +44,14 @@ function Sim.fire(event, ...)
 		if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
 	end
 end
-local function locks(...) for _, p in ipairs({ ... }) do Sim.fire("ITEM_LOCK_CHANGED", p[1], p[2]) end end
+-- The tabs of the guild bank are kept as bags 101, 102, ...
+local GUILD = 100
+local function locks(...)
+	for _, p in ipairs({ ... }) do
+		if p[1] > GUILD then Sim.fire("GUILDBANK_ITEM_LOCK_CHANGED") else Sim.fire("ITEM_LOCK_CHANGED", p[1], p[2]) end
+	end
+end
+local function updated(bag) if bag > GUILD then Sim.fire("GUILDBANKBAGSLOTS_CHANGED") else Sim.fire("BAG_UPDATE", bag) end end
 local function reachable(bag) return bags[bag] and (bag >= 0 and bag <= 4 or Sim.bankOpen) end
 local function fits(item, bag)
 	local family = bags[bag].family
@@ -55,7 +64,7 @@ local function answerMove(r)
 	local a, b = r.from, r.to
 	local x, y = bags[a[1]][a[2]], bags[b[1]][b[2]]
 	local yCount = y and y.count
-	if x and Sim.onRequest and Sim.onRequest(x.id, a, b) then
+	if x and (Sim.onRequest and Sim.onRequest(x.id, a, b) or Sim.guildRefuses(r, x, y)) then
 		Sim.stats.rejected = Sim.stats.rejected + 1
 		x.locked = nil
 	elseif x then
@@ -75,13 +84,28 @@ local function answerMove(r)
 	if y then y.locked = nil end
 	if Sim.updateDelay then -- the target slot is updated later than the source slot
 		local new = bags[b[1]][b[2]]
-		local late = { at = Sim.now + Sim.updateDelay, answer = function() bags[b[1]][b[2]] = new; Sim.fire("BAG_UPDATE", b[1]) end }
+		local late = { at = Sim.now + Sim.updateDelay, answer = function() bags[b[1]][b[2]] = new; updated(b[1]) end }
 		local i = 1
 		while queue[i] and queue[i].at <= late.at do i = i + 1 end
 		table.insert(queue, i, late)
 		bags[b[1]][b[2]] = y and { id = y.id, count = yCount, extra = y.extra }
 	end
-	locks(a, b); Sim.fire("BAG_UPDATE", a[1]); if a[1] ~= b[1] then Sim.fire("BAG_UPDATE", b[1]) end
+	locks(a, b); updated(a[1]); if a[1] ~= b[1] then updated(b[1]) end
+end
+-- The guild bank allows a move only if the permissions of the tab do, the item is
+-- not bound, and it fits completely. Every withdrawal counts against the limit.
+function Sim.guildRefuses(r, x, y)
+	local into, out = r.to[1] > GUILD, r.from[1] > GUILD
+	if not into and not out then return false end
+	local tab = Sim.guildTabs[(into and r.to[1] or r.from[1]) - GUILD]
+	local count = r.count or x.count
+	if y and (y.id ~= x.id or y.count + count > (items[x.id].stack or 1)) then return true end
+	if into and not out then return not tab.canDeposit or items[x.id].bind == ITEM_SOULBOUND end
+	if out and not into then
+		if tab.remaining == 0 then return true end
+		if tab.remaining > 0 then tab.remaining = tab.remaining - 1 end
+	end
+	return false
 end
 local function answerRemove(r)
 	local i = bags[r.from[1]][r.from[2]]
@@ -320,6 +344,38 @@ function SendMail(to)
 		Sim.fire("MAIL_SEND_SUCCESS"); Sim.fire("BAG_UPDATE", 0)
 	end })
 end
+
+-- guild bank
+-- tab: canDeposit, remaining (withdrawals today, -1 = no limit), hidden
+function Sim.setGuildTab(tab, def) Sim.guildTabs[tab] = def; bags[GUILD + tab] = { size = 98, family = 0 } end
+function Sim.openGuildBank() Sim.guildOpen = true; Sim.fire("GUILDBANKFRAME_OPENED") end
+function Sim.closeGuildBank() Sim.guildOpen = false; Sim.fire("GUILDBANKFRAME_CLOSED") end
+function GetNumGuildBankTabs() return #Sim.guildTabs end
+function GetCurrentGuildBankTab() return Sim.guildTab end
+function QueryGuildBankTab() Sim.guildQueries = Sim.guildQueries + 1 end
+function GetGuildBankTabInfo(tab)
+	local t = Sim.guildTabs[tab]
+	if t then return "Tab", "", not t.hidden and 1 or nil, t.canDeposit and 1 or nil, t.remaining, t.remaining end
+end
+local function guildItem(tab, slot) return Sim.guildOpen and bags[GUILD + tab][slot] end
+function GetGuildBankItemLink(tab, slot) local i = guildItem(tab, slot); if i then return linkOf(i.id, i.extra) end end
+function GetGuildBankItemInfo(tab, slot)
+	local i = guildItem(tab, slot)
+	if i then return "", i.count, i.locked and 1 or nil end
+	return nil, 0, nil
+end
+local function drop(bag, slot)
+	local i = bags[bag][slot]
+	if i and i.locked then Sim.stats.busy = Sim.stats.busy + 1 return end
+	if i then i.locked = true end
+	local c = cursor; cursor = nil
+	send({ from = { c[1], c[2] }, to = { bag, slot }, count = c[3] }); locks({ bag, slot })
+end
+function PickupGuildBankItem(tab, slot)
+	if not Sim.guildOpen then return end
+	if cursor then drop(GUILD + tab, slot) else pick(GUILD + tab, slot) end
+end
+function SplitGuildBankItem(tab, slot, count) if not cursor and Sim.guildOpen then pick(GUILD + tab, slot, count) end end
 
 function Sim.openBank() Sim.bankOpen = true; Sim.fire("BANKFRAME_OPENED") end
 function Sim.closeBank() Sim.bankOpen = false; Sim.fire("BANKFRAME_CLOSED") end

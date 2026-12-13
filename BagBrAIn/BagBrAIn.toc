@@ -11,5 +11,6 @@ Sort.lua
 Rules.lua
 History.lua
 Vendor.lua
+Guild.lua
 Button.lua
 Commands.lua

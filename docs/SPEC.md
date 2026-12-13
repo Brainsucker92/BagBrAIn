@@ -15,7 +15,7 @@ with items no rule covers.
 
 | Version | Content |
 |---|---|
-| 0.1 | Sorting, rule list, selling on command, recording the player's choices |
+| 0.1 | Sorting, rule list, selling and guild bank on command, recording the player's choices |
 | 0.2 | Bank deposit and withdrawal |
 | 0.3 | Mailing |
 | 0.4 | Recommendations |
@@ -68,6 +68,18 @@ with items no rule covers.
 - Refuses protected items and items with a "never touch" or "keep" rule.
 - At most 12 stacks per visit, so everything can still be bought back.
 - Prints what was sold and the money earned. Never sells items without a price.
+
+## Guild bank (0.1)
+
+- Only on command, only the tab that is open, one kind of item at a time:
+  - `/bb guild deposit <item link> [number]`, without a number everything
+  - `/bb guild withdraw <item link> [number or all]`, without a number one stack
+- Refuses to deposit bound and protected items and items with a "never touch" or
+  "keep" rule. Respects the permissions of the tab and the daily limit.
+- One move at a time, the next one only after the server has confirmed. Uses as
+  few moves as possible, because every withdrawal counts against the limit.
+- Never drops an item where it does not fit completely, so nothing is swapped.
+- Says how many were moved and why it stopped. Not recorded in the history.
 
 ## Bank (0.2)
 
@@ -145,3 +157,5 @@ Ship the network only if it beats both.
   the hooks (`BagBrAIn/History.lua` relies on it).
 - Whether the tooltip shows how an item is bound and what the class cannot use
   (red text) in the client's language.
+- Guild bank: whether the open tab is updated by itself after each move, and
+  whether the client rejects an item that must not be deposited.

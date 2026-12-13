@@ -40,11 +40,13 @@ ns.on("PLAYER_LOGIN", function()
 end)
 
 -- state of the game ---------------------------------------------------------
-ns.bankOpen, ns.merchantOpen, ns.inCombat = false, false, false
+ns.bankOpen, ns.merchantOpen, ns.guildOpen, ns.inCombat = false, false, false, false
 ns.on("BANKFRAME_OPENED", function() ns.bankOpen = true end)
 ns.on("BANKFRAME_CLOSED", function() ns.bankOpen = false end)
 ns.on("MERCHANT_SHOW", function() ns.merchantOpen = true end)
 ns.on("MERCHANT_CLOSED", function() ns.merchantOpen = false end)
+ns.on("GUILDBANKFRAME_OPENED", function() ns.guildOpen = true end)
+ns.on("GUILDBANKFRAME_CLOSED", function() ns.guildOpen = false end)
 ns.on("PLAYER_REGEN_DISABLED", function() ns.inCombat = true end)
 ns.on("PLAYER_REGEN_ENABLED", function() ns.inCombat = false end)
 ns.on("PLAYER_LOGIN", function() ns.inCombat = InCombatLockdown() and true or false end)
