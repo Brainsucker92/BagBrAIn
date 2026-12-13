@@ -59,8 +59,8 @@ bb("mail Bob " .. link(2)); bb("mail Bankalt " .. link(1)); Sim.setBag(1, 16)
 for slot = 1, 11 do Sim.put(0, slot, 1, 20) end; for slot = 1, 3 do Sim.put(1, slot, 1, 20) end; Sim.put(0, 12, 2); visit(true)
 check("three mails", #Sim.sentMail, 3); check("twelve, rest, other", Sim.sentMail[1].count + Sim.sentMail[2].count * 100 + Sim.sentMail[3].count * 10000, Sim.sentMail[2].to == "Bob" and 20112 or 10212); check("all gone", next(Sim.totals()), nil); check("postage", Sim.purse, 100000 - 15 * 30)
 
-setup() -- all but a number, only whole stacks
-bb("mail Bankalt " .. link(1) .. " keep 20"); Sim.put(0, 1, 1, 20); Sim.put(0, 2, 1, 15); Sim.put(0, 3, 1, 8); visit(true); check("at least twenty stay", GetItemCount(1), 23)
+setup() -- all but a number
+bb("mail Bankalt " .. link(1) .. " keep 20"); Sim.put(0, 1, 1, 20); Sim.put(0, 2, 1, 15); Sim.put(0, 3, 1, 8); visit(true); check("exactly twenty stay", GetItemCount(1), 20)
 
 setup() -- not to oneself, not bound, quest or conjured
 bb("mail tester " .. link(1)); Sim.put(0, 1, 1); visit(); check("not to oneself", Sim.popup, nil); Sim.closeMail()
@@ -101,5 +101,26 @@ for _, text in ipairs({ "mail", "mail Bob", "mail " .. link(1), "mail Bob " .. l
 setup() -- once: removed only after the mail has been sent
 bb("mail Bankalt " .. link(1) .. " once"); Sim.put(0, 1, 1, 5); visit(false); check("refused: stays", #ns.db.rules, 1)
 Sim.closeMail(); visit(true); check("once: sent", #Sim.sentMail, 1); check("once: removed", #ns.db.rules, 0)
+
+setup() -- keep is exact: the case from the game, 20 + 20 + 3 bars
+for slot, n in ipairs({ 20, 20, 3 }) do Sim.put(0, slot, 1, n) end
+bb("mail Bankalt " .. link(1) .. " keep 4 once"); visit(); check("keep: shows 19", said("For Bankalt: " .. link(1) .. " x19"), true); check("keep: not split before the answer", Sim.stats.requests, 0)
+Sim.answer(true); finish(); check("keep 4", GetItemCount(1), 4); check("keep: one mail", #Sim.sentMail .. "/" .. Sim.sentMail[1].count, "1/2"); check("keep: done", #ns.db.rules, 0); check("keep: not recorded", #history, 0); check("keep: clean", clean(), 0)
+
+setup() -- a number is exact, a stack of that size is taken as it is
+Sim.put(0, 1, 1, 20); Sim.put(0, 2, 1, 7); bb("mail Bankalt " .. link(1) .. " 7 once"); visit(true)
+check("seven", row(0, 2), "1x20 -"); check("no split", Sim.stats.requests, 1); check("number: done", #ns.db.rules, 0)
+bb("mail Bankalt " .. link(1) .. " 8 once"); visit(true); check("eight", GetItemCount(1), 12); check("eight: done", #ns.db.rules, 0)
+bb("mail Bankalt " .. link(1) .. " 99 once"); visit(true); check("more than there is", GetItemCount(1), 0); check("99: done", #ns.db.rules, 0)
+
+setup() -- closed while the mail is on its way: not sent twice
+Sim.put(0, 1, 1, 20); Sim.put(0, 2, 1, 20); bb("mail Bankalt " .. link(1) .. " 20 once"); Sim.openMail(); finish(); Sim.answer(true)
+Sim.run(function() return Sim.inFlight() > 0 end); Sim.fire("MAIL_CLOSED"); finish(); visit(); check("no second mail", Sim.popup, nil); check("twenty left", GetItemCount(1), 20); check("closed: done", #ns.db.rules, 0)
+
+setup() -- no free slot for splitting: says so and waits
+Sim.put(0, 1, 1, 20); for slot = 2, 12 do Sim.put(0, slot, 2) end
+bb("mail Bankalt " .. link(1) .. " 5 once"); visit(true); check("no slot", said("no free slot"), true); check("no slot: stays", #ns.db.rules, 1); check("no slot: nothing sent", #Sim.sentMail, 0)
+
+for _, text in ipairs({ " 0", " 5 always", " 5 keep 5" }) do setup(); SlashCmdList.BAGBRAIN("mail Bankalt " .. link(1) .. text); check("usage" .. text, #ns.db.rules, 0) end
 
 print(passed .. " checks passed")

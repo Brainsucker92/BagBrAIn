@@ -31,7 +31,7 @@ end
 
 local function plan()
 	local mails, current, me = {}, {}, UnitName("player"):lower()
-	for _, stack in ipairs(Visit.stacks(function(rule) return rule.action == "mail" and rule.to:lower() ~= me end)) do
+	for _, stack in ipairs(Visit.stacks(function(rule) return rule.action == "mail" and rule.to:lower() ~= me end, true)) do
 		local to = stack.rule.to
 		local mail = current[to:lower()]
 		if not mail or #mail.stacks == ATTACHMENTS_MAX_SEND then
@@ -52,7 +52,7 @@ local function propose()
 	for _, mail in ipairs(mails) do
 		attachments = attachments + #mail.stacks
 		table.insert(lines, ("%s: %d"):format(mail.to, #mail.stacks))
-		for _, stack in ipairs(mail.stacks) do ns.print("For %s: %s x%d", mail.to, stack.info.link, stack.count) end
+		for _, stack in ipairs(mail.stacks) do ns.print("For %s: %s x%d", mail.to, stack.info.link, stack.n) end
 	end
 	local postage = attachments * POSTAGE
 	if GetMoney() < postage then return ns.print("Nothing mailed: the postage is %s.", GetCoinTextureString(postage)) end
@@ -70,6 +70,47 @@ StaticPopupDialogs[POPUP] = {
 	end,
 	OnCancel = function() prepared = nil end,
 }
+
+-- If only a part of a stack is to be sent, it is first split off into a free slot.
+-- Returns true while that is going on.
+local function splitting(mail)
+	for i, stack in ipairs(mail.stacks) do
+		local problem
+		if stack.target then
+			local info, count, locked = Items.read(stack.target.bag, stack.target.slot)
+			if info and info.key == stack.info.key and count == stack.n and not locked then
+				stack.bag, stack.slot, stack.count, stack.target = stack.target.bag, stack.target.slot, stack.n, nil
+			elseif GetTime() < stack.deadline then
+				return true
+			else
+				problem = "the stack could not be split"
+			end
+		elseif stack.n < stack.count then
+			local info, count, locked = Items.read(stack.bag, stack.slot)
+			if info and info.key == stack.info.key and count == stack.count and not locked then
+				stack.target, stack.deadline = ns.Split.off(info, stack.bag, stack.slot, stack.n, ns.BAGS), GetTime() + TIMEOUT
+				if stack.target then return true end
+				problem = "there is no free slot for splitting the stack"
+			else
+				problem = "it has been moved or changed"
+			end
+		end
+		if problem then
+			ns.print("Not mailed, %s: %s x%d", problem, stack.info.link, stack.n)
+			table.remove(mail.stacks, i)
+			return true
+		end
+	end
+end
+
+-- The mail has been sent. A rule with a number is for so many items only.
+local function sent(mail)
+	for _, stack in ipairs(mail.attached) do
+		local rule = stack.rule
+		rule.started = true
+		if rule.count then rule.count = rule.count - stack.count end
+	end
+end
 
 -- Attaches what is still where it was when the player agreed.
 local function attach(mail)
@@ -117,6 +158,7 @@ local function step()
 			if now > sending.deadline then stop("you are writing a mail yourself") end
 			return
 		end
+		if splitting(mail) then return end
 		attach(mail)
 		if #mail.attached == 0 then table.remove(sending.mails, 1) return end
 		sending.state, sending.at, sending.deadline = "attached", now + PAUSE, now + TIMEOUT
@@ -139,8 +181,8 @@ end
 ns.on("MAIL_SEND_SUCCESS", function()
 	if not sending or sending.state ~= "sent" then return end
 	local mail = table.remove(sending.mails, 1)
+	sent(mail)
 	for _, stack in ipairs(mail.attached) do
-		stack.rule.started = true
 		ns.print("Mailed to %s: %s x%d", mail.to, stack.info.link, stack.count)
 	end
 	sending.state, sending.at, sending.deadline = "attach", GetTime() + PAUSE, nil
@@ -156,6 +198,8 @@ Visit.register("mail", "MAIL_SHOW", "MAIL_CLOSED", function() return { propose }
 	prepared = nil
 	StaticPopup_Hide(POPUP)
 	if sending then
+		-- Without an answer: better send too few the next time than too many.
+		if sending.state == "sent" and sending.mails[1] then sent(sending.mails[1]) end
 		sending.state = "closed" -- the game takes off the attachments itself
 		stop(#sending.mails > 0 and "the mailbox was closed" or nil)
 	end

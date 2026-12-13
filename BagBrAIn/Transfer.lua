@@ -190,6 +190,7 @@ local function check(task)
 		and answered(task, move.to, move.toCount, move.toCount + move.n) then
 		task.moved, task.want, task.move = task.moved + move.n, task.want - move.n, nil
 		task.rule.started = true
+		if task.rule.count then task.rule.count = task.rule.count - move.n end
 		if job.moved then job.moved(task.info, move.n) end
 		return
 	end
@@ -222,8 +223,17 @@ end
 
 CreateFrame("Frame"):SetScript("OnUpdate", function() if job then step() end end)
 
--- For when the window was closed.
-function Transfer.cancel(kind, reason) if job and job.kind == kind then finish(reason) end end
+-- For when the window was closed. A move that is under way can no longer be checked,
+-- but the server normally still carries it out. With a limited number it counts as
+-- done: better deposit too few than too many.
+function Transfer.cancel(kind, reason)
+	if not job or job.kind ~= kind then return end
+	for _, task in ipairs(job.tasks) do
+		local rule = task.rule
+		if task.move and rule.count then rule.started, rule.count = true, rule.count - task.move.n end
+	end
+	finish(reason)
+end
 
 function Transfer.start(newJob)
 	job = newJob

@@ -63,6 +63,7 @@ end
 -- number that the rule says to keep.
 function Visit.surplus(filter)
 	local tasks, known, carried, worn = {}, {}, Visit.carried(), Rules.worn()
+	local planned = {} -- rule -> number; two swords with different enchants are two tasks
 	local function ruleOf(info, bag, slot)
 		local _, rule, protected = Rules.find(info, bag, slot, worn)
 		if rule and not protected and filter(rule) then return rule end
@@ -73,16 +74,22 @@ function Visit.surplus(filter)
 		if rule then
 			known[info.key] = true
 			local want = rule.keep and carried[info.key] - rule.keep or math.huge
+			if rule.count then
+				want = math.min(want, carried[info.key], rule.count - (planned[rule] or 0))
+				planned[rule] = (planned[rule] or 0) + math.max(want, 0)
+			end
 			if want > 0 then table.insert(tasks, { info = info, want = want, rule = rule, allow = allow }) end
 		end
 	end)
 	return tasks
 end
 
--- The same for vendor and mail, which take only whole stacks: a list of
--- { bag, slot, info, count, rule }. Never leaves less than the number to keep.
-function Visit.stacks(filter)
+-- The same for vendor and mail, stack by stack: a list of { bag, slot, info, count,
+-- n, rule }. n is how many of the stack are to go. Without parts only whole stacks
+-- are listed, so more than the number to keep can be left, but never less.
+function Visit.stacks(filter, parts)
 	local all, stacks, left, worn = {}, {}, Visit.carried(), Rules.worn()
+	local planned = {} -- rule -> number, for rules with a count
 	Items.each(ns.BAGS, function(bag, slot, info, count, locked)
 		local _, rule, protected = Rules.find(info, bag, slot, worn)
 		if rule and not protected and not locked and filter(rule, info) then
@@ -93,10 +100,15 @@ function Visit.stacks(filter)
 		if a.count ~= b.count then return a.count > b.count end
 		return a.order < b.order
 	end)
-	for _, stack in ipairs(all) do
-		local key = stack.info.key
-		if left[key] - stack.count >= (stack.rule.keep or 0) then
-			left[key] = left[key] - stack.count
+	local function another(i, n) -- a later stack of exactly this size saves the splitting
+		for k = i + 1, #all do if all[k].info.key == all[i].info.key and all[k].count == n then return true end end
+	end
+	for i, stack in ipairs(all) do
+		local key, rule = stack.info.key, stack.rule
+		local n = math.min(stack.count, left[key] - (rule.keep or 0), rule.count and rule.count - (planned[rule] or 0) or math.huge)
+		if n == stack.count or parts and n > 0 and not another(i, n) then
+			stack.n = n
+			left[key], planned[rule] = left[key] - n, (planned[rule] or 0) + n
 			table.insert(stacks, stack)
 		end
 	end
@@ -114,8 +126,8 @@ local function isDone(rule)
 	end
 	-- Not started: the player does not have the item yet, so the rule waits.
 	if not rule.started then return false end
-	local wholeStacks = rule.action == "sell" or rule.action == "mail"
-	return #(wholeStacks and Visit.stacks or Visit.surplus)(this) == 0
+	local byStack = rule.action == "sell" or rule.action == "mail"
+	return #(byStack and Visit.stacks or Visit.surplus)(this, rule.action == "mail") == 0
 end
 
 -- Removes the rules that were to be carried out once at this place and are done.

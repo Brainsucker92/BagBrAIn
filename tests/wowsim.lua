@@ -302,6 +302,16 @@ function PickupContainerItem(bag, slot)
 	locks({ bag, slot })
 end
 function SplitContainerItem(bag, slot, count) if not cursor and reachable(bag) then pick(bag, slot, count) end end
+-- The mouse over an item button; tooltipId: the item in the tooltip, if it is another one
+local focus, shown
+function Sim.hover(bag, slot, name, tooltipId)
+	local parent = { GetID = function() return name and 0 or bag end }
+	focus = bag and { GetID = function() return slot end, GetName = function() return name end, GetParent = function() return parent end }
+	shown = tooltipId or bag and Sim.get(bag, slot)
+end
+WorldFrame.GetParent = function() end
+function GetMouseFocus() return focus or WorldFrame end
+GameTooltip = { GetItem = function() if shown then return items[shown].name, linkOf(shown) end end }
 function DeleteCursorItem()
 	if cursor then local c = cursor; cursor = nil; send({ from = { c[1], c[2] } }) end
 end

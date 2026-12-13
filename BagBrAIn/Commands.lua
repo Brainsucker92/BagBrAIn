@@ -79,6 +79,9 @@ local function read(text)
 	return parts
 end
 
+-- Whether the parts make sense for giving something away: a number is for one time only.
+local function isGiving(parts) return not parts.number or parts.number > 0 and parts.once and not parts.keep end
+
 local function save(kind, rule, parts)
 	rule.once = parts.once
 	local removed = Rules.setForItem(rule, parts.id)
@@ -100,12 +103,13 @@ local function bankCommand(text)
 	local verb, rest = text:match("^(%S*)%s*(.*)$")
 	local parts = read(rest)
 	verb = verb:lower()
-	if parts and not parts.tab and verb == "deposit" and not parts.number then
-		save("bank", { action = "bank", keep = parts.keep }, parts)
+	if parts and not parts.tab and verb == "deposit" and isGiving(parts) then
+		save("bank", { action = "bank", keep = parts.keep, count = parts.number }, parts)
 	elseif parts and not parts.tab and verb == "withdraw" and parts.number and not parts.keep then
 		save("bank", { action = "keep", keep = parts.number }, parts)
 	else
 		ns.print("/bb bank deposit <item link> [keep <number>] [always] - put this item in the bank, all but this number")
+		ns.print("/bb bank deposit <item link> <number> - put only this number in the bank, one time")
 		ns.print("/bb bank withdraw <item link> <number> [always] - have this number in the bags: fetch what is missing, put away what is more")
 	end
 end
@@ -115,12 +119,13 @@ local function guildCommand(text)
 	local parts = read(rest)
 	verb = verb:lower()
 	local tab = parts and parts.tab or ns.guildOpen and GetCurrentGuildBankTab() or 1
-	if parts and verb == "deposit" and not parts.number then
-		save("guild", { action = "guild", tab = tab, keep = parts.keep }, parts)
+	if parts and verb == "deposit" and isGiving(parts) then
+		save("guild", { action = "guild", tab = tab, keep = parts.keep, count = parts.number }, parts)
 	elseif parts and verb == "withdraw" and parts.number and not parts.keep then
 		save("guild", { action = "fetch", tab = tab, keep = parts.number }, parts)
 	else
 		ns.print("/bb guild deposit <item link> [tab <number>] [keep <number>] [always] - put this item in the guild bank")
+		ns.print("/bb guild deposit <item link> <number> [tab <number>] - put only this number in the guild bank, one time")
 		ns.print("/bb guild withdraw <item link> <number> [tab <number>] [always] - fetch what is missing to carry this number")
 		ns.print("Without a tab: the open one, or the first")
 	end
@@ -129,10 +134,11 @@ end
 local function mailCommand(text)
 	local to, rest = text:match("^([^%s|=<>~]+)%s+(.*)$")
 	local parts = to and read(rest)
-	if not parts or parts.number or parts.tab then
+	if not parts or parts.tab or not isGiving(parts) then
+		ns.print("/bb mail <name> <item link> <number> - mail only this number, one time")
 		return ns.print("/bb mail <name> <item link> [keep <number>] [always] - mail this item at the next mailbox, after asking")
 	end
-	save("mail", { action = "mail", to = to, keep = parts.keep }, parts)
+	save("mail", { action = "mail", to = to, keep = parts.keep, count = parts.number }, parts)
 end
 
 local function stop()
@@ -143,6 +149,7 @@ end
 local commands = {
 	sort = function() ns.Sort.start() end,
 	stop = stop,
+	split = function(text) ns.Split.command(text) end,
 	bank = bankCommand,
 	guild = guildCommand,
 	vendor = vendorCommand,
@@ -174,6 +181,7 @@ SlashCmdList.BAGBRAIN = function(text)
 	local command = commands[name:lower()]
 	if command then return command(rest) end
 	ns.print("/bb sort - sort the bags, or the bank while it is open")
+	ns.print("/bb split <number> - split this number off the stack under the mouse")
 	ns.print("/bb stop - stop sorting or moving items")
 	ns.print("/bb bank, /bb guild, /bb vendor, /bb mail - what happens with an item when you get there")
 	ns.print("    one time only; with always at the end: at every visit")

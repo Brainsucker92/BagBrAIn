@@ -123,4 +123,9 @@ setup() -- once
 bb("guild deposit " .. link(1) .. " tab 2 once"); Sim.put(0, 1, 1, 5); visit(); check("once: there", row(102, 1), "1x5"); check("once: removed", #ns.db.rules, 0)
 bb("guild withdraw " .. link(1) .. " 3 tab 2 once"); visit(); check("once: fetched", GetItemCount(1), 3); check("once: removed again", #ns.db.rules, 0)
 
+setup() -- one of several swords, two of them enchanted differently
+Sim.put(0, 1, 2); Sim.put(0, 2, 2, 1, "9:0:0:0:0:0:0"); Sim.put(0, 3, 2, 1, "7:0:0:0:0:0:0")
+bb("guild deposit " .. link(2) .. " 1 once"); visit(); check("one sword", GetItemCount(2), 2); check("one sword: done", #ns.db.rules, 0); check("one request", Sim.stats.requests, 1)
+bb("guild deposit " .. link(2) .. " once"); visit(); check("the others", GetItemCount(2), 0)
+
 print(passed .. " checks passed")

@@ -1,7 +1,8 @@
 -- The player's rules: an ordered list, the first match wins.
--- A rule is { action, keep, to, tab, once, conditions = { { field, op, value }, ... } }.
+-- A rule is { action, keep, to, tab, once, count, conditions = { { field, op, value }, ... } }.
 -- With once, Visit.lua removes the rule after it has been carried out; started
--- is set by the first confirmed move. Only rules for single items can have it.
+-- is set by the first confirmed move. count is how many are still to be moved,
+-- nil for all. Only rules for single items can have it.
 --
 -- never        no automatic handling
 -- keep [n]     stays in the bags; with n: the bank takes what is more and gives
@@ -175,6 +176,7 @@ function Rules.text(rule)
 	local parts = { rule.action }
 	if rule.to then table.insert(parts, rule.to) end
 	if rule.keep and not GIVES[rule.action] then table.insert(parts, rule.keep) end
+	if rule.count then table.insert(parts, rule.count) end
 	if rule.tab then table.insert(parts, "tab " .. rule.tab) end
 	if rule.keep and GIVES[rule.action] then table.insert(parts, "keep " .. rule.keep) end
 	for _, condition in ipairs(rule.conditions) do

@@ -157,4 +157,12 @@ SlashCmdList.BAGBRAIN("bank deposit " .. link(1) .. " keep 2 always"); check("al
 Sim.put(0, 1, 1, 5); visit(); visit(); check("always stays", #ns.db.rules, 1)
 SlashCmdList.BAGBRAIN("bank deposit " .. link(2) .. " once always"); check("both words", #ns.db.rules, 1)
 
+setup() -- a number of pieces, also if they are not all the same, over several visits
+bb("bank deposit " .. link(1) .. " 25 once"); check("number in the text", ns.Rules.text(ns.db.rules[1]), "bank 25 item=" .. link(1) .. " once")
+for slot = 1, 2 do Sim.put(0, slot, 1, 20) end; visit(); check("25 of 40", GetItemCount(1), 15); check("number: done", #ns.db.rules, 0)
+bb("bank deposit " .. link(1) .. " 30 once"); visit(); check("fewer than asked: all", GetItemCount(1), 0); check("fewer: done", #ns.db.rules, 0)
+bb("bank deposit " .. link(1) .. " 30 once"); for slot = 1, 3 do Sim.put(0, slot, 1, 20) end
+Sim.openBank(); Sim.run(function() return GetItemCount(1) < 60 end); Sim.step(); Sim.closeBank(); finish(); visit(); check("interrupted: 30 in total", GetItemCount(1), 30); check("interrupted: done", #ns.db.rules, 0)
+for _, text in ipairs({ " 0 once", " 5 always", " 5 keep 5 once" }) do SlashCmdList.BAGBRAIN("bank deposit " .. link(1) .. text); check("usage" .. text, #ns.db.rules, 0) end
+
 print(passed .. " checks passed")

@@ -16,5 +16,6 @@ Transfer.lua
 Bank.lua
 Guild.lua
 Mail.lua
+Split.lua
 Button.lua
 Commands.lua

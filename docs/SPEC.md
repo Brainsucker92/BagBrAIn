@@ -53,6 +53,14 @@ with items no rule covers.
 - `GetContainerItemInfo` returns texture, count, locked, quality, ... in that
   order. Different items can share a texture; compare item links instead.
 
+## Splitting (0.1)
+
+- `/bb split <number>`: splits this number off the stack under the mouse, in the
+  bags or the bank, and puts it in a free slot there, if possible in the same bag.
+- Works with every bag addon whose buttons carry bag and slot as IDs like those of
+  the game. The tooltip must show the same item, otherwise nothing is moved.
+- Says why if nothing was split. Sorting merges the stacks again.
+
 ## Rules (0.1)
 
 - One ordered list, first match wins.
@@ -91,6 +99,7 @@ with items no rule covers.
 ## Bank (0.1)
 
 - `/bb bank deposit <item link> [keep <number>]`
+- `/bb bank deposit <item link> <number>`: only this number, one time
 - `/bb bank withdraw <item link> <number>`: have this number in the bags
 - Deposits first, then withdraws. Numbers count for each kind of item.
 - Fills existing stacks first. Reports items that did not fit.
@@ -99,6 +108,7 @@ with items no rule covers.
 ## Guild bank (0.1)
 
 - `/bb guild deposit <item link> [tab <number>] [keep <number>]`
+- `/bb guild deposit <item link> <number> [tab <number>]`: only this number, one time
 - `/bb guild withdraw <item link> <number> [tab <number>]`
 - Without a tab: the one that is open, otherwise the first.
 - Opens only the tabs that are needed. Moves nothing before the server has sent the
@@ -110,8 +120,11 @@ with items no rule covers.
 
 ## Mail (0.2)
 
-- `/bb mail <name> <item link> [keep <number>]`
-- Groups items by recipient, up to 12 attachments per mail, whole stacks only.
+- `/bb mail <name> <item link> [keep <number>]`: all, or all but this number
+- `/bb mail <name> <item link> <number>`: only this number, one time
+- Groups items by recipient, up to 12 attachments per mail.
+- The numbers are exact. If necessary one stack is split, after the player has
+  agreed. This needs a free slot; without one the rest stays for the next visit.
 - Shows recipients, items and postage, and asks once per visit before sending. Sent
   mail cannot be recalled.
 - Sends only what is still in the same slot as when the player agreed.
