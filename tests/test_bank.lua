@@ -147,9 +147,20 @@ bb("bank deposit " .. link(1) .. " once"); for slot = 1, 3 do Sim.put(0, slot, 1
 Sim.openBank(); Sim.run(function() return Sim.get(-1, 1) end); Sim.step(); Sim.closeBank(); finish(); check("stays", #ns.db.rules, 1)
 visit(); check("rest", GetItemCount(1), 0); check("then removed", #ns.db.rules, 0)
 
-setup() -- once and not enough in the bank: waits for the rest
-bb("bank withdraw " .. link(1) .. " 20 once"); Sim.put(-1, 1, 1, 5); visit(); check("too few", #ns.db.rules, 1)
-Sim.put(-1, 1, 1, 30 - 15); visit(); check("complete", GetItemCount(1), 20); check("gone", #ns.db.rules, 0)
+setup() -- withdrawing once takes out so many pieces, whatever is in the bags already
+Sim.put(0, 1, 1, 8); Sim.put(-1, 1, 1, 20); Sim.put(-1, 2, 1, 20); bb("bank withdraw " .. link(1) .. " 25 once"); check("take", ns.Rules.text(ns.db.rules[1]), "take 25 item=" .. link(1) .. " once")
+visit(); check("25 more", GetItemCount(1), 33); check("take: done", #ns.db.rules, 0); visit(); check("take: not again", GetItemCount(1), 33)
+bb("bank withdraw " .. link(1) .. " 99 once"); visit(); check("fewer there: all", GetItemCount(1), 48); check("fewer there: done", #ns.db.rules, 0)
+bb("bank withdraw " .. link(1) .. " 5 once"); visit(); check("none there: waits", #ns.db.rules, 1); Sim.put(-1, 1, 1, 9); visit(); check("then takes", GetItemCount(1), 53); check("then done", #ns.db.rules, 0)
+
+setup() -- in front of a permanent deposit; without a number one piece that does not stack
+bb("bank deposit " .. link(2)); Sim.put(-1, 1, 2); Sim.put(-1, 2, 2, 1, "9:0:0:0:0:0:0"); SlashCmdList.BAGBRAIN("bank withdraw " .. link(2)); visit()
+check("one sword", GetItemCount(2), 1); visit(); check("back again", GetItemCount(2), 0)
+SlashCmdList.BAGBRAIN("bank withdraw " .. link(1)); check("stackable needs a number", #ns.db.rules, 1)
+
+setup() -- interrupted, bags full: the rest at the next visit, 45 in total
+for slot = 1, 5 do Sim.put(-1, slot, 1, 20) end; bb("bank withdraw " .. link(1) .. " 45 once")
+Sim.openBank(); Sim.run(function() return GetItemCount(1) > 0 end); Sim.step(); Sim.closeBank(); finish(); check("take: stays", #ns.db.rules, 1); visit(); check("45 in total", GetItemCount(1), 45); check("take: then done", #ns.db.rules, 0)
 
 setup() -- without a word it is once; always and once together are a mistake
 SlashCmdList.BAGBRAIN("bank deposit " .. link(1)); check("default is once", ns.db.rules[1].once, true)
@@ -164,5 +175,16 @@ bb("bank deposit " .. link(1) .. " 30 once"); visit(); check("fewer than asked: 
 bb("bank deposit " .. link(1) .. " 30 once"); for slot = 1, 3 do Sim.put(0, slot, 1, 20) end
 Sim.openBank(); Sim.run(function() return GetItemCount(1) < 60 end); Sim.step(); Sim.closeBank(); finish(); visit(); check("interrupted: 30 in total", GetItemCount(1), 30); check("interrupted: done", #ns.db.rules, 0)
 for _, text in ipairs({ " 0 once", " 5 always", " 5 keep 5 once" }) do SlashCmdList.BAGBRAIN("bank deposit " .. link(1) .. text); check("usage" .. text, #ns.db.rules, 0) end
+
+setup() -- withdrawing leaves one slot free, also with several items on their way at once
+for slot = 1, 9 do Sim.put(0, slot, 2) end
+for slot, id in ipairs({ 1, 4 }) do for k = 0, 2 do Sim.put(-1, slot + 2 * k, id, 20) end; bb("bank withdraw " .. link(id) .. " 60 once") end
+visit(); check("one slot free", (GetContainerNumFreeSlots(0)), 1); check("the others used", GetItemCount(1) + GetItemCount(4), 40); check("says why", said("one slot is kept free"), true); check("free slot: stay", #ns.db.rules, 2)
+for slot = 1, 9 do Sim.put(0, slot) end; visit(); check("rest when there is room", GetItemCount(1) + GetItemCount(4), 120); check("free slot: done", #ns.db.rules, 0)
+
+setup() -- the last free slot: existing stacks are still filled, a herb bag may become full
+for slot = 1, 10 do Sim.put(0, slot, 2) end; Sim.put(0, 11, 1, 12); Sim.put(-1, 1, 1, 20); bb("bank withdraw " .. link(1) .. " 20 once"); visit()
+check("filled up", row(0, 12):sub(-6), "1x20 -"); check("twelve left", row(-1, 1), "1x12")
+Sim.setBag(1, 1, HERB); Sim.put(-1, 2, 3, 5); bb("bank withdraw " .. link(3) .. " 5 once"); visit(); check("herb bag full", row(1, 1), "3x5")
 
 print(passed .. " checks passed")

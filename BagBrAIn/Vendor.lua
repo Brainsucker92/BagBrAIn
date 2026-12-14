@@ -3,7 +3,7 @@
 local _, ns = ...
 local Vendor = {}
 ns.Vendor = Vendor
-local Visit = ns.Visit
+local Items, Visit = ns.Items, ns.Visit
 
 local MAX_STACKS = 12 -- the vendor buys back only the last 12
 local TIMEOUT = 5
@@ -28,19 +28,35 @@ end
 
 -- All requests are sent at once: without a vendor window, UseContainerItem would
 -- use the items instead.
-local function sell()
+local function sell(items, left)
 	if not ns.merchantOpen then return end
-	local items = Visit.stacks(function(rule, info) return rule.action == "sell" and info.price > 0 end)
-	if #items == 0 then return end
-	local left = 0
-	while #items > MAX_STACKS - visit do
-		table.remove(items)
-		left = left + 1
+	for i = #items, 1, -1 do -- splitting took a moment
+		local info, count, locked = Items.read(items[i].bag, items[i].slot)
+		if not info or info.key ~= items[i].info.key or count ~= items[i].count or locked then
+			ns.print("Not sold, it has been moved or changed: %s", items[i].info.link)
+			table.remove(items, i)
+		end
 	end
 	selling = { items = items, sold = {}, left = left, deadline = GetTime() + TIMEOUT }
 	ns.acting = true
 	for _, item in ipairs(items) do UseContainerItem(item.bag, item.slot) end
 	ns.acting = false
+end
+
+local function phases()
+	local items, left
+	return { function()
+		if not items then
+			items, left = Visit.stacks(function(rule, info) return rule.action == "sell" and info.price > 0 end), 0
+			while #items > MAX_STACKS - visit do
+				table.remove(items)
+				left = left + 1
+			end
+			if #items == 0 and left == 0 then return end
+		end
+		if ns.Split.prepare(items, "sold") then return true end
+		sell(items, left)
+	end }
 end
 
 -- A sale counts only when the slot is empty.
@@ -52,6 +68,7 @@ local function check()
 			table.insert(selling.sold, 1, item)
 			visit = visit + 1
 			item.rule.started = true
+			if item.rule.count then item.rule.count = item.rule.count - item.count end
 			ns.History.sold(item.info.id, item.count)
 		end
 	end
@@ -59,6 +76,6 @@ local function check()
 end
 
 ns.on("MERCHANT_SHOW", function() visit = 0 end)
-Visit.register("vendor", "MERCHANT_SHOW", "MERCHANT_CLOSED", function() return { sell } end)
+Visit.register("vendor", "MERCHANT_SHOW", "MERCHANT_CLOSED", phases)
 
 CreateFrame("Frame"):SetScript("OnUpdate", function() if selling then check() end end)

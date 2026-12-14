@@ -101,21 +101,25 @@ local function findSource(task, places)
 	return nil, reason
 end
 
--- Where count items go, and how many of them fit.
+-- Where count items go, and how many of them fit. A withdrawal leaves one normal
+-- bag slot free, because splitting a stack needs one.
 local function findTarget(info, places, count)
 	local empty, partial, room
+	local free = 0 -- normal slots
 	for _, place in ipairs(places) do
 		local other, otherCount, locked = read(place)
 		if inUse(place) then
 			-- something is on its way to or from here
 		elseif other == nil then
+			if place.family == 0 then free = free + 1 end
 			if not empty and (place.family == 0 or bit.band(info.family, place.family) ~= 0) then empty = place end
 		elseif other and other.key == info.key and not locked and otherCount < info.stack then
-			local free = info.stack - otherCount
-			if free >= count then return place, count end
-			if not room or free > room then partial, room = place, free end
+			local space = info.stack - otherCount
+			if space >= count then return place, count end
+			if not room or space > room then partial, room = place, space end
 		end
 	end
+	if empty and empty.family == 0 and free < 2 and job.verb == "withdraw" then empty = nil end
 	if empty and not (job.fill and partial) then return empty, count end
 	return partial, room
 end
@@ -154,7 +158,7 @@ local function nextMove(task, pending)
 	local to, n = findTarget(info, job.to(), math.min(count, task.want))
 	if not to then
 		if pending > 0 then return end -- a slot can still become free or filled
-		return close(task, deposit and job.where .. " is full" or "your bags are full")
+		return close(task, deposit and job.where .. " is full" or "your bags are full (one slot is kept free)")
 	end
 
 	local _, toCount = read(to)

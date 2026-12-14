@@ -91,8 +91,14 @@ visit(); check("money", Sim.money, 40); check("report", said("Earned 40c"), true
 Sim.closeMerchant(); Sim.put(0, 1, 1, 1); visit(); check("again", Sim.money, 45); check("not used without a vendor", Sim.stats.busy, 0)
 BuybackItem(1); settle(2); check("bought back, not sold again at once", GetItemCount(1), 5)
 
-setup() -- at the vendor: at once; all but a number, only whole stacks
-Sim.put(0, 1, 2, 20); Sim.put(0, 2, 2, 15); Sim.put(0, 3, 2, 4); visit(); sell(2, "keep 10"); settle(2); check("at least ten stay", GetItemCount(2), 15)
+setup() -- at the vendor: at once; all but a number
+Sim.put(0, 1, 2, 20); Sim.put(0, 2, 2, 15); Sim.put(0, 3, 2, 4); visit(); sell(2, "keep 10"); settle(2); check("ten stay", GetItemCount(2), 10); check("paid for 29", Sim.money, 58)
+Sim.closeMerchant(); sell(2, "3 once"); visit(); check("three sold", GetItemCount(2), 7); check("vendor: done", #ns.db.rules, 1)
+
+setup() -- closed while splitting: nothing is sold or used; no slot for splitting
+Sim.put(0, 1, 2, 20); sell(2, "5 once"); Sim.openMerchant(); Sim.run(function() return Sim.inFlight() > 0 end); Sim.closeMerchant(); settle(2)
+check("closed: nothing sold", GetItemCount(2), 20); check("closed: stays", #ns.db.rules, 1); visit(); check("five sold", GetItemCount(2), 15); check("sold: done", #ns.db.rules, 0)
+for slot = 2, 16 do Sim.put(0, slot, 3) end; Sim.closeMerchant(); sell(2, "5 once"); visit(); check("no slot", said("no free slot"), true); check("not sold", GetItemCount(2), 15)
 
 setup() -- what is never sold
 Sim.defineItem(7, { name = "Set Hat", price = 9 })
@@ -113,7 +119,7 @@ setup() -- sorting, closing at once, stopping
 sell(1); Sim.put(0, 9, 1); Sim.put(0, 12, 3); bb("sort"); visit(); check("sorted, then sold", Sim.totals()[1], nil); check("clean", Sim.stats.busy, 0); Sim.closeMerchant()
 Sim.put(0, 5, 1); Sim.openMerchant(); Sim.step(); Sim.closeMerchant(); settle(2); check("closed at once: not used", Sim.get(0, 5), 1); Sim.openMerchant(); bb("stop"); settle(2); check("stopped", Sim.get(0, 5), 1)
 
-for _, text in ipairs({ "vendor", "vendor sell", "vendor sell grey", "vendor sell " .. link(1) .. link(2), "vendor sell " .. link(1) .. " 5" }) do
+for _, text in ipairs({ "vendor", "vendor sell", "vendor sell grey", "vendor sell " .. link(1) .. link(2), "vendor sell " .. link(1) .. " 5 keep 2" }) do
 	setup(); bb(text); check("usage: " .. text, said("/bb vendor sell <item link>"), true); check("no rule", #ns.db.rules, 0)
 end
 

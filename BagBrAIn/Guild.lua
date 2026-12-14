@@ -47,18 +47,17 @@ end
 
 -- The tasks for fetching, once the tab can be read.
 local function missing(tab)
-	local tasks, known, carried, worn = {}, {}, Visit.carried(), Rules.worn()
+	local stacks, worn = {}, Rules.worn()
 	for slot = 1, SLOTS do
 		local link = GetGuildBankItemLink(tab, slot)
 		local info = link and Items.info(link)
-		if info and not known[info.key] then
-			known[info.key] = true
+		if info then
+			local _, count = GetGuildBankItemInfo(tab, slot)
 			local _, rule = Rules.find(info, nil, nil, worn)
-			local n = rule and isFetch(rule, tab) and rule.keep - (carried[info.key] or 0) or 0
-			if n > 0 then table.insert(tasks, { info = info, want = n, rule = rule }) end
+			table.insert(stacks, { info = info, count = count, rule = rule })
 		end
 	end
-	return tasks
+	return Visit.missing(stacks, function(rule) return isFetch(rule, tab) end)
 end
 
 local function isEmpty(tab)
@@ -71,7 +70,7 @@ local function needed(tab)
 	for _, rule in ipairs(ns.db.rules) do
 		if isFetch(rule, tab) then
 			local first = rule.conditions[1]
-			if #rule.conditions > 1 or first[1] ~= "item" or GetItemCount(first[3]) < rule.keep then return true end
+			if rule.count or #rule.conditions > 1 or first[1] ~= "item" or GetItemCount(first[3]) < rule.keep then return true end
 		end
 	end
 	return #Visit.surplus(isDeposit(tab)) > 0

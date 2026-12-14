@@ -31,7 +31,7 @@ end
 
 local function plan()
 	local mails, current, me = {}, {}, UnitName("player"):lower()
-	for _, stack in ipairs(Visit.stacks(function(rule) return rule.action == "mail" and rule.to:lower() ~= me end, true)) do
+	for _, stack in ipairs(Visit.stacks(function(rule) return rule.action == "mail" and rule.to:lower() ~= me end)) do
 		local to = stack.rule.to
 		local mail = current[to:lower()]
 		if not mail or #mail.stacks == ATTACHMENTS_MAX_SEND then
@@ -70,38 +70,6 @@ StaticPopupDialogs[POPUP] = {
 	end,
 	OnCancel = function() prepared = nil end,
 }
-
--- If only a part of a stack is to be sent, it is first split off into a free slot.
--- Returns true while that is going on.
-local function splitting(mail)
-	for i, stack in ipairs(mail.stacks) do
-		local problem
-		if stack.target then
-			local info, count, locked = Items.read(stack.target.bag, stack.target.slot)
-			if info and info.key == stack.info.key and count == stack.n and not locked then
-				stack.bag, stack.slot, stack.count, stack.target = stack.target.bag, stack.target.slot, stack.n, nil
-			elseif GetTime() < stack.deadline then
-				return true
-			else
-				problem = "the stack could not be split"
-			end
-		elseif stack.n < stack.count then
-			local info, count, locked = Items.read(stack.bag, stack.slot)
-			if info and info.key == stack.info.key and count == stack.count and not locked then
-				stack.target, stack.deadline = ns.Split.off(info, stack.bag, stack.slot, stack.n, ns.BAGS), GetTime() + TIMEOUT
-				if stack.target then return true end
-				problem = "there is no free slot for splitting the stack"
-			else
-				problem = "it has been moved or changed"
-			end
-		end
-		if problem then
-			ns.print("Not mailed, %s: %s x%d", problem, stack.info.link, stack.n)
-			table.remove(mail.stacks, i)
-			return true
-		end
-	end
-end
 
 -- The mail has been sent. A rule with a number is for so many items only.
 local function sent(mail)
@@ -158,7 +126,7 @@ local function step()
 			if now > sending.deadline then stop("you are writing a mail yourself") end
 			return
 		end
-		if splitting(mail) then return end
+		if ns.Split.prepare(mail.stacks, "mailed") then return end
 		attach(mail)
 		if #mail.attached == 0 then table.remove(sending.mails, 1) return end
 		sending.state, sending.at, sending.deadline = "attached", now + PAUSE, now + TIMEOUT

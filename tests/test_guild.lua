@@ -123,9 +123,35 @@ setup() -- once
 bb("guild deposit " .. link(1) .. " tab 2 once"); Sim.put(0, 1, 1, 5); visit(); check("once: there", row(102, 1), "1x5"); check("once: removed", #ns.db.rules, 0)
 bb("guild withdraw " .. link(1) .. " 3 tab 2 once"); visit(); check("once: fetched", GetItemCount(1), 3); check("once: removed again", #ns.db.rules, 0)
 
+setup() -- withdrawing once: so many pieces in addition
+Sim.put(0, 1, 1, 8); Sim.put(101, 1, 1, 20); bb("guild withdraw " .. link(1) .. " 5 once"); visit(); check("five more", GetItemCount(1), 13); check("five: done", #ns.db.rules, 0)
+bb("guild withdraw " .. link(1) .. " 50 once"); visit(); check("all there is", GetItemCount(1), 28); check("all: done", #ns.db.rules, 0)
+
 setup() -- one of several swords, two of them enchanted differently
 Sim.put(0, 1, 2); Sim.put(0, 2, 2, 1, "9:0:0:0:0:0:0"); Sim.put(0, 3, 2, 1, "7:0:0:0:0:0:0")
 bb("guild deposit " .. link(2) .. " 1 once"); visit(); check("one sword", GetItemCount(2), 2); check("one sword: done", #ns.db.rules, 0); check("one request", Sim.stats.requests, 1)
 bb("guild deposit " .. link(2) .. " once"); visit(); check("the others", GetItemCount(2), 0)
+
+-- abbreviations: the same rule as the full command
+local L = link(1)
+for short, full in pairs({
+	["b d " .. L] = "bank deposit " .. L, ["B W " .. L .. " 5"] = "bank withdraw " .. L .. " 5", ["b dep " .. L .. " k 5 a"] = "bank deposit " .. L .. " keep 5 always",
+	["g d " .. L .. " t 2 k 3"] = "guild deposit " .. L .. " tab 2 keep 3", ["g w " .. L .. " 4 t 2 a"] = "guild withdraw " .. L .. " 4 tab 2 always",
+	["v s " .. L .. " 3"] = "vendor sell " .. L .. " 3", ["m Kate " .. L .. " k 4"] = "mail Kate " .. L .. " keep 4",
+}) do
+	local texts = {}
+	for i, text in ipairs({ short, full }) do setup(); SlashCmdList.BAGBRAIN(text); texts[i] = ns.Rules.text(ns.db.rules[1]) end
+	check(full, texts[1], texts[2])
+end
+for _, text in ipairs({ "b x " .. L, "b " .. L, "b d " .. L .. " z", "v d " .. L }) do setup(); SlashCmdList.BAGBRAIN(text); check("not a command: " .. text, #ns.db.rules, 0) end
+setup(); SlashCmdList.BAGBRAIN("r a bank type=Trade"); check("rule add", #ns.db.rules, 1); Sim.messages = {}; SlashCmdList.BAGBRAIN("r l"); check("rule list", said("1. bank"), true); SlashCmdList.BAGBRAIN("r r 1"); check("rule remove", #ns.db.rules, 0)
+for text, answer in pairs({ s = "already sorted", so = "already sorted", sp = "/bb split <number>", st = "Not sorting", h = "Recording is", [""] = "/bb sort -", xyz = "/bb sort -" }) do
+	Sim.messages = {}; SlashCmdList.BAGBRAIN(text); check("short " .. text, said(answer), true)
+end
+SlashCmdList.BAGBRAIN("bu"); check("button", ns.db.button.hidden, true)
+
+setup() -- one bag slot stays free
+for slot = 1, 10 do Sim.put(0, slot, 2) end; for slot = 1, 3 do Sim.put(101, slot, 1, 20) end
+bb("guild withdraw " .. link(1) .. " 60 once"); visit(); check("guild: one slot free", (GetContainerNumFreeSlots(0)), 1); check("guild: twenty", GetItemCount(1), 20); check("guild: stays", #ns.db.rules, 1)
 
 print(passed .. " checks passed")

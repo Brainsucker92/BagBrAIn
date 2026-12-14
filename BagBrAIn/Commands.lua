@@ -2,6 +2,16 @@
 local _, ns = ...
 local Rules, History = ns.Rules, ns.History
 
+-- Every subcommand can be abbreviated. Returns the first name that starts with the
+-- word, or nil. So the order of the names decides what "s" or "b" means.
+local COMMANDS = { "sort", "split", "stop", "bank", "button", "guild", "vendor", "mail", "rule", "history" }
+local RULE_COMMANDS = { "list", "add", "remove", "move", "preview" }
+local function complete(names, word)
+	word = word:lower()
+	if word == "" then return end
+	for _, name in ipairs(names) do if name:sub(1, #word) == word then return name end end
+end
+
 local function showMatches(number, matched)
 	ns.print("%d. %s", number, Rules.text(ns.db.rules[number]))
 	for _, item in ipairs(matched or {}) do
@@ -68,6 +78,7 @@ local function read(text)
 	if links ~= 1 then return end
 	local parts = { id = tonumber(text:match("|Hitem:(%d+)")) }
 	rest = " " .. rest:lower() .. " "
+	rest = rest:gsub("%a+", function(word) return complete({ "keep", "tab", "always", "once" }, word) end)
 	for _, name in ipairs({ "keep", "tab" }) do
 		rest = rest:gsub(" " .. name .. "%s+(%d+) ", function(number) parts[name] = tonumber(number) return " " end, 1)
 	end
@@ -86,47 +97,63 @@ local function save(kind, rule, parts)
 	rule.once = parts.once
 	local removed = Rules.setForItem(rule, parts.id)
 	if removed then ns.print("Replaced: %s", Rules.text(removed)) end
-	showMatches(1, Rules.preview()[1])
+	if rule.action == "take" or rule.action == "fetch" then
+		ns.print("1. %s", Rules.text(rule)) -- what is in the bags does not matter here
+	else
+		showMatches(1, Rules.preview()[1])
+	end
 	ns.Visit.again(kind)
+end
+
+-- How many to withdraw, or nil. Without a number one piece, if the item does not stack.
+local function withdrawNumber(parts)
+	if parts.keep then return end
+	if parts.number then return parts.number > 0 and parts.number or nil end
+	return select(8, GetItemInfo(parts.id)) == 1 and 1 or nil
 end
 
 local function vendorCommand(text)
 	local verb, rest = text:match("^(%S*)%s*(.*)$")
 	local parts = read(rest)
-	if verb:lower() ~= "sell" or not parts or parts.number or parts.tab then
+	if complete({ "sell" }, verb) ~= "sell" or not parts or parts.tab or not isGiving(parts) then
+		ns.print("/bb vendor sell <item link> <number> - sell only this number, one time")
 		return ns.print("/bb vendor sell <item link> [keep <number>] [always] - sell this item at the next vendor, all but this number")
 	end
-	save("vendor", { action = "sell", keep = parts.keep }, parts)
+	save("vendor", { action = "sell", keep = parts.keep, count = parts.number }, parts)
 end
 
 local function bankCommand(text)
 	local verb, rest = text:match("^(%S*)%s*(.*)$")
 	local parts = read(rest)
-	verb = verb:lower()
+	verb = complete({ "deposit", "withdraw" }, verb)
 	if parts and not parts.tab and verb == "deposit" and isGiving(parts) then
 		save("bank", { action = "bank", keep = parts.keep, count = parts.number }, parts)
-	elseif parts and not parts.tab and verb == "withdraw" and parts.number and not parts.keep then
-		save("bank", { action = "keep", keep = parts.number }, parts)
+	elseif parts and not parts.tab and verb == "withdraw" and withdrawNumber(parts) then
+		local n = withdrawNumber(parts)
+		save("bank", parts.once and { action = "take", count = n } or { action = "keep", keep = n }, parts)
 	else
 		ns.print("/bb bank deposit <item link> [keep <number>] [always] - put this item in the bank, all but this number")
 		ns.print("/bb bank deposit <item link> <number> - put only this number in the bank, one time")
-		ns.print("/bb bank withdraw <item link> <number> [always] - have this number in the bags: fetch what is missing, put away what is more")
+		ns.print("/bb bank withdraw <item link> <number> - take this number out, one time")
+		ns.print("/bb bank withdraw <item link> <number> always - always carry this number: fetch what is missing, put away what is more")
 	end
 end
 
 local function guildCommand(text)
 	local verb, rest = text:match("^(%S*)%s*(.*)$")
 	local parts = read(rest)
-	verb = verb:lower()
+	verb = complete({ "deposit", "withdraw" }, verb)
 	local tab = parts and parts.tab or ns.guildOpen and GetCurrentGuildBankTab() or 1
 	if parts and verb == "deposit" and isGiving(parts) then
 		save("guild", { action = "guild", tab = tab, keep = parts.keep, count = parts.number }, parts)
-	elseif parts and verb == "withdraw" and parts.number and not parts.keep then
-		save("guild", { action = "fetch", tab = tab, keep = parts.number }, parts)
+	elseif parts and verb == "withdraw" and withdrawNumber(parts) then
+		local n = withdrawNumber(parts)
+		save("guild", { action = "fetch", tab = tab, count = parts.once and n or nil, keep = not parts.once and n or nil }, parts)
 	else
 		ns.print("/bb guild deposit <item link> [tab <number>] [keep <number>] [always] - put this item in the guild bank")
 		ns.print("/bb guild deposit <item link> <number> [tab <number>] - put only this number in the guild bank, one time")
-		ns.print("/bb guild withdraw <item link> <number> [tab <number>] [always] - fetch what is missing to carry this number")
+		ns.print("/bb guild withdraw <item link> <number> [tab <number>] - take this number out, one time")
+		ns.print("/bb guild withdraw <item link> <number> [tab <number>] always - always carry this number: fetch what is missing")
 		ns.print("Without a tab: the open one, or the first")
 	end
 end
@@ -157,7 +184,7 @@ local commands = {
 	button = function() ns.toggleButton() end,
 	rule = function(text)
 		local name, rest = text:match("^(%S*)%s*(.-)%s*$")
-		local command = ruleCommands[name:lower()]
+		local command = ruleCommands[complete(RULE_COMMANDS, name) or ""]
 		if command then command(rest) else ruleHelp() end
 	end,
 	history = function(text)
@@ -178,7 +205,7 @@ local commands = {
 SLASH_BAGBRAIN1, SLASH_BAGBRAIN2 = "/bagbrain", "/bb"
 SlashCmdList.BAGBRAIN = function(text)
 	local name, rest = text:match("^%s*(%S*)%s*(.-)%s*$")
-	local command = commands[name:lower()]
+	local command = commands[complete(COMMANDS, name) or ""]
 	if command then return command(rest) end
 	ns.print("/bb sort - sort the bags, or the bank while it is open")
 	ns.print("/bb split <number> - split this number off the stack under the mouse")
@@ -188,4 +215,5 @@ SlashCmdList.BAGBRAIN = function(text)
 	ns.print("/bb rule - show, remove and reorder these rules, add some for groups of items")
 	ns.print("/bb history - what BagBrAIn has recorded")
 	ns.print("/bb button - show or hide the button")
+	ns.print("All of these can be abbreviated, e.g. /bb b w = /bb bank withdraw; sp = split, st = stop, bu = button")
 end

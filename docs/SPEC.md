@@ -83,6 +83,10 @@ with items no rule covers.
   permanent. A one-time rule goes in front of a permanent one for the same item,
   which applies again afterwards.
 - Rules added with `/bb rule add` are permanent.
+- Subcommands and the words keep, tab and always can be abbreviated to their first
+  letters (`/bb b w` = `/bb bank withdraw`). `s` is sort, `sp` split, `st` stop,
+  `b` bank, `bu` button. What follows `/bb rule add` is written in full, and so are
+  `on`, `off`, `delete` and `yes` for the history.
 - The rules are carried out half a second after the window has opened. `/bb stop`
   ends it. If there is nothing to do, nothing is printed.
 - Preview: list the items each rule matches right now, without acting.
@@ -92,15 +96,22 @@ with items no rule covers.
 
 ## Vendor (0.1)
 
-- `/bb vendor sell <item link> [keep <number>]`
-- Whole stacks only, at most 12 per visit, so everything can still be bought back.
+- `/bb vendor sell <item link> [keep <number>]`: all, or all but this number
+- `/bb vendor sell <item link> <number>`: only this number, one time
+- The numbers are exact. If necessary one stack is split, which needs a free slot.
+- At most 12 stacks per visit, so everything can still be bought back.
 - Prints what was sold and the money earned. Never sells items without a price.
 
 ## Bank (0.1)
 
 - `/bb bank deposit <item link> [keep <number>]`
 - `/bb bank deposit <item link> <number>`: only this number, one time
-- `/bb bank withdraw <item link> <number>`: have this number in the bags
+- `/bb bank withdraw <item link> <number>`: take this number out, one time. If there
+  are fewer, take those. Without a number one piece, if the item does not stack.
+- `/bb bank withdraw <item link> <number> always`: always carry this number
+- Withdrawing, also from the guild bank, always leaves one slot of a normal bag
+  free, because splitting a stack needs one. Existing stacks are still filled, and
+  special-purpose bags may become full. The rest stays for the next visit.
 - Deposits first, then withdraws. Numbers count for each kind of item.
 - Fills existing stacks first. Reports items that did not fit.
 - Different items move at the same time, the stacks of one item one after the other.
@@ -109,7 +120,8 @@ with items no rule covers.
 
 - `/bb guild deposit <item link> [tab <number>] [keep <number>]`
 - `/bb guild deposit <item link> <number> [tab <number>]`: only this number, one time
-- `/bb guild withdraw <item link> <number> [tab <number>]`
+- `/bb guild withdraw <item link> <number> [tab <number>]`: as for the bank
+- `/bb guild withdraw <item link> <number> [tab <number>] always`: always carry this number, what is more stays in the bags
 - Without a tab: the one that is open, otherwise the first.
 - Opens only the tabs that are needed. Moves nothing before the server has sent the
   tab: until then it looks empty, and a dropped item could push another one out.

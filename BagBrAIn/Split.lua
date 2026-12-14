@@ -6,6 +6,8 @@ local Items, Transfer = ns.Items, ns.Transfer
 
 local ON_ITS_WAY = 2 -- an empty target slot does not show that an item is coming
 
+local TIMEOUT = 10
+
 local last -- target of the previous split: { bag, slot, time }
 
 -- Returns bag and slot of the item button under the mouse, or nil. As with the
@@ -59,6 +61,39 @@ function Split.off(info, bag, slot, n, bags)
 	if not started then return end
 	last = { bag = target.bag, slot = target.slot, time = GetTime() }
 	return target
+end
+
+-- For the stacks from Visit.stacks, before they are sold or mailed: splits off what
+-- is to go if it is only a part. Call it again until it no longer returns true.
+-- Stacks that cannot be split are taken off the list; done: "sold" or "mailed".
+function Split.prepare(stacks, done)
+	for i, stack in ipairs(stacks) do
+		local problem
+		if stack.target then
+			local info, count, locked = Items.read(stack.target.bag, stack.target.slot)
+			if info and info.key == stack.info.key and count == stack.n and not locked then
+				stack.bag, stack.slot, stack.count, stack.target = stack.target.bag, stack.target.slot, stack.n, nil
+			elseif GetTime() < stack.deadline then
+				return true
+			else
+				problem = "the stack could not be split"
+			end
+		elseif stack.n < stack.count then
+			local info, count, locked = Items.read(stack.bag, stack.slot)
+			if info and info.key == stack.info.key and count == stack.count and not locked then
+				stack.target, stack.deadline = Split.off(info, stack.bag, stack.slot, stack.n, ns.BAGS), GetTime() + TIMEOUT
+				if stack.target then return true end
+				problem = "there is no free slot for splitting the stack"
+			else
+				problem = "it has been moved or changed"
+			end
+		end
+		if problem then
+			ns.print("Not %s, %s: %s x%d", done, problem, stack.info.link, stack.n)
+			table.remove(stacks, i)
+			return true
+		end
+	end
 end
 
 function Split.command(text)

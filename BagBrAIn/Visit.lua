@@ -85,9 +85,8 @@ function Visit.surplus(filter)
 end
 
 -- The same for vendor and mail, stack by stack: a list of { bag, slot, info, count,
--- n, rule }. n is how many of the stack are to go. Without parts only whole stacks
--- are listed, so more than the number to keep can be left, but never less.
-function Visit.stacks(filter, parts)
+-- n, rule }. n is how many of the stack are to go, see Split.prepare.
+function Visit.stacks(filter)
 	local all, stacks, left, worn = {}, {}, Visit.carried(), Rules.worn()
 	local planned = {} -- rule -> number, for rules with a count
 	Items.each(ns.BAGS, function(bag, slot, info, count, locked)
@@ -106,7 +105,7 @@ function Visit.stacks(filter, parts)
 	for i, stack in ipairs(all) do
 		local key, rule = stack.info.key, stack.rule
 		local n = math.min(stack.count, left[key] - (rule.keep or 0), rule.count and rule.count - (planned[rule] or 0) or math.huge)
-		if n == stack.count or parts and n > 0 and not another(i, n) then
+		if n == stack.count or n > 0 and not another(i, n) then
 			stack.n = n
 			left[key], planned[rule] = left[key] - n, (planned[rule] or 0) + n
 			table.insert(stacks, stack)
@@ -115,11 +114,40 @@ function Visit.stacks(filter, parts)
 	return stacks
 end
 
+-- The opposite: tasks for what the bank or guild bank has to give. stacks is a list
+-- of { info, count, rule } of what is there, isWanted(rule) whether the rule applies.
+function Visit.missing(stacks, isWanted)
+	local tasks, known, carried, available, planned = {}, {}, Visit.carried(), {}, {}
+	for _, stack in ipairs(stacks) do
+		local key = stack.info.key
+		available[key] = (available[key] or 0) + stack.count
+		if stack.rule and isWanted(stack.rule) and not known[key] then
+			known[key] = true
+			table.insert(tasks, { info = stack.info, rule = stack.rule })
+		end
+	end
+	for i = #tasks, 1, -1 do
+		local task = tasks[i]
+		local rule, there = task.rule, available[task.info.key]
+		if rule.count then
+			task.want = math.min(there, rule.count - (planned[rule] or 0))
+			planned[rule] = (planned[rule] or 0) + task.want
+		else
+			task.want = rule.keep - (carried[task.info.key] or 0)
+		end
+		if task.want <= 0 then table.remove(tasks, i) end
+	end
+	-- Fewer there than asked for: that is all, do not wait for somebody to bring more.
+	for rule, n in pairs(planned) do rule.count = n end
+	return tasks
+end
+
 -- rules with "once" ----------------------------------------------------------
-local PLACE = { bank = "bank", keep = "bank", guild = "guild", fetch = "guild", sell = "vendor", mail = "mail" }
+local PLACE = { bank = "bank", keep = "bank", take = "bank", guild = "guild", fetch = "guild", sell = "vendor", mail = "mail" }
 
 local function isDone(rule)
 	local function this(other) return other == rule end
+	if rule.action == "take" or rule.action == "fetch" and rule.count then return rule.count <= 0 end
 	if rule.action == "keep" or rule.action == "fetch" then
 		if GetItemCount(rule.conditions[1][3]) < rule.keep then return false end
 		return rule.action == "fetch" or #Visit.surplus(this) == 0
@@ -127,7 +155,7 @@ local function isDone(rule)
 	-- Not started: the player does not have the item yet, so the rule waits.
 	if not rule.started then return false end
 	local byStack = rule.action == "sell" or rule.action == "mail"
-	return #(byStack and Visit.stacks or Visit.surplus)(this, rule.action == "mail") == 0
+	return #(byStack and Visit.stacks or Visit.surplus)(this) == 0
 end
 
 -- Removes the rules that were to be carried out once at this place and are done.

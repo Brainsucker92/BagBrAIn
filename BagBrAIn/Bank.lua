@@ -24,15 +24,12 @@ local function deposit()
 end
 
 local function withdraw()
-	local tasks, known, carried, worn = {}, {}, Visit.carried(), Rules.worn()
-	Items.each(ns.BANK, function(bag, slot, info)
-		if known[info.key] then return end
-		known[info.key] = true
+	local stacks, worn = {}, Rules.worn()
+	Items.each(ns.BANK, function(bag, slot, info, count)
 		local _, rule = Rules.find(info, bag, slot, worn)
-		local missing = rule and rule.action == "keep" and rule.keep and rule.keep - (carried[info.key] or 0) or 0
-		if missing > 0 then table.insert(tasks, { info = info, want = missing, rule = rule }) end
+		table.insert(stacks, { info = info, count = count, rule = rule })
 	end)
-	start("withdraw", tasks)
+	start("withdraw", Visit.missing(stacks, function(rule) return rule.action == "take" or rule.action == "keep" and rule.keep end))
 end
 
 Visit.register("bank", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", function() return { deposit, withdraw } end,

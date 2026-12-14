@@ -9,6 +9,8 @@
 --              what is missing
 -- sell, bank, guild [tab n], mail <name>, each also with "keep n": all but n
 -- fetch n [tab n]   the guild bank gives what is missing
+-- take         the bank gives count pieces, only with once; for the guild bank
+--              that is fetch with a count instead of keep
 local _, ns = ...
 local Rules = {}
 ns.Rules = Rules
