@@ -1,0 +1,290 @@
+# BagBrAIn manual
+
+- [How it works](#how-it-works)
+- [Command overview](#command-overview)
+- [Sorting](#sorting)
+- [Splitting a stack](#splitting-a-stack)
+- [Bank](#bank)
+- [Guild bank](#guild-bank)
+- [Vendor](#vendor)
+- [Mail](#mail)
+- [Rules](#rules)
+- [What is protected](#what-is-protected)
+- [Recording](#recording)
+- [Problems and solutions](#problems-and-solutions)
+
+## How it works
+
+You say what should happen to an item, anywhere in the world. BagBrAIn saves this as
+a rule and carries it out half a second after you open the bank, guild bank, vendor
+or mailbox. If the window is already open, it starts at once.
+
+`[item]` in this manual is an item link. To insert one, shift-click the item while
+you are typing.
+
+**Instead of a link you can write `mo` or `mouseover`.** It means the item under the
+mouse. Move the mouse over an item in your bags, the bank, the guild bank or a vendor
+window, type `/bb bank deposit mo` and press Enter. This also works with numbers and
+options, for example `/bb mail Name mo keep 5`.
+
+This is most useful in macros: with `/bb b d mo` on your action bar, move the mouse over
+an item and press the key. The chat always says which item was meant.
+
+**You can also write the name**, for example if the item is in your bank and you are
+somewhere else:
+
+```
+/bb bank withdraw hula girl doll 1
+/bb bank withdraw runecloth 5
+```
+
+- Names with spaces need no quotation marks. Only if the name itself starts with a
+  number, or ends in a number or a word such as "always", put it in quotation marks:
+  `/bb bank withdraw "elixir 5" 2`.
+- A part of the name is enough if only one item matches. Otherwise the chat lists the
+  matching items: shift-click one, or write more of the name.
+- To sell something, you have to write its full name.
+- BagBrAIn remembers what it has seen in your bank and guild bank. Open the bank, and
+  each tab of the guild bank, once with every character.
+
+**Once or always.** A command is carried out once, then its rule is removed and the
+chat says "Done, rule removed". If something is left to do, for example because the
+bank was full or you do not have the item yet, the rule waits for the next visit.
+With `always` at the end it is carried out at every visit.
+
+**Numbers are exact.**
+
+| You add | Meaning |
+|---|---|
+| nothing | all of them |
+| `5` | exactly 5, one time |
+| `keep 5` | all but 5 |
+
+A plain number cannot be combined with `keep`, and with `always` only when
+withdrawing.
+
+**Rules apply to your whole account.** A rule that you create with one character is
+also carried out when you visit a bank with another one.
+
+`/bb stop` interrupts whatever BagBrAIn is doing.
+
+## Command overview
+
+Instead of `/bb` you can type `/bagbrain`. Every subcommand can be shortened to its
+first letters.
+
+| Command | Short | What it does |
+|---|---|---|
+| `/bb sort` | `/bb s` | sorts the bags, or the bank while it is open |
+| `/bb split 5` | `/bb sp 5` | splits 5 off the stack under the mouse |
+| `/bb stop` | `/bb st` | stops sorting or moving items |
+| `/bb bank deposit [item]` | `/bb b d` | puts the item in the bank |
+| `/bb bank withdraw [item] 5` | `/bb b w` | takes 5 out of the bank |
+| `/bb bank stock [item] 20` | `/bb b s` | always keeps 20 in your bags |
+| `/bb bank reserve [item] 100` | `/bb b r` | always keeps 100 in the bank |
+| `/bb guild deposit [item]` | `/bb g d` | puts the item in the guild bank |
+| `/bb guild withdraw [item] 5` | `/bb g w` | takes 5 out of the guild bank |
+| `/bb vendor sell [item]` | `/bb v s` | sells the item |
+| `/bb mail Name [item]` | `/bb m Name` | mails the item to Name |
+| `/bb rule list` | `/bb r l` | shows all rules |
+| `/bb rule preview` | `/bb r p` | shows what each rule matches in your bags now |
+| `/bb rule remove 2` | `/bb r r 2` | removes rule 2 |
+| `/bb rule move 3 1` | `/bb r m 3 1` | makes rule 3 the first one |
+| `/bb rule add ...` | `/bb r a ...` | adds a rule for a group of items |
+| `/bb history` | `/bb h` | shows how much has been recorded |
+| `/bb button` | `/bb bu` | shows or hides the Sort button |
+
+The options can be shortened as well: `k` for `keep`, `t` for `tab`, `a` for
+`always`. Example: `/bb g d [item] t 2 k 5`.
+
+`/bb` alone shows a short help in the game, `/bb bank` the help for the bank, and so
+on.
+
+## Sorting
+
+`/bb sort` or the **Sort** button sorts your bags. While the bank is open, it sorts
+the bank instead.
+
+- Partial stacks are merged.
+- Items that fit a special bag, for example herbs in a herb bag, go there first.
+- The order is: quality, type, subtype, item level, name.
+- During combat sorting pauses and continues afterwards.
+- If an item cannot be moved, sorting stops after ten seconds and names it.
+
+## Splitting a stack
+
+Move the mouse over a stack in your bags or bank, type `/bb split 5` and press Enter.
+5 pieces go into a free slot, if possible in the same bag.
+
+It is most useful as a macro: create one with the text `/bb split 5`, put it on your
+action bar, and press its key while the mouse is over a stack.
+
+Sorting merges the stacks again.
+
+## Bank
+
+| Command | What happens |
+|---|---|
+| `/bb bank deposit [item]` | deposits all |
+| `/bb bank deposit [item] 5` | deposits exactly 5 |
+| `/bb bank deposit [item] keep 5` | deposits all but 5 |
+| `/bb bank deposit [item] always` | deposits all at every visit |
+| `/bb bank withdraw [item] 5` | takes 5 out, no matter how many you carry |
+| `/bb bank stock [item] 20` | keeps 20 **in your bags** |
+| `/bb bank reserve [item] 100` | keeps 100 **in the bank** |
+
+- `stock` fetches what is missing and puts away what is more. `reserve` does the same
+  the other way round. Both are permanent without `always`.
+- For items that do not stack you can leave out the number when withdrawing. That
+  takes out one.
+- If there are fewer than you asked for, you get those, and the command is done.
+- Withdrawing always leaves one slot of a normal bag free, because splitting a stack
+  needs one. The rest follows at the next visit.
+
+## Guild bank
+
+| Command | What happens |
+|---|---|
+| `/bb guild deposit [item] tab 2` | deposits all in tab 2 |
+| `/bb guild deposit [item] 5` | deposits exactly 5 |
+| `/bb guild deposit [item] keep 5` | deposits all but 5 |
+| `/bb guild withdraw [item] 5 tab 2` | takes 5 out of tab 2 |
+| `/bb guild withdraw [item] 20 always` | fetches what is missing to 20 at every visit |
+
+- Without `tab` the open tab is used. If the guild bank is closed, it is the first.
+- `withdraw ... always` only fetches. It never puts anything back.
+- BagBrAIn respects the permissions of the tab and your daily limit.
+- It moves one stack at a time, so this takes longer than at the bank. If you open
+  another tab meanwhile, it stops.
+
+## Vendor
+
+| Command | What happens |
+|---|---|
+| `/bb vendor sell [item]` | sells all |
+| `/bb vendor sell [item] 5` | sells exactly 5 |
+| `/bb vendor sell [item] keep 5` | sells all but 5 |
+| `/bb vendor sell [item] always` | sells all at every vendor |
+
+- Only items you have named are sold. There is no command for all grey items.
+- A rule applies to every copy of the item, also to enchanted ones.
+- At most 12 stacks are sold per visit, because the vendor buys back only the last 12.
+  Open the vendor again to sell more.
+- To sell a part of a stack, it is split first. This needs a free bag slot.
+
+## Mail
+
+| Command | What happens |
+|---|---|
+| `/bb mail Name [item]` | mails all |
+| `/bb mail Name [item] 5` | mails exactly 5 |
+| `/bb mail Name [item] keep 5` | mails all but 5 |
+| `/bb mail Name [item] always` | offers to mail all at every mailbox |
+
+- When you open a mailbox, the chat lists what is to be sent, and a window asks once
+  for all mails. Nothing is sent without your click on **Send**, because sent mail
+  cannot be called back.
+- Check the name of the recipient in that window.
+- Up to 12 stacks go into one mail. The postage is 30 copper per stack.
+- If you are writing a mail yourself, BagBrAIn leaves it alone.
+- Nothing is mailed to the character you are playing.
+- To mail a part of a stack, it is split first. This needs a free bag slot.
+
+## Rules
+
+Every command above creates a rule for one item. `/bb rule list` shows them.
+
+**The first matching rule wins**, the others are ignored for this item. New rules for
+a single item are put first. They replace the previous rule for the same item, with
+one exception: a one-time rule goes in front of a permanent one, which applies again
+when the one-time rule is done.
+
+### Rules for groups of items
+
+```
+/bb rule add <action> <conditions>
+```
+
+These rules are permanent and go to the end of the list. All conditions must match.
+Write everything after `add` in full, without abbreviations.
+
+| Action | What happens |
+|---|---|
+| `never` | nothing, not even by a later rule |
+| `keep` | the item stays in your bags |
+| `stock 20` | always 20 of each in your bags |
+| `reserve 100` | always 100 of each in the bank |
+| `bank` | deposit in the bank |
+| `guild tab 2` | deposit in tab 2 of the guild bank |
+| `fetch 20 tab 2` | fetch from tab 2 of the guild bank what is missing to 20 |
+| `mail Name` | mail to Name |
+
+`bank`, `guild` and `mail` can be followed by `keep 5`. Groups of items cannot be
+sold.
+
+| Condition | Example | Values |
+|---|---|---|
+| `item` | `item=[item]` | a link or an item ID |
+| `quality` | `quality<=green` | `grey`, `white`, `green`, `blue`, `epic`, `legendary`, `artifact`, `heirloom` |
+| `type` | `type="Trade Goods"` | as the game names it, in the language of your client |
+| `subtype` | `subtype=Cloth` | as above |
+| `level` | `level<100` | item level |
+| `name` | `name=potion` | a part of the name |
+| `bind` | `bind=equip` | `none`, `soulbound`, `account`, `quest`, `pickup`, `equip`, `use` |
+| `price` | `price>=1g50s` | what a vendor pays for one |
+
+`quality`, `level` and `price` can be compared with `=`, `<`, `>`, `<=` and `>=`, the
+others only with `=`. Upper and lower case make no difference. Put quotation marks
+around values with spaces.
+
+### Examples
+
+```
+/bb rule add bank type="Trade Goods"
+/bb rule add bank keep 20 subtype=Cloth
+/bb rule add mail Bankalt quality>=blue bind=equip
+/bb rule add never name=potion
+```
+
+After adding a rule, BagBrAIn shows what it matches in your bags. `/bb rule preview`
+shows this for all rules, without moving anything.
+
+## What is protected
+
+These items are never sold, mailed or deposited in the bank or guild bank by `deposit`
+or `reserve`:
+
+- the hearthstone
+- quest items
+- items you are wearing, including further copies of them in your bags
+- items in an equipment set
+
+Items that are bound to you are not mailed or put in the guild bank either. If a rule
+matches a protected item, the list of matches says why it stays.
+
+## Recording
+
+BagBrAIn records what you do with items **by hand**: selling, destroying, mailing,
+depositing and using them, or carrying them for a week. A later version is to learn
+from this and recommend what to do with items. At present the records are only
+collected.
+
+- What the rules do is not recorded. Buying an item back removes its entry.
+- Up to 2000 entries are kept for each character.
+- Everything stays on your computer, in the saved variables of the addon.
+- `/bb history off` stops recording, `/bb history on` starts it again.
+- `/bb history delete` deletes the entries of this character, after a confirmation.
+
+## Problems and solutions
+
+| Problem | Solution |
+|---|---|
+| "attempt to call ... (a nil value)" after an update | Exit the game completely and start it again. `/reload` does not load new files. |
+| A command only shows its help text | Something in it was not understood. Check the spelling, and that it names one item: with a link, its name or `mo`. |
+| Nothing happens at the bank | `/bb rule preview` shows whether the rule matches something, and whether the item is protected. |
+| An item is deposited again and again | There is a permanent rule for it. Find it with `/bb rule list` and remove it with `/bb rule remove` and its number. |
+| A rule for a group does not apply to an item | An earlier rule matches the item. Change the order with `/bb rule move`. |
+| "No item found" | Check the spelling. If the item is in the bank or guild bank, open that once, so that BagBrAIn can remember it. |
+| "your bags are full (one slot is kept free)" | Make room and open the bank again. |
+| "move the mouse over a stack" although it is there | Your bag addon may label its slots differently. Try it with the normal bags. |
+| The game stutters while sorting | Other addons react to every change in the bags. Try it with fewer addons enabled. |
