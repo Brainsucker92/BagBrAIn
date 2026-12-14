@@ -311,7 +311,7 @@ function Sim.hover(bag, slot, name, tooltipId)
 end
 WorldFrame.GetParent = function() end
 function GetMouseFocus() return focus or WorldFrame end
-GameTooltip = { GetItem = function() if shown then return items[shown].name, linkOf(shown) end end }
+GameTooltip = { IsShown = function() return shown and 1 or nil end, GetItem = function() if shown then return items[shown].name, linkOf(shown) end end }
 function DeleteCursorItem()
 	if cursor then local c = cursor; cursor = nil; send({ from = { c[1], c[2] } }) end
 end

@@ -68,8 +68,9 @@ with items no rule covers.
   vendor price. All conditions of a rule must match.
 - Actions:
   - never touch
-  - keep: stays in the bags. With a number to carry, the bank takes what is more
+  - keep: stays in the bags. stock n: with a number to carry, the bank takes what is more
     and gives what is missing.
+  - reserve n: the bank always has this number.
   - sell, bank, guild bank (tab), mail to X. With "keep n" all but this number.
   - fetch n (tab): the guild bank gives what is missing to carry this number.
 - "Sell" is possible only for single items that the player has named, never for a
@@ -82,6 +83,17 @@ with items no rule covers.
   the item yet, it stays for the next visit. With `always` at the end the rule is
   permanent. A one-time rule goes in front of a permanent one for the same item,
   which applies again afterwards.
+- Instead of the item link the player can write:
+  - `mo` or `mouseover`: the item under the mouse, wherever its tooltip is shown.
+  - the name, with or without quotation marks. Numbers and options are taken off both
+    ends, the rest is the name. The full name wins; a part is enough if only one item
+    matches. Several matches are listed and nothing is saved. `vendor sell` needs the
+    full name.
+- The target always has to be given, so that a forgotten link never moves or sells
+  something.
+- The names of what is in the bank and the guild bank are saved for each character at
+  every visit, so that they can be used while it is closed. A tab that looks empty
+  erases nothing. Withdrawing looks there first, everything else first in the bags.
 - Rules added with `/bb rule add` are permanent.
 - Subcommands and the words keep, tab and always can be abbreviated to their first
   letters (`/bb b w` = `/bb bank withdraw`). `s` is sort, `sp` split, `st` stop,
@@ -108,7 +120,11 @@ with items no rule covers.
 - `/bb bank deposit <item link> <number>`: only this number, one time
 - `/bb bank withdraw <item link> <number>`: take this number out, one time. If there
   are fewer, take those. Without a number one piece, if the item does not stack.
-- `/bb bank withdraw <item link> <number> always`: always carry this number
+- `/bb bank stock <item link> <number>`: always have this number in the bags. What is
+  missing comes from the bank, what is more goes there. Always permanent. The same
+  as `withdraw <number> always`.
+- `/bb bank reserve <item link> <number>`: always have this number in the bank. What is
+  missing comes from the bags, what is more goes there. Always permanent.
 - Withdrawing, also from the guild bank, always leaves one slot of a normal bag
   free, because splitting a stack needs one. Existing stacks are still filled, and
   special-purpose bags may become full. The rest stays for the next visit.

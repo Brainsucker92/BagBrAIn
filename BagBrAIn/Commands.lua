@@ -5,6 +5,7 @@ local Rules, History = ns.Rules, ns.History
 -- Every subcommand can be abbreviated. Returns the first name that starts with the
 -- word, or nil. So the order of the names decides what "s" or "b" means.
 local COMMANDS = { "sort", "split", "stop", "bank", "button", "guild", "vendor", "mail", "rule", "history" }
+local BANK_VERBS, GUILD_VERBS = { "deposit", "withdraw", "stock", "reserve" }, { "deposit", "withdraw" }
 local RULE_COMMANDS = { "list", "add", "remove", "move", "preview" }
 local function complete(names, word)
 	word = word:lower()
@@ -60,7 +61,7 @@ local function ruleHelp()
 	ns.print("/bb rule list - show the rules; the first match wins")
 	ns.print("/bb rule preview - show what each rule matches now")
 	ns.print("/bb rule add <action> <conditions>, remove <number>, move <from> <to>")
-	ns.print("Actions: never, keep <number>, bank, guild tab <number>, fetch <number> tab <number>, mail <name>")
+	ns.print("Actions: never, keep, stock <number>, reserve <number>, bank, guild tab <number>, fetch <number> tab <number>, mail <name>")
 	ns.print("bank, guild and mail can be followed by keep <number>: all but this number")
 	ns.print("Conditions: item, quality, type, subtype, level, name, bind, price")
 	ns.print('Example: /bb rule add bank quality<=white type=Armor level<100 name="old"')
@@ -71,6 +72,68 @@ end
 -- at the next visit, or right now if the player is already there. Then it is
 -- removed, unless the command says "always".
 
+-- The link of the item under the mouse, wherever it is: the game shows its tooltip.
+local function hoveredLink()
+	local focus = GetMouseFocus()
+	if not focus or focus == WorldFrame or not GameTooltip:IsShown() then return end
+	return (select(2, GameTooltip:GetItem()))
+end
+
+-- Finds the name in "5 carrot on a stick keep 3 always": what is left after taking
+-- numbers and options off both ends. Returns the name and the rest, or nil.
+local OPTIONS = { "keep", "tab", "always", "once" }
+local function takeName(text)
+	local before, name, after = text:match('^(.-)"([^"]+)"(.*)$')
+	if name then return name, before .. " " .. after end
+	local words = {}
+	for word in text:gmatch("%S+") do table.insert(words, word) end
+	local first, last, rest = 1, #words, {}
+	local function isNumber(i) return words[i] and words[i]:match("^%d+$") end
+	local function isOption(i, a, b) local option = words[i] and complete(OPTIONS, words[i]); return option and (option == a or option == b) end
+	local function take(from, to) for i = from, to do table.insert(rest, words[i]) end end
+	while first <= last do
+		if isNumber(last) then
+			local from = last > first and isOption(last - 1, "keep", "tab") and last - 1 or last
+			take(from, last)
+			last = from - 1
+		elseif isOption(last, "always", "once") then
+			take(last, last)
+			last = last - 1
+		elseif isNumber(first) then
+			take(first, first)
+			first = first + 1
+		elseif isOption(first, "keep", "tab") and isNumber(first + 1) then
+			take(first, first + 1)
+			first = first + 2
+		else
+			return table.concat(words, " ", first, last), table.concat(rest, " ")
+		end
+	end
+end
+
+-- Lets a command accept the name of an item or "mo" (mouseover) instead of a link.
+-- The first word is never meant: it is one of the verbs or, without verbs, the
+-- recipient, who may be called Mo. places: verb -> where to look first.
+local function withNames(command, verbs, places, exact)
+	return function(text)
+		local first, rest = text:match("^(%S*)(.*)$")
+		local verb = verbs and complete(verbs, first)
+		if text:find("|H", 1, true) or verbs and not verb then return command(text) end
+		local name, options = takeName(rest)
+		if not name then return command(text) end
+		local link
+		if name:lower() == "mo" or name:lower() == "mouseover" then
+			link = hoveredLink()
+			if not link then return ns.print("There is no item under the mouse.") end
+		else
+			link = ns.Names.find(name, places and places[verb] or "bags", exact)
+		end
+		if link then command(first .. " " .. link .. " " .. options) end
+	end
+end
+
+local function hint() ns.print("Instead of <item link> you can write the name, or mo for the item under the mouse") end
+
 -- Splits "<item link> 20 tab 2 keep 5 always" into its parts, in any order. Returns nil
 -- if there is not exactly one link or something is left over.
 local function read(text)
@@ -78,7 +141,7 @@ local function read(text)
 	if links ~= 1 then return end
 	local parts = { id = tonumber(text:match("|Hitem:(%d+)")) }
 	rest = " " .. rest:lower() .. " "
-	rest = rest:gsub("%a+", function(word) return complete({ "keep", "tab", "always", "once" }, word) end)
+	rest = rest:gsub("%a+", function(word) return complete(OPTIONS, word) end)
 	for _, name in ipairs({ "keep", "tab" }) do
 		rest = rest:gsub(" " .. name .. "%s+(%d+) ", function(number) parts[name] = tonumber(number) return " " end, 1)
 	end
@@ -109,13 +172,14 @@ end
 local function withdrawNumber(parts)
 	if parts.keep then return end
 	if parts.number then return parts.number > 0 and parts.number or nil end
-	return select(8, GetItemInfo(parts.id)) == 1 and 1 or nil
+	return ns.Names.stack(parts.id) == 1 and 1 or nil
 end
 
 local function vendorCommand(text)
 	local verb, rest = text:match("^(%S*)%s*(.*)$")
 	local parts = read(rest)
 	if complete({ "sell" }, verb) ~= "sell" or not parts or parts.tab or not isGiving(parts) then
+		hint()
 		ns.print("/bb vendor sell <item link> <number> - sell only this number, one time")
 		return ns.print("/bb vendor sell <item link> [keep <number>] [always] - sell this item at the next vendor, all but this number")
 	end
@@ -125,24 +189,29 @@ end
 local function bankCommand(text)
 	local verb, rest = text:match("^(%S*)%s*(.*)$")
 	local parts = read(rest)
-	verb = complete({ "deposit", "withdraw" }, verb)
+	verb = complete(BANK_VERBS, verb)
 	if parts and not parts.tab and verb == "deposit" and isGiving(parts) then
 		save("bank", { action = "bank", keep = parts.keep, count = parts.number }, parts)
 	elseif parts and not parts.tab and verb == "withdraw" and withdrawNumber(parts) then
 		local n = withdrawNumber(parts)
 		save("bank", parts.once and { action = "take", count = n } or { action = "keep", keep = n }, parts)
+	elseif parts and not parts.tab and (verb == "stock" or verb == "reserve") and not parts.keep and (parts.number or 0) > 0 then
+		parts.once = nil -- a constant number makes sense only at every visit
+		save("bank", { action = verb == "stock" and "keep" or "reserve", keep = parts.number }, parts)
 	else
+		hint()
 		ns.print("/bb bank deposit <item link> [keep <number>] [always] - put this item in the bank, all but this number")
 		ns.print("/bb bank deposit <item link> <number> - put only this number in the bank, one time")
 		ns.print("/bb bank withdraw <item link> <number> - take this number out, one time")
-		ns.print("/bb bank withdraw <item link> <number> always - always carry this number: fetch what is missing, put away what is more")
+		ns.print("/bb bank stock <item link> <number> - always have this number in your bags: fetch what is missing, put away what is more")
+		ns.print("/bb bank reserve <item link> <number> - always have this number in the bank: deposit what is missing, take out what is more")
 	end
 end
 
 local function guildCommand(text)
 	local verb, rest = text:match("^(%S*)%s*(.*)$")
 	local parts = read(rest)
-	verb = complete({ "deposit", "withdraw" }, verb)
+	verb = complete(GUILD_VERBS, verb)
 	local tab = parts and parts.tab or ns.guildOpen and GetCurrentGuildBankTab() or 1
 	if parts and verb == "deposit" and isGiving(parts) then
 		save("guild", { action = "guild", tab = tab, keep = parts.keep, count = parts.number }, parts)
@@ -150,6 +219,7 @@ local function guildCommand(text)
 		local n = withdrawNumber(parts)
 		save("guild", { action = "fetch", tab = tab, count = parts.once and n or nil, keep = not parts.once and n or nil }, parts)
 	else
+		hint()
 		ns.print("/bb guild deposit <item link> [tab <number>] [keep <number>] [always] - put this item in the guild bank")
 		ns.print("/bb guild deposit <item link> <number> [tab <number>] - put only this number in the guild bank, one time")
 		ns.print("/bb guild withdraw <item link> <number> [tab <number>] - take this number out, one time")
@@ -159,9 +229,10 @@ local function guildCommand(text)
 end
 
 local function mailCommand(text)
-	local to, rest = text:match("^([^%s|=<>~]+)%s+(.*)$")
+	local to, rest = text:match("^([^%s%d|=<>~]+)%s*(.*)$")
 	local parts = to and read(rest)
 	if not parts or parts.tab or not isGiving(parts) then
+		hint()
 		ns.print("/bb mail <name> <item link> <number> - mail only this number, one time")
 		return ns.print("/bb mail <name> <item link> [keep <number>] [always] - mail this item at the next mailbox, after asking")
 	end
@@ -177,10 +248,10 @@ local commands = {
 	sort = function() ns.Sort.start() end,
 	stop = stop,
 	split = function(text) ns.Split.command(text) end,
-	bank = bankCommand,
-	guild = guildCommand,
-	vendor = vendorCommand,
-	mail = mailCommand,
+	bank = withNames(bankCommand, BANK_VERBS, { withdraw = "bank", stock = "bank", reserve = "bank" }),
+	guild = withNames(guildCommand, GUILD_VERBS, { withdraw = "guild" }),
+	vendor = withNames(vendorCommand, { "sell" }, nil, true), -- selling needs the full name
+	mail = withNames(mailCommand),
 	button = function() ns.toggleButton() end,
 	rule = function(text)
 		local name, rest = text:match("^(%S*)%s*(.-)%s*$")

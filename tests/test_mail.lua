@@ -97,7 +97,8 @@ setup() -- sorting waits while a mail is prepared
 bb("mail Bob " .. link(1)); Sim.put(0, 4, 1); Sim.put(0, 6, 2); Sim.openMail(); finish(); Sim.answer(true); Sim.step(); bb("sort"); finish(); check("sent and sorted", row(0, 2), "2x1 -"); check("one mail", #Sim.sentMail, 1); check("clean", clean(), 0)
 
 setup() -- usage
-for _, text in ipairs({ "mail", "mail Bob", "mail " .. link(1), "mail Bob " .. link(1) .. " 5", "mail Bob cloth" }) do bb(text); check("usage: " .. text, said("/bb mail <name> <item link>"), true); check("no rule", #ns.db.rules, 0) end
+bb("mail Bob xyz"); check("unknown name", said("No item found") and #ns.db.rules, 0)
+for _, text in ipairs({ "mail", "mail Bob", "mail " .. link(1), "mail Bob " .. link(1) .. " 5" }) do bb(text); check("usage: " .. text, said("/bb mail <name> <item link>"), true); check("no rule", #ns.db.rules, 0) end
 setup() -- once: removed only after the mail has been sent
 bb("mail Bankalt " .. link(1) .. " once"); Sim.put(0, 1, 1, 5); visit(false); check("refused: stays", #ns.db.rules, 1)
 Sim.closeMail(); visit(true); check("once: sent", #Sim.sentMail, 1); check("once: removed", #ns.db.rules, 0)

@@ -154,4 +154,18 @@ setup() -- one bag slot stays free
 for slot = 1, 10 do Sim.put(0, slot, 2) end; for slot = 1, 3 do Sim.put(101, slot, 1, 20) end
 bb("guild withdraw " .. link(1) .. " 60 once"); visit(); check("guild: one slot free", (GetContainerNumFreeSlots(0)), 1); check("guild: twenty", GetItemCount(1), 20); check("guild: stays", #ns.db.rules, 1)
 
+-- mo or mouseover: the item under the mouse
+local function hover(id) Sim.hover(0, 1, nil, id) end
+for text, rule in pairs({
+	["b d mo"] = "bank item=" .. L .. " once", ["bank withdraw MouseOver 5"] = "take 5 item=" .. L .. " once", ["b s 20 mo"] = "stock 20 item=" .. L, ["g d mo t 2 k 3 a"] = "guild tab 2 keep 3 item=" .. L,
+	["v s mo 3"] = "sell 3 item=" .. L .. " once", ["m Kate mo"] = "mail Kate item=" .. L .. " once", ["mail Mo mo k 4"] = "mail Mo keep 4 item=" .. L .. " once",
+}) do
+	setup(); Sim.hover(); Sim.messages = {}; SlashCmdList.BAGBRAIN(text); check("nothing under the mouse: " .. text, #ns.db.rules, 0); check("says so: " .. text, said("no item under the mouse") and #Sim.messages, 1)
+	hover(1); SlashCmdList.BAGBRAIN(text); check("mouse: " .. text, ns.db.rules[1] and ns.Rules.text(ns.db.rules[1]), rule)
+end
+setup(); hover(2); SlashCmdList.BAGBRAIN("m Mo " .. L); check("recipient called Mo", ns.Rules.text(ns.db.rules[1]), "mail Mo item=" .. L .. " once")
+Sim.defineItem(9, { name = "Mo mouseover" }); SlashCmdList.BAGBRAIN("b d " .. link(9)); check("item called Mo", ns.Rules.text(ns.db.rules[1]), "bank item=" .. link(9) .. " once")
+for _, text in ipairs({ "b d", "v s", "v s 3", "m Kate", "m mo", "b mo", "b d mo mo", "b d mo " .. L, "b d mo cloth", "b w" }) do setup(); hover(1); SlashCmdList.BAGBRAIN(text); check("not a command: " .. text, #ns.db.rules, 0) end
+Sim.hover()
+
 print(passed .. " checks passed")

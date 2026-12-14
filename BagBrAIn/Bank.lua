@@ -20,7 +20,7 @@ local function start(verb, tasks)
 end
 
 local function deposit()
-	start("deposit", Visit.surplus(function(rule) return rule.action == "bank" or rule.action == "keep" and rule.keep end))
+	start("deposit", Visit.surplus(function(rule) return rule.action == "bank" or rule.action == "reserve" or rule.action == "keep" and rule.keep end))
 end
 
 local function withdraw()
@@ -29,7 +29,7 @@ local function withdraw()
 		local _, rule = Rules.find(info, bag, slot, worn)
 		table.insert(stacks, { info = info, count = count, rule = rule })
 	end)
-	start("withdraw", Visit.missing(stacks, function(rule) return rule.action == "take" or rule.action == "keep" and rule.keep end))
+	start("withdraw", Visit.missing(stacks, function(rule) return rule.action == "take" or rule.action == "reserve" or rule.action == "keep" and rule.keep end))
 end
 
 Visit.register("bank", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", function() return { deposit, withdraw } end,

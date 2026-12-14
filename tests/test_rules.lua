@@ -39,7 +39,7 @@ local function parse(text) local rule, problem = ns.Rules.parse(text); return ru
 check("no rules at first", #ns.db.rules, 0)
 check("guild", parse("guild tab 2 keep 5 type=Cloth"), "guild tab 2 keep 5 type=cloth"); check("guild, first tab", parse("guild type=Cloth"), "guild tab 1 type=cloth")
 check("fetch", parse("fetch 20 tab 3 item=6"), "fetch 20 tab 3 item=" .. link(6)); check("mail, keep", parse("mail Bob keep 5 item=2"), "mail Bob keep 5 item=" .. link(2)); check("bank, keep", parse("bank keep 5 type=Cloth"), "bank keep 5 type=cloth")
-check("link", parse("keep 20 item=" .. link(6)), "keep 20 item=" .. link(6))
+check("link", parse("keep 20 item=" .. link(6)), "stock 20 item=" .. link(6))
 check("quotes, operators", parse('bank type="Trade Goods" quality <= green level<100 price>=1g20s'), 'bank type="trade goods" quality<=green level<100 price>=12000c')
 check("mail", parse("mail Bankalt subtype=Cloth"), "mail Bankalt subtype=cloth")
 check("never", parse("never name~sword"), "never name=sword")
@@ -119,7 +119,8 @@ setup() -- sorting, closing at once, stopping
 sell(1); Sim.put(0, 9, 1); Sim.put(0, 12, 3); bb("sort"); visit(); check("sorted, then sold", Sim.totals()[1], nil); check("clean", Sim.stats.busy, 0); Sim.closeMerchant()
 Sim.put(0, 5, 1); Sim.openMerchant(); Sim.step(); Sim.closeMerchant(); settle(2); check("closed at once: not used", Sim.get(0, 5), 1); Sim.openMerchant(); bb("stop"); settle(2); check("stopped", Sim.get(0, 5), 1)
 
-for _, text in ipairs({ "vendor", "vendor sell", "vendor sell grey", "vendor sell " .. link(1) .. link(2), "vendor sell " .. link(1) .. " 5 keep 2" }) do
+setup(); bb("vendor sell grey"); check("unknown name", said("No item found") and #ns.db.rules, 0)
+for _, text in ipairs({ "vendor", "vendor sell", "vendor sell " .. link(1) .. link(2), "vendor sell " .. link(1) .. " 5 keep 2" }) do
 	setup(); bb(text); check("usage: " .. text, said("/bb vendor sell <item link>"), true); check("no rule", #ns.db.rules, 0)
 end
 

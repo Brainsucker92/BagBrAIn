@@ -1,0 +1,122 @@
+-- Finds items by name, also those in the bank while it is closed: the names of what
+-- is there are saved at every visit.
+local _, ns = ...
+local Names = {}
+ns.Names = Names
+local Items = ns.Items
+
+local WAIT = 0.5  -- changes often come in groups
+local SHOWN = 10  -- at most so many suggestions
+local SLOTS = 98  -- per guild bank tab
+
+-- ns.char.names.bank and .guild[tab]: item ID -> { name, stack size }
+ns.on("PLAYER_LOGIN", function()
+	ns.char.names = ns.char.names or { bank = {}, guild = {} }
+end)
+
+-- remembering ----------------------------------------------------------------
+local bankAt, guildAt -- when to look
+
+local function bankChanged() if ns.bankOpen then bankAt = GetTime() + WAIT end end
+for _, event in ipairs({ "BANKFRAME_OPENED", "BAG_UPDATE", "PLAYERBANKSLOTS_CHANGED" }) do ns.on(event, bankChanged) end
+ns.on("GUILDBANKBAGSLOTS_CHANGED", function() guildAt = GetTime() + WAIT end)
+
+local function inBags(bags)
+	local found = {}
+	Items.each(bags, function(_, _, info) found[info.id] = { info.name, info.stack } end)
+	return found
+end
+
+-- A bank or tab that looks empty may not have arrived from the server.
+local function readBank()
+	local found = inBags(ns.BANK)
+	if next(found) then ns.char.names.bank = found end
+end
+
+local function readGuild()
+	local tab, found = GetCurrentGuildBankTab(), {}
+	for slot = 1, SLOTS do
+		local link = GetGuildBankItemLink(tab, slot)
+		local info = link and Items.info(link)
+		if info then found[info.id] = { info.name, info.stack } end
+	end
+	if next(found) then ns.char.names.guild[tab] = found end
+end
+
+CreateFrame("Frame"):SetScript("OnUpdate", function()
+	if bankAt and GetTime() >= bankAt then
+		bankAt = nil
+		if ns.bankOpen then readBank() end
+	end
+	if guildAt and GetTime() >= guildAt then
+		guildAt = nil
+		if ns.guildOpen then readGuild() end
+	end
+end)
+
+-- finding --------------------------------------------------------------------
+-- Lists of what is in the bags, the bank and the guild bank, the given place first.
+local function lists(place)
+	local bags, names = inBags(ns.BAGS), ns.char.names
+	local result = {}
+	local function add(kind)
+		if kind == "bags" then table.insert(result, bags) end
+		if kind == "bank" then table.insert(result, names.bank) end
+		if kind == "guild" then
+			local all = {}
+			for _, tab in pairs(names.guild) do for id, item in pairs(tab) do all[id] = item end end
+			table.insert(result, all)
+		end
+	end
+	add(place)
+	for _, kind in ipairs({ "bags", "bank", "guild" }) do if kind ~= place then add(kind) end end
+	return result
+end
+
+-- Also for items that the client has not loaded, unlike the link from GetItemInfo.
+local function linkOf(id, item)
+	return (select(2, GetItemInfo(id))) or ("|cffffffff|Hitem:%d:0:0:0:0:0:0:0:0|h[%s]|h|r"):format(id, item[1])
+end
+
+local function remembered(id)
+	for _, list in ipairs(lists("bank")) do if list[id] then return list[id] end end
+end
+function Names.link(id)
+	local item = remembered(id)
+	return item and linkOf(id, item)
+end
+function Names.stack(id)
+	local item = remembered(id)
+	return select(8, GetItemInfo(id)) or item and item[2]
+end
+
+-- Returns the link of the item with this name. A part of the name is enough if only
+-- one item contains it, unless exact is true. Otherwise prints why and returns nil.
+function Names.find(text, place, exact)
+	text = text:lower()
+	local all = lists(place)
+	for _, whole in ipairs({ true, false }) do
+		for _, list in ipairs(all) do
+			local ids = {}
+			for id, item in pairs(list) do
+				local name = item[1]:lower()
+				if name == text or not whole and name:find(text, 1, true) then table.insert(ids, id) end
+			end
+			if #ids == 1 and (whole or not exact) then return linkOf(ids[1], list[ids[1]]) end
+			if #ids > 0 then
+				table.sort(ids, function(a, b)
+					if list[a][1] ~= list[b][1] then return list[a][1] < list[b][1] end
+					return a < b
+				end)
+				ns.print(#ids == 1 and "Please write the full name, or shift-click the item:" or "Several items match. Write more of the name, or shift-click one:")
+				for i = 1, math.min(#ids, SHOWN) do ns.print("    %s", linkOf(ids[i], list[ids[i]])) end
+				if #ids > SHOWN then ns.print("    and %d more", #ids - SHOWN) end
+				return
+			end
+		end
+		-- The game knows the full names of items it has seen recently.
+		local _, link = GetItemInfo(text)
+		if whole and link then return link end
+	end
+	ns.print('No item found for "%s". To find what is in the bank or guild bank, BagBrAIn has to see it once: open it.', text)
+end

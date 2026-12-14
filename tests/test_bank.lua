@@ -66,7 +66,7 @@ check("silent", #Sim.messages, 0); Sim.put(0, 1, nil); Sim.put(0, 5, nil); for s
 
 setup() -- a new command for the same item replaces the old one and comes first
 bb("rule add never type=Trade"); bb("bank deposit " .. link(1)); bb("bank withdraw " .. link(1) .. " 5"); check("says so", said("Replaced: bank item="), true)
-check("two rules", #ns.db.rules, 2); check("first", ns.Rules.text(ns.db.rules[1]), "keep 5 item=" .. link(1))
+check("two rules", #ns.db.rules, 2); check("first", ns.Rules.text(ns.db.rules[1]), "stock 5 item=" .. link(1))
 
 setup() -- rules for groups; protected items stay, stacks are filled first
 bb("rule add never item=3"); bb("rule add bank type=Trade")
@@ -102,7 +102,8 @@ bb("bank deposit " .. link(1)); Sim.put(0, 1, 1, 20); Sim.put(0, 2, 4, 5); Sim.o
 PickupContainerItem(0, 2); PickupContainerItem(-1, 9); finish(); Sim.closeBank(); check("one entry", #history, 1); check("the potions", history[1].id, 4)
 
 setup() -- usage
-for _, text in ipairs({ "bank", "bank deposit", "bank deposit cloth", "bank withdraw " .. link(1), "bank deposit " .. link(1) .. " 5", "bank deposit " .. link(1) .. " tab 2", "bank deposit " .. link(1) .. link(2), "bank withdraw " .. link(1) .. " 5 keep 3" }) do
+bb("bank deposit xyz"); check("unknown name", said("No item found") and #ns.db.rules, 0)
+for _, text in ipairs({ "bank", "bank deposit", "bank withdraw " .. link(1), "bank deposit " .. link(1) .. " 5", "bank deposit " .. link(1) .. " tab 2", "bank deposit " .. link(1) .. link(2), "bank withdraw " .. link(1) .. " 5 keep 3" }) do
 	bb(text); check("usage: " .. text, said("/bb bank withdraw <item link>"), true); check("no rule", #ns.db.rules, 0)
 end
 
@@ -186,5 +187,29 @@ setup() -- the last free slot: existing stacks are still filled, a herb bag may 
 for slot = 1, 10 do Sim.put(0, slot, 2) end; Sim.put(0, 11, 1, 12); Sim.put(-1, 1, 1, 20); bb("bank withdraw " .. link(1) .. " 20 once"); visit()
 check("filled up", row(0, 12):sub(-6), "1x20 -"); check("twelve left", row(-1, 1), "1x12")
 Sim.setBag(1, 1, HERB); Sim.put(-1, 2, 3, 5); bb("bank withdraw " .. link(3) .. " 5 once"); visit(); check("herb bag full", row(1, 1), "3x5")
+
+setup() -- reserve: a constant number in the bank, from both sides
+local function stock(text) Sim.messages = {}; SlashCmdList.BAGBRAIN(text) end
+local function banked(id) return (Sim.totals()[id] or 0) - GetItemCount(id) end
+stock("bank reserve " .. link(1) .. " 30"); check("stock", ns.Rules.text(ns.db.rules[1]), "reserve 30 item=" .. link(1)); check("permanent", ns.db.rules[1].once, nil)
+for slot = 1, 2 do Sim.put(0, slot, 1, 20) end; visit(); check("reserve: filled", banked(1), 30); check("reserve: rest stays", GetItemCount(1), 10)
+visit(); check("reserve: right, silent", #Sim.messages, 0)
+Sim.put(-1, 9, 1, 15); visit(); check("reserve: too many", banked(1), 30); check("reserve: in the bags", GetItemCount(1), 25)
+for slot = 1, 28 do Sim.put(-1, slot) end; visit(); check("reserve: all there is", banked(1), 25); Sim.put(0, 1, 1, 20); visit(); check("reserve: later the rest", banked(1), 30); check("reserve: fifteen stay", GetItemCount(1), 15); check("reserve: not recorded", #history, 0)
+bb("bank withdraw " .. link(1) .. " 5 once"); visit(); check("reserve: once goes first", GetItemCount(1), 20); visit(); check("reserve: applies again", banked(1), 30)
+
+setup() -- reserve: protected items stay, one slot stays free, as a rule for a group, mistakes
+Sim.equipped = { [16] = 2 }; Sim.put(0, 1, 2); stock("b r " .. link(2) .. " 1"); visit(); check("reserve: protected", GetItemCount(2), 1)
+Sim.equipped = {}; for slot = 1, 11 do Sim.put(0, slot, 4, 20) end; stock("bank reserve " .. link(1) .. " 5"); Sim.put(-1, 1, 1, 20); visit(); check("reserve: free slot", (GetContainerNumFreeSlots(0)), 1)
+setup(); bb("rule add reserve 10 type=Trade"); Sim.put(0, 1, 1, 20); Sim.put(0, 2, 3, 20); visit(); check("reserve: each kind", banked(1) + banked(3) * 100, 1010)
+setup(); for _, text in ipairs({ "bank reserve " .. link(1), "bank reserve " .. link(1) .. " 0", "bank reserve " .. link(1) .. " 5 keep 2", "rule add reserve type=Trade" }) do stock(text); check("stock mistake", #ns.db.rules, 0) end
+
+setup() -- stock: a constant number in the bags
+stock("b s " .. link(1) .. " 20"); check("stock", ns.Rules.text(ns.db.rules[1]), "stock 20 item=" .. link(1)); check("stock permanent", ns.db.rules[1].once, nil)
+Sim.put(-1, 1, 1, 20); Sim.put(-1, 2, 1, 20); Sim.put(0, 1, 1, 5); visit(); check("too few", GetItemCount(1), 20)
+Sim.put(0, 2, 1, 13); visit(); check("too many", GetItemCount(1), 20); visit(); check("right: silent", #Sim.messages, 0); check("stock stays", #ns.db.rules, 1)
+bb("bank withdraw " .. link(1) .. " 7"); check("withdraw always is the same", ns.Rules.text(ns.db.rules[1]), "stock 7 item=" .. link(1))
+setup(); stock("bank stock " .. link(1)); bb("rule add stock type=Trade"); check("needs a number", #ns.db.rules, 0); bb("rule add stock 5 type=Trade"); check("as a rule", ns.db.rules[1].action .. ns.db.rules[1].keep, "keep5")
+setup({ rules = { { action = "stock", keep = 5, conditions = { { "item", "=", 1 } } } } }); check("from the test version", ns.db.rules[1].action, "keep")
 
 print(passed .. " checks passed")

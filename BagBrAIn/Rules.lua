@@ -5,8 +5,10 @@
 -- nil for all. Only rules for single items can have it.
 --
 -- never        no automatic handling
--- keep [n]     stays in the bags; with n: the bank takes what is more and gives
---              what is missing
+-- keep [n]     stays in the bags; with n the bank takes what is more and gives
+--              what is missing. The player knows "keep n" as "stock n".
+-- reserve n    the bank always has n: the bags give what is missing and take what
+--              is more
 -- sell, bank, guild [tab n], mail <name>, each also with "keep n": all but n
 -- fetch n [tab n]   the guild bank gives what is missing
 -- take         the bank gives count pieces, only with once; for the guild bank
@@ -17,7 +19,7 @@ ns.Rules = Rules
 local Items = ns.Items
 
 local HEARTHSTONE = 6948
-local ACTIONS = { never = true, keep = true, sell = true, bank = true, guild = true, mail = true, fetch = true }
+local ACTIONS = { never = true, keep = true, reserve = true, sell = true, bank = true, guild = true, mail = true, fetch = true }
 local GIVES = { sell = true, bank = true, guild = true, mail = true } -- the item leaves the bags
 local BOUND = { soulbound = true, account = true, quest = true }
 local QUALITIES = { poor = 0, grey = 0, gray = 0, common = 1, white = 1, uncommon = 2, green = 2, rare = 3, blue = 3,
@@ -27,6 +29,9 @@ local BINDS = { none = true, soulbound = true, account = true, quest = true, pic
 
 ns.on("PLAYER_LOGIN", function()
 	ns.db.rules = ns.db.rules or {}
+	for _, rule in ipairs(ns.db.rules) do
+		if rule.action == "stock" then rule.action = "keep" end -- saved by a test version
+	end
 end)
 
 -- matching ------------------------------------------------------------------
@@ -96,7 +101,7 @@ end
 function Rules.find(info, bag, slot, worn)
 	for i, rule in ipairs(ns.db.rules) do
 		if matches(rule, info, bag, slot) then
-			return i, rule, bag and GIVES[rule.action] and Rules.protected(rule.action, info, bag, slot, worn) or nil
+			return i, rule, bag and (GIVES[rule.action] or rule.action == "reserve") and Rules.protected(rule.action, info, bag, slot, worn) or nil
 		end
 	end
 end
@@ -133,15 +138,17 @@ end
 function Rules.parse(text)
 	local action, rest = text:match("^%s*(%a+)%s*(.*)$")
 	action = action and action:lower()
-	if not ACTIONS[action or ""] then return nil, "the action must be never, keep, sell, bank, guild, fetch or mail" end
+	local isStock = action == "stock"
+	if isStock then action = "keep" end
+	if not ACTIONS[action or ""] then return nil, "the action must be never, keep, stock, reserve, sell, bank, guild, fetch or mail" end
 	local rule = { action = action, conditions = {} }
 	if action == "mail" then
 		rule.to, rest = rest:match("^([^%s=<>~]+)%s+(.*)$")
 		if not rule.to then return nil, "mail needs a recipient" end
-	elseif action == "keep" or action == "fetch" then
+	elseif action == "keep" or action == "reserve" or action == "fetch" then
 		local number, after = rest:match("^(%d+)%s+(.*)$")
 		if number then rule.keep, rest = tonumber(number), after end
-		if action == "fetch" and not number then return nil, "fetch needs a number" end
+		if (action ~= "keep" or isStock) and not number then return nil, (isStock and "stock" or action) .. " needs a number" end
 	end
 	if action == "guild" or action == "fetch" then
 		local tab, after = rest:match("^tab%s+(%d+)%s+(.*)$")
@@ -175,7 +182,7 @@ function Rules.parse(text)
 end
 
 function Rules.text(rule)
-	local parts = { rule.action }
+	local parts = { rule.action == "keep" and rule.keep and "stock" or rule.action }
 	if rule.to then table.insert(parts, rule.to) end
 	if rule.keep and not GIVES[rule.action] then table.insert(parts, rule.keep) end
 	if rule.count then table.insert(parts, rule.count) end
@@ -184,7 +191,7 @@ function Rules.text(rule)
 	for _, condition in ipairs(rule.conditions) do
 		local field, op, value = unpack(condition)
 		if field == "quality" then value = QUALITY_NAMES[value] or value end
-		if field == "item" then value = select(2, GetItemInfo(value)) or value end
+		if field == "item" then value = select(2, GetItemInfo(value)) or ns.Names.link(value) or value end
 		if field == "price" then value = GetCoinTextureString(value) end
 		if type(value) == "string" and field ~= "item" and field ~= "price" and value:find(" ") then value = '"' .. value .. '"' end
 		table.insert(parts, field .. op .. value)

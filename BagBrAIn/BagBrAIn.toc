@@ -6,6 +6,7 @@
 
 Core.lua
 Items.lua
+Names.lua
 Layout.lua
 Sort.lua
 Rules.lua

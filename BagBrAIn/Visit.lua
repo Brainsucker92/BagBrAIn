@@ -52,10 +52,10 @@ CreateFrame("Frame"):SetScript("OnUpdate", function()
 end)
 
 -- what the rules say about the bags ------------------------------------------
--- How many of each kind of item are in the bags, by key.
-function Visit.carried()
+-- How many of each kind of item are in the bags (or in the bank), by key.
+function Visit.carried(bags)
 	local carried = {}
-	Items.each(ns.BAGS, function(_, _, info, count) carried[info.key] = (carried[info.key] or 0) + count end)
+	Items.each(bags or ns.BAGS, function(_, _, info, count) carried[info.key] = (carried[info.key] or 0) + count end)
 	return carried
 end
 
@@ -63,6 +63,7 @@ end
 -- number that the rule says to keep.
 function Visit.surplus(filter)
 	local tasks, known, carried, worn = {}, {}, Visit.carried(), Rules.worn()
+	local banked
 	local planned = {} -- rule -> number; two swords with different enchants are two tasks
 	local function ruleOf(info, bag, slot)
 		local _, rule, protected = Rules.find(info, bag, slot, worn)
@@ -74,6 +75,10 @@ function Visit.surplus(filter)
 		if rule then
 			known[info.key] = true
 			local want = rule.keep and carried[info.key] - rule.keep or math.huge
+			if rule.action == "reserve" then
+				banked = banked or Visit.carried(ns.BANK)
+				want = rule.keep - (banked[info.key] or 0)
+			end
 			if rule.count then
 				want = math.min(want, carried[info.key], rule.count - (planned[rule] or 0))
 				planned[rule] = (planned[rule] or 0) + math.max(want, 0)
@@ -132,6 +137,8 @@ function Visit.missing(stacks, isWanted)
 		if rule.count then
 			task.want = math.min(there, rule.count - (planned[rule] or 0))
 			planned[rule] = (planned[rule] or 0) + task.want
+		elseif rule.action == "reserve" then
+			task.want = there - rule.keep
 		else
 			task.want = rule.keep - (carried[task.info.key] or 0)
 		end
