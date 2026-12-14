@@ -117,8 +117,8 @@ Move the mouse over a stack in your bags or bank, type `/bb split 5` and press E
 5 pieces go into a free slot, if possible in the same bag. Without a number, `/bb split`
 splits off 1.
 
-It is most useful as a macro: create one with the text `/bb split 5`, put it on your
-action bar, and press its key while the mouse is over a stack.
+It is most useful as a macro: create one with the text `/bb split` or `/bb split 5`, put
+it on your action bar, and press its key while the mouse is over a stack.
 
 Sorting merges the stacks again.
 
@@ -252,8 +252,7 @@ shows this for all rules, without moving anything.
 
 ## What is protected
 
-These items are never sold, mailed or deposited in the bank or guild bank by `deposit`
-or `reserve`:
+These items are never sold, mailed or deposited in the bank or guild bank by a rule:
 
 - the hearthstone
 - quest items
@@ -275,6 +274,10 @@ collected.
 - Everything stays on your computer, in the saved variables of the addon.
 - `/bb history off` stops recording, `/bb history on` starts it again.
 - `/bb history delete` deletes the entries of this character, after a confirmation.
+
+Separately from this, BagBrAIn remembers the names of the items in your bank and guild
+bank, so that you can write them in commands. Switching recording off does not change
+that.
 
 ## Problems and solutions
 

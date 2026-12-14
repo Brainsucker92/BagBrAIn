@@ -8,6 +8,8 @@ vendor or mailbox. When you get there, it does it for you.
 /bb bank stock [Runecloth] 20       always carry 20, the rest goes into the bank
 /bb mail Bankalt [Saronite Ore]     mail all of it at the next mailbox
 /bb vendor sell [Broken Fang]       sell it at the next vendor
+/bb bank withdraw hula girl doll 1  names work as well, even if the bank is closed
+/bb split                           split one off the stack under the mouse
 ```
 
 BagBrAIn works alongside the normal bags and other bag addons. It does not replace
@@ -22,6 +24,8 @@ your bag windows.
 - **Vendor:** sells only items you have named, never all grey items.
 - **Mail:** groups items by recipient and asks before sending.
 - **Splitting:** splits the stack under the mouse with one command.
+- **Three ways to name an item:** its link, its name, or `mo` for the item under the
+  mouse, which is handy in macros.
 - **Rules for groups of items**, for example all trade goods.
 - **Protection:** your hearthstone, quest items, equipped items and equipment sets
   are never sold, mailed or deposited by a rule for the bank or guild bank.

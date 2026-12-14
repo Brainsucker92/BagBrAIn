@@ -17,8 +17,7 @@ with items no rule covers.
 
 | Version | Content |
 |---|---|
-| 0.1 | Sorting, rules, vendor, bank, guild bank, recording the player's choices |
-| 0.2 | Mailing |
+| 0.1 | Sorting, splitting, rules, vendor, bank, guild bank, mail, recording the player's choices |
 | 0.4 | Recommendations |
 
 ## Sorting (0.1)
@@ -55,8 +54,8 @@ with items no rule covers.
 
 ## Splitting (0.1)
 
-- `/bb split [<number>]`: splits this number, or 1, off the stack under the mouse, in the
-  bags or the bank, and puts it in a free slot there, if possible in the same bag.
+- `/bb split [<number>]`: splits this number, or 1, off the stack under the mouse, in
+  the bags or the bank, and puts it in a free slot there, if possible in the same bag.
 - Works with every bag addon whose buttons carry bag and slot as IDs like those of
   the game. The tooltip must show the same item, otherwise nothing is moved.
 - Says why if nothing was split. Sorting merges the stacks again.
@@ -68,8 +67,9 @@ with items no rule covers.
   vendor price. All conditions of a rule must match.
 - Actions:
   - never touch
-  - keep: stays in the bags. stock n: with a number to carry, the bank takes what is more
-    and gives what is missing.
+  - keep: stays in the bags.
+  - stock n: the bags always have this number. The bank takes what is more and gives
+    what is missing.
   - reserve n: the bank always has this number.
   - sell, bank, guild bank (tab), mail to X. With "keep n" all but this number.
   - fetch n (tab): the guild bank gives what is missing to carry this number.
@@ -103,8 +103,8 @@ with items no rule covers.
   ends it. If there is nothing to do, nothing is printed.
 - Preview: list the items each rule matches right now, without acting.
 - Built in, always first: quest items, equipped items, items in equipment sets
-  and the hearthstone are never sold, mailed or put in a bank. Bound items are not mailed or put
-  in the guild bank.
+  and the hearthstone are never sold, mailed or put in a bank. Bound items are not
+  mailed or put in the guild bank.
 
 ## Vendor (0.1)
 
@@ -137,7 +137,8 @@ with items no rule covers.
 - `/bb guild deposit <item link> [tab <number>] [keep <number>]`
 - `/bb guild deposit <item link> <number> [tab <number>]`: only this number, one time
 - `/bb guild withdraw <item link> <number> [tab <number>]`: as for the bank
-- `/bb guild withdraw <item link> <number> [tab <number>] always`: always carry this number, what is more stays in the bags
+- `/bb guild withdraw <item link> <number> [tab <number>] always`: always carry this
+  number, what is more stays in the bags
 - Without a tab: the one that is open, otherwise the first.
 - Opens only the tabs that are needed. Moves nothing before the server has sent the
   tab: until then it looks empty, and a dropped item could push another one out.
@@ -146,7 +147,7 @@ with items no rule covers.
 - One move at a time, the next one only after the server has confirmed.
 - Never drops an item where it does not fit completely.
 
-## Mail (0.2)
+## Mail (0.1)
 
 - `/bb mail <name> <item link> [keep <number>]`: all, or all but this number
 - `/bb mail <name> <item link> <number>`: only this number, one time
@@ -216,14 +217,21 @@ Ship the network only if it beats both.
 - Use a public name and a no-reply address for commits from the first one on.
 - Choose a license before publishing. Check the name on CurseForge and GitHub.
 
+## Checked in the game
+
+- Sorting with four moves at a time does not freeze the game, many at a time did.
+- Bank: deposits and withdrawals work without a pause between items.
+- Mail: items can be attached while the inbox is shown, also a stack split before.
+- Splitting finds the slot under the mouse, also with another bag addon.
+
 ## Still to be checked in the game
 
 - Which hook still sees the item when it is destroyed, sold or mailed.
-- Whether vendor and bank actions need a pause between items.
+- Whether selling needs a pause between items.
+- Names: whether items in the bank are found while it is closed, also after a restart.
 - Whether the slots of a cursor item and of mail attachments can still be read in
   the hooks (`BagBrAIn/History.lua` relies on it).
 - Whether the tooltip shows how an item is bound and what the class cannot use
   (red text) in the client's language.
 - Guild bank: whether the open tab is updated by itself after each move, and
   whether GUILDBANKBAGSLOTS_CHANGED comes after every query, also for empty tabs.
-- Mail: whether items can be attached while the inbox is shown.

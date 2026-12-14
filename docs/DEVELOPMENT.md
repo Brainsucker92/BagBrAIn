@@ -46,6 +46,19 @@ mail popup.
 4. `Transfer.lua` carries out the tasks and waits for the server after each move.
 5. `Visit.settle` removes one-time rules that are done.
 
+### Saved data
+
+Everything is in `BagBrAInDB`:
+
+| Field | Content |
+|---|---|
+| `rules` | the rules, for the whole account |
+| `button` | position of the Sort button and whether it is hidden |
+| `chars["Name-Realm"].history` | what the player did by hand |
+| `chars["Name-Realm"].carried` | since when items have been carried |
+| `chars["Name-Realm"].recording` | whether recording is on |
+| `chars["Name-Realm"].names` | names of the items in the bank and guild bank |
+
 ### Things to know
 
 - **Four moves at once.** Each move causes several bag events, and all other addons
