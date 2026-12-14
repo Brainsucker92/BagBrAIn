@@ -96,12 +96,17 @@ function Rules.protected(action, info, bag, slot, worn)
 	return worn[info.id]
 end
 
+-- Whether the rule can take the item out of the bags.
+local function canTake(rule)
+	return GIVES[rule.action] or rule.action == "reserve" or rule.action == "keep" and rule.keep
+end
+
 -- Returns the number of the first matching rule, the rule, and the reason if
 -- the built-in protection forbids its action. bag is nil for the guild bank.
 function Rules.find(info, bag, slot, worn)
 	for i, rule in ipairs(ns.db.rules) do
 		if matches(rule, info, bag, slot) then
-			return i, rule, bag and (GIVES[rule.action] or rule.action == "reserve") and Rules.protected(rule.action, info, bag, slot, worn) or nil
+			return i, rule, bag and canTake(rule) and Rules.protected(rule.action, info, bag, slot, worn) or nil
 		end
 	end
 end

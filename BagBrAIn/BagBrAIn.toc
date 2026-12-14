@@ -1,6 +1,6 @@
 ## Interface: 30300
 ## Title: BagBr|cff33ccffAI|rn
-## Notes: Sorts your bags and learns what you do with your items.
+## Notes: Sorts your bags and handles your items at the bank, vendor and mailbox.
 ## Version: 0.1-dev
 ## SavedVariables: BagBrAInDB
 

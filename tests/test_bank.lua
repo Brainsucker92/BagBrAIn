@@ -212,4 +212,10 @@ bb("bank withdraw " .. link(1) .. " 7"); check("withdraw always is the same", ns
 setup(); stock("bank stock " .. link(1)); bb("rule add stock type=Trade"); check("needs a number", #ns.db.rules, 0); bb("rule add stock 5 type=Trade"); check("as a rule", ns.db.rules[1].action .. ns.db.rules[1].keep, "keep5")
 setup({ rules = { { action = "stock", keep = 5, conditions = { { "item", "=", 1 } } } } }); check("from the test version", ns.db.rules[1].action, "keep")
 
+setup() -- stock does not put away protected items, but still fetches them
+Sim.sets = { { name = "Fire", items = { [16] = 2 } } }; for slot = 1, 3 do Sim.put(0, slot, 2) end
+stock("bank stock " .. link(2) .. " 1"); check("stock: told at once", said("equipment set"), true); visit(); check("stock: set stays", GetItemCount(2), 3)
+for slot = 1, 3 do Sim.put(0, slot) end; Sim.put(-1, 1, 2); visit(); check("stock: set fetched", GetItemCount(2), 1)
+Sim.sets = {}; Sim.put(0, 5, 2); visit(); check("stock: no set, put away", GetItemCount(2), 1)
+
 print(passed .. " checks passed")
