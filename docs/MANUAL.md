@@ -76,7 +76,7 @@ first letters.
 | Command | Short | What it does |
 |---|---|---|
 | `/bb sort` | `/bb s` | sorts the bags, or the bank while it is open |
-| `/bb split 5` | `/bb sp 5` | splits 5 off the stack under the mouse |
+| `/bb split 5` | `/bb sp 5` | splits 5 off the stack under the mouse, without a number 1 |
 | `/bb stop` | `/bb st` | stops sorting or moving items |
 | `/bb bank deposit [item]` | `/bb b d` | puts the item in the bank |
 | `/bb bank withdraw [item] 5` | `/bb b w` | takes 5 out of the bank |
@@ -114,7 +114,8 @@ the bank instead.
 ## Splitting a stack
 
 Move the mouse over a stack in your bags or bank, type `/bb split 5` and press Enter.
-5 pieces go into a free slot, if possible in the same bag.
+5 pieces go into a free slot, if possible in the same bag. Without a number, `/bb split`
+splits off 1.
 
 It is most useful as a macro: create one with the text `/bb split 5`, put it on your
 action bar, and press its key while the mouse is over a stack.

@@ -31,6 +31,8 @@ setup() -- same bag first
 Sim.put(1, 2, 1, 20); Sim.hover(1, 2); bb("split 5"); wait()
 check("split", row(1, 4), "1x5 1x15 - -"); check("silent", #Sim.messages, 0); check("cursor", CursorHasItem(), nil); check("not recorded", #ns.char.history, 0)
 
+Sim.hover(1, 2); bb("split"); wait(); check("without a number: one", row(1, 4), "1x5 1x14 1x1 -")
+
 setup() -- same bag full: another one, but never a bag it does not fit in
 Sim.put(0, 1, 1, 20); for slot = 2, 4 do Sim.put(0, slot, 2) end
 Sim.hover(0, 1); bb("split 19"); wait(); check("other bag", row(0, 1) .. " " .. row(1, 1), "1x1 1x19")
@@ -55,7 +57,7 @@ Sim.put(0, 1, 1, 5); Sim.put(0, 2, 2)
 local function refuses(name, text, reason) bb(text); check(name, said(reason), true); check(name .. ": no request", Sim.stats.requests, 0); check(name .. ": cursor", CursorHasItem(), nil) end
 refuses("no item", "split 2", "move the mouse")
 Sim.hover(0, 1); refuses("all of it", "split 5", "only 5"); refuses("more", "split 9", "only 5")
-for _, text in ipairs({ "split", "split 0", "split -1", "split 1.5", "split x" }) do refuses(text, text, "/bb split <number>") end
+for _, text in ipairs({ "split 0", "split -1", "split 1.5", "split x" }) do refuses(text, text, "/bb split [<number>]") end
 Sim.hover(0, 2); refuses("single item", "split 1", "only 1")
 Sim.hover(0, 3); refuses("empty slot", "split 1", "move the mouse")
 Sim.hover(0, 1, nil, 2); refuses("another frame", "split 2", "move the mouse")

@@ -279,7 +279,7 @@ SlashCmdList.BAGBRAIN = function(text)
 	local command = commands[complete(COMMANDS, name) or ""]
 	if command then return command(rest) end
 	ns.print("/bb sort - sort the bags, or the bank while it is open")
-	ns.print("/bb split <number> - split this number off the stack under the mouse")
+	ns.print("/bb split [<number>] - split this number off the stack under the mouse, without a number 1")
 	ns.print("/bb stop - stop sorting or moving items")
 	ns.print("/bb bank, /bb guild, /bb vendor, /bb mail - what happens with an item when you get there")
 	ns.print("    one time only; with always at the end: at every visit")

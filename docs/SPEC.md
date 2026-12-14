@@ -55,7 +55,7 @@ with items no rule covers.
 
 ## Splitting (0.1)
 
-- `/bb split <number>`: splits this number off the stack under the mouse, in the
+- `/bb split [<number>]`: splits this number, or 1, off the stack under the mouse, in the
   bags or the bank, and puts it in a free slot there, if possible in the same bag.
 - Works with every bag addon whose buttons carry bag and slot as IDs like those of
   the game. The tooltip must show the same item, otherwise nothing is moved.

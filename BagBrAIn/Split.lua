@@ -1,4 +1,5 @@
--- Splits the stack under the mouse: /bb split 5 puts 5 of it in a free slot.
+-- Splits the stack under the mouse: /bb split 5 puts 5 of it in a free slot,
+-- /bb split a single one.
 local _, ns = ...
 local Split = {}
 ns.Split = Split
@@ -97,8 +98,8 @@ function Split.prepare(stacks, done)
 end
 
 function Split.command(text)
-	local n = tonumber(text:match("^%d+$"))
-	if not n or n < 1 then return ns.print("/bb split <number> - split this number off the stack under the mouse") end
+	local n = text == "" and 1 or tonumber(text:match("^%d+$"))
+	if not n or n < 1 then return ns.print("/bb split [<number>] - split this number off the stack under the mouse, without a number 1") end
 	if ns.Sort.active() or Transfer.busy() or ns.Vendor.busy() or ns.Mail.busy() or ns.Visit.active() then
 		return ns.print("Not split: items are still being moved.")
 	end
