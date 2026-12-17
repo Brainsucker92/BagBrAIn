@@ -67,6 +67,8 @@ Everything is in `BagBrAInDB`:
   in `History.lua` would record it as a choice of the player.
 - **The guild bank looks empty** until the server has sent the tab. Moving something
   before that could swap items.
+- **`CursorHasItem` is nil** for items picked up in the guild bank. Check
+  `GetCursorInfo` where such an item can be on the cursor.
 
 ## Tests
 

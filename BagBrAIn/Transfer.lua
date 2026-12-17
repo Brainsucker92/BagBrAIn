@@ -163,15 +163,14 @@ local function nextMove(task, pending)
 
 	local _, toCount = read(to)
 	ns.acting = true
+	-- Not CursorHasItem: it is nil for what comes from the guild bank.
 	pickup(from, n < count and n or nil)
-	local started = CursorHasItem()
+	local started = GetCursorInfo() ~= nil
 	if started then
 		pickup(to)
-		if CursorHasItem() then
-			ClearCursor()
-			started = false
-		end
+		started = GetCursorInfo() == nil
 	end
+	if not started then ClearCursor() end
 	ns.acting = false
 	if not started then return close(task, "the item cannot be moved") end
 	task.move = { from = from, to = to, n = n, fromCount = count, toCount = toCount or 0, time = GetTime() }

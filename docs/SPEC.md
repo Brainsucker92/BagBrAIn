@@ -223,6 +223,7 @@ Ship the network only if it beats both.
 - Bank: deposits and withdrawals work without a pause between items.
 - Mail: items can be attached while the inbox is shown, also a stack split before.
 - Splitting finds the slot under the mouse, also with another bag addon.
+- Guild bank: `GetCursorInfo` reports an item held from the guild bank.
 
 ## Still to be checked in the game
 
@@ -235,3 +236,5 @@ Ship the network only if it beats both.
   (red text) in the client's language.
 - Guild bank: whether the open tab is updated by itself after each move, and
   whether GUILDBANKBAGSLOTS_CHANGED comes after every query, also for empty tabs.
+- Guild bank: whether `GetCursorInfo` reports a picked up item at once, in the same
+  script that picked it up.

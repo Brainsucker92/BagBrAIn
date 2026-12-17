@@ -274,7 +274,8 @@ function PickupInventoryItem() end
 function GetActionInfo(slot) if Sim.actions[slot] then return "item", Sim.actions[slot] end end
 function UseAction() end
 
-function CursorHasItem() return cursor and 1 or nil end
+-- the client does not count what is picked up in the guild bank; GetCursorInfo does
+function CursorHasItem() return cursor and cursor[1] <= GUILD and 1 or nil end
 function GetCursorInfo()
 	if cursor then local i = bags[cursor[1]][cursor[2]]; return "item", i.id, linkOf(i.id, i.extra) end
 end
