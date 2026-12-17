@@ -27,6 +27,8 @@ your bag windows.
 - **Three ways to name an item:** its link, its name, or `mo` for the item under the
   mouse, which is handy in macros.
 - **Rules for groups of items**, for example all trade goods.
+- **For one character or all:** each character has its own rules, and there can be
+  rules for the whole account.
 - **Protection:** your hearthstone, quest items, equipped items and equipment sets
   are never sold, mailed or deposited by a rule for the bank or guild bank.
 

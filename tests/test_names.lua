@@ -25,11 +25,11 @@ local function visit() Sim.messages = {}; Sim.openBank(); wait(3); Sim.closeBank
 local function visitGuild(tab) Sim.guildTab = tab or 1; Sim.openGuildBank(); QueryGuildBankTab(Sim.guildTab); wait(3); Sim.closeGuildBank() end
 -- The rule as "action number id ..."
 local function rule()
-	local r = ns.db.rules[1]
+	local r = ns.char.rules[1]
 	if not r then return "none" end
 	return table.concat({ r.action, r.count or "-", r.keep or "-", r.conditions[1][3], r.once and "once" or "always" }, " ")
 end
-local function gives(text, want) ns.db.rules = {}; bb(text); check(text, rule(), want) end
+local function gives(text, want) ns.char.rules = {}; bb(text); check(text, rule(), want) end
 
 setup() -- withdrawing something that is only in the bank, with the bank closed
 Sim.put(-1, 4, 1, 20); Sim.put(-1, 5, 3); bb("b w runecloth 5"); check("not seen yet", rule(), "none"); check("says so", said("has to see it once"), true)
@@ -39,14 +39,14 @@ gives("b w hula girl doll", "take 1 - 3 once") -- does not stack: no number need
 -- still known after the next login, although the client has not loaded the items
 Sim.defineItem(3, { name = "Hula Girl Doll", uncached = true }); Sim.defineItem(1, { name = "Runecloth", stack = 20, uncached = true })
 load(); gives("b w hula girl doll", "take 1 - 3 once"); check("shown by name", said("[Hula Girl Doll]"), true); bb("r l"); check("also in the list", said("[Hula Girl Doll]"), true)
-ns.db.rules = {}; bb("b w runecloth"); check("stackable needs a number", rule(), "none")
+ns.char.rules = {}; bb("b w runecloth"); check("stackable needs a number", rule(), "none")
 
 setup() -- names with spaces, numbers and options on both sides
 for id = 1, 7 do Sim.put(0, id, id, 1) end
 gives("b w hula girl doll 1", "take 1 - 3 once"); gives("b w 5 fel iron bar", "take 5 - 6 once"); gives("b w  fel   iron  bar  5", "take 5 - 6 once")
 gives("b d carrot on a stick keep 1", "bank - 1 4 once"); gives("b d k 1 carrot on a stick a", "bank - 1 4 always"); gives("B D FEL IRON BAR ALWAYS", "bank - - 6 always")
-gives("g d fel iron bar t 2 k 3", "guild - 3 6 once"); check("tab", ns.db.rules[1].tab, 2); gives("b s runecloth 20", "keep - 20 1 always")
-gives("m Kate fel iron bar 3", "mail 3 - 6 once"); check("recipient", ns.db.rules[1].to, "Kate"); gives("b d 7", "none"); gives("b d keep 7", "none")
+gives("g d fel iron bar t 2 k 3", "guild - 3 6 once"); check("tab", ns.char.rules[1].tab, 2); gives("b s runecloth 20", "keep - 20 1 always")
+gives("m Kate fel iron bar 3", "mail 3 - 6 once"); check("recipient", ns.char.rules[1].to, "Kate"); gives("b d 7", "none"); gives("b d keep 7", "none")
 gives('b w "elixir 5" 2', "take 2 - 5 once"); gives('b d "formula: keep always"', "bank - - 7 once"); gives("b d elixir 5", "bank 5 - 5 once")
 
 -- a part of the name, if it is clear; the full name wins over a longer one

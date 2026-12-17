@@ -168,10 +168,11 @@ end
 -- Removes the rules that were to be carried out once at this place and are done.
 -- What could not be moved, e.g. because the bank is full, stays for the next visit.
 function Visit.settle(kind)
-	for i = #ns.db.rules, 1, -1 do
-		local rule = ns.db.rules[i]
+	local all = Rules.all()
+	for i = #all, 1, -1 do -- backwards, so that the other places in the list stay right
+		local rule = all[i].rule
 		if rule.once and PLACE[rule.action] == kind and isDone(rule) then
-			table.remove(ns.db.rules, i)
+			table.remove(all[i].list, all[i].index)
 			ns.print("Done, rule removed: %s", Rules.text(rule))
 		end
 	end

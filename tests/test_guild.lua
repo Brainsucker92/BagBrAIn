@@ -45,7 +45,7 @@ setup() -- without rules a visit does nothing, not even looking
 Sim.put(0, 1, 1, 5); visit(); check("no requests", Sim.stats.requests + Sim.guildQueries, 0)
 
 setup() -- specified anywhere, carried out at the visit
-bb("guild deposit " .. link(1)); check("first tab", ns.Rules.text(ns.db.rules[1]), "guild tab 1 item=" .. link(1))
+bb("guild deposit " .. link(1)); check("first tab", ns.Rules.text(ns.char.rules[1]), "guild tab 1 item=" .. link(1))
 Sim.put(0, 1, 1, 5); Sim.put(0, 3, 1, 20); Sim.put(0, 4, 2); Sim.put(101, 1, 2); Sim.put(101, 2, 1, 15); visit()
 check("tab", row(101, 4), "2x1 1x20 1x20 -"); check("bags", row(0, 4), "- - - 2x1"); check("report", said("Deposited " .. link(1) .. " x25"), true); check("not recorded", #history, 0)
 visit(); check("nothing to do: silent", #Sim.messages, 0)
@@ -59,13 +59,13 @@ setup(); bb("guild deposit " .. link(1)); Sim.guildTabs[1].silent = true; Sim.pu
 setup(); bb("guild deposit " .. link(1)); Sim.put(0, 1, 1, 5); visit(); check("really empty", row(101, 1), "1x5")
 
 setup() -- several tabs, all but a number
-bb("guild deposit " .. link(1) .. " tab 2 keep 5"); bb("guild deposit " .. link(2)); check("with tab", ns.Rules.text(ns.db.rules[2]), "guild tab 2 keep 5 item=" .. link(1))
+bb("guild deposit " .. link(1) .. " tab 2 keep 5"); bb("guild deposit " .. link(2)); check("with tab", ns.Rules.text(ns.char.rules[2]), "guild tab 2 keep 5 item=" .. link(1))
 Sim.put(0, 1, 1, 12); Sim.put(0, 2, 2); Sim.guildTab = 2; visit(); check("tab 1", row(101, 1), "2x1"); check("tab 2", row(102, 1), "1x7"); check("five stay", GetItemCount(1), 5)
-Sim.openGuildBank(); Sim.guildTab = 2; bb("guild deposit " .. link(3)); check("the open tab", ns.db.rules[1].tab, 2)
+Sim.openGuildBank(); Sim.guildTab = 2; bb("guild deposit " .. link(3)); check("the open tab", ns.char.rules[1].tab, 2)
 setup(); bb("guild deposit " .. link(1) .. " tab 4"); Sim.put(0, 1, 1); visit(); check("no such tab", said("no tab 4"), true)
 
 setup() -- fetching up to a number, never putting back
-bb("guild withdraw " .. link(1) .. " 25"); check("fetch", ns.Rules.text(ns.db.rules[1]), "fetch 25 tab 1 item=" .. link(1))
+bb("guild withdraw " .. link(1) .. " 25"); check("fetch", ns.Rules.text(ns.char.rules[1]), "fetch 25 tab 1 item=" .. link(1))
 Sim.put(0, 1, 1, 3); Sim.put(101, 1, 1, 20); Sim.put(101, 2, 1, 20); visit(); check("twenty-five", GetItemCount(1), 25); Sim.put(0, 9, 1, 20); visit(); check("more is fine", GetItemCount(1), 45); local q = Sim.guildQueries; visit(); check("does not even ask", Sim.guildQueries, q)
 
 setup() -- permissions and the daily limit
@@ -94,7 +94,7 @@ Sim.put(0, 2, 2); Sim.openGuildBank(); QueryGuildBankTab(1); finish(); PickupCon
 
 setup() -- usage
 for _, text in ipairs({ "guild", "guild deposit", "guild withdraw " .. link(1), "guild deposit " .. link(1) .. " 5", "guild deposit " .. link(1) .. " tab 0", "guild deposit " .. link(1) .. " some" }) do
-	bb(text); check("usage: " .. text, said("/bb guild deposit <item link>"), true); check("no rule", #ns.db.rules, 0)
+	bb(text); check("usage: " .. text, said("/bb guild deposit <item link>"), true); check("no rule", #ns.char.rules, 0)
 end
 
 -- Random visits: nothing lost, nothing refused, everything where the rules want it.
@@ -120,16 +120,16 @@ for round = 1, 200 do
 	passed = passed + 1
 end
 setup() -- once
-bb("guild deposit " .. link(1) .. " tab 2 once"); Sim.put(0, 1, 1, 5); visit(); check("once: there", row(102, 1), "1x5"); check("once: removed", #ns.db.rules, 0)
-bb("guild withdraw " .. link(1) .. " 3 tab 2 once"); visit(); check("once: fetched", GetItemCount(1), 3); check("once: removed again", #ns.db.rules, 0)
+bb("guild deposit " .. link(1) .. " tab 2 once"); Sim.put(0, 1, 1, 5); visit(); check("once: there", row(102, 1), "1x5"); check("once: removed", #ns.char.rules, 0)
+bb("guild withdraw " .. link(1) .. " 3 tab 2 once"); visit(); check("once: fetched", GetItemCount(1), 3); check("once: removed again", #ns.char.rules, 0)
 
 setup() -- withdrawing once: so many pieces in addition
-Sim.put(0, 1, 1, 8); Sim.put(101, 1, 1, 20); bb("guild withdraw " .. link(1) .. " 5 once"); visit(); check("five more", GetItemCount(1), 13); check("five: done", #ns.db.rules, 0)
-bb("guild withdraw " .. link(1) .. " 50 once"); visit(); check("all there is", GetItemCount(1), 28); check("all: done", #ns.db.rules, 0)
+Sim.put(0, 1, 1, 8); Sim.put(101, 1, 1, 20); bb("guild withdraw " .. link(1) .. " 5 once"); visit(); check("five more", GetItemCount(1), 13); check("five: done", #ns.char.rules, 0)
+bb("guild withdraw " .. link(1) .. " 50 once"); visit(); check("all there is", GetItemCount(1), 28); check("all: done", #ns.char.rules, 0)
 
 setup() -- one of several swords, two of them enchanted differently
 Sim.put(0, 1, 2); Sim.put(0, 2, 2, 1, "9:0:0:0:0:0:0"); Sim.put(0, 3, 2, 1, "7:0:0:0:0:0:0")
-bb("guild deposit " .. link(2) .. " 1 once"); visit(); check("one sword", GetItemCount(2), 2); check("one sword: done", #ns.db.rules, 0); check("one request", Sim.stats.requests, 1)
+bb("guild deposit " .. link(2) .. " 1 once"); visit(); check("one sword", GetItemCount(2), 2); check("one sword: done", #ns.char.rules, 0); check("one request", Sim.stats.requests, 1)
 bb("guild deposit " .. link(2) .. " once"); visit(); check("the others", GetItemCount(2), 0)
 
 -- abbreviations: the same rule as the full command
@@ -140,11 +140,11 @@ for short, full in pairs({
 	["v s " .. L .. " 3"] = "vendor sell " .. L .. " 3", ["m Kate " .. L .. " k 4"] = "mail Kate " .. L .. " keep 4",
 }) do
 	local texts = {}
-	for i, text in ipairs({ short, full }) do setup(); SlashCmdList.BAGBRAIN(text); texts[i] = ns.Rules.text(ns.db.rules[1]) end
+	for i, text in ipairs({ short, full }) do setup(); SlashCmdList.BAGBRAIN(text); texts[i] = ns.Rules.text(ns.char.rules[1]) end
 	check(full, texts[1], texts[2])
 end
-for _, text in ipairs({ "b x " .. L, "b " .. L, "b d " .. L .. " z", "v d " .. L }) do setup(); SlashCmdList.BAGBRAIN(text); check("not a command: " .. text, #ns.db.rules, 0) end
-setup(); SlashCmdList.BAGBRAIN("r a bank type=Trade"); check("rule add", #ns.db.rules, 1); Sim.messages = {}; SlashCmdList.BAGBRAIN("r l"); check("rule list", said("1. bank"), true); SlashCmdList.BAGBRAIN("r r 1"); check("rule remove", #ns.db.rules, 0)
+for _, text in ipairs({ "b x " .. L, "b " .. L, "b d " .. L .. " z", "v d " .. L }) do setup(); SlashCmdList.BAGBRAIN(text); check("not a command: " .. text, #ns.char.rules, 0) end
+setup(); SlashCmdList.BAGBRAIN("r a bank type=Trade"); check("rule add", #ns.char.rules, 1); Sim.messages = {}; SlashCmdList.BAGBRAIN("r l"); check("rule list", said("1. bank"), true); SlashCmdList.BAGBRAIN("r r 1"); check("rule remove", #ns.char.rules, 0)
 for text, answer in pairs({ s = "already sorted", so = "already sorted", sp = "move the mouse over a stack", st = "Not sorting", h = "Recording is", [""] = "/bb sort -", xyz = "/bb sort -" }) do
 	Sim.messages = {}; SlashCmdList.BAGBRAIN(text); check("short " .. text, said(answer), true)
 end
@@ -152,7 +152,7 @@ SlashCmdList.BAGBRAIN("bu"); check("button", ns.db.button.hidden, true)
 
 setup() -- one bag slot stays free
 for slot = 1, 10 do Sim.put(0, slot, 2) end; for slot = 1, 3 do Sim.put(101, slot, 1, 20) end
-bb("guild withdraw " .. link(1) .. " 60 once"); visit(); check("guild: one slot free", (GetContainerNumFreeSlots(0)), 1); check("guild: twenty", GetItemCount(1), 20); check("guild: stays", #ns.db.rules, 1)
+bb("guild withdraw " .. link(1) .. " 60 once"); visit(); check("guild: one slot free", (GetContainerNumFreeSlots(0)), 1); check("guild: twenty", GetItemCount(1), 20); check("guild: stays", #ns.char.rules, 1)
 
 -- mo or mouseover: the item under the mouse
 local function hover(id) Sim.hover(0, 1, nil, id) end
@@ -160,12 +160,12 @@ for text, rule in pairs({
 	["b d mo"] = "bank item=" .. L .. " once", ["bank withdraw MouseOver 5"] = "take 5 item=" .. L .. " once", ["b s 20 mo"] = "stock 20 item=" .. L, ["g d mo t 2 k 3 a"] = "guild tab 2 keep 3 item=" .. L,
 	["v s mo 3"] = "sell 3 item=" .. L .. " once", ["m Kate mo"] = "mail Kate item=" .. L .. " once", ["mail Mo mo k 4"] = "mail Mo keep 4 item=" .. L .. " once",
 }) do
-	setup(); Sim.hover(); Sim.messages = {}; SlashCmdList.BAGBRAIN(text); check("nothing under the mouse: " .. text, #ns.db.rules, 0); check("says so: " .. text, said("no item under the mouse") and #Sim.messages, 1)
-	hover(1); SlashCmdList.BAGBRAIN(text); check("mouse: " .. text, ns.db.rules[1] and ns.Rules.text(ns.db.rules[1]), rule)
+	setup(); Sim.hover(); Sim.messages = {}; SlashCmdList.BAGBRAIN(text); check("nothing under the mouse: " .. text, #ns.char.rules, 0); check("says so: " .. text, said("no item under the mouse") and #Sim.messages, 1)
+	hover(1); SlashCmdList.BAGBRAIN(text); check("mouse: " .. text, ns.char.rules[1] and ns.Rules.text(ns.char.rules[1]), rule)
 end
-setup(); hover(2); SlashCmdList.BAGBRAIN("m Mo " .. L); check("recipient called Mo", ns.Rules.text(ns.db.rules[1]), "mail Mo item=" .. L .. " once")
-Sim.defineItem(9, { name = "Mo mouseover" }); SlashCmdList.BAGBRAIN("b d " .. link(9)); check("item called Mo", ns.Rules.text(ns.db.rules[1]), "bank item=" .. link(9) .. " once")
-for _, text in ipairs({ "b d", "v s", "v s 3", "m Kate", "m mo", "b mo", "b d mo mo", "b d mo " .. L, "b d mo cloth", "b w" }) do setup(); hover(1); SlashCmdList.BAGBRAIN(text); check("not a command: " .. text, #ns.db.rules, 0) end
+setup(); hover(2); SlashCmdList.BAGBRAIN("m Mo " .. L); check("recipient called Mo", ns.Rules.text(ns.char.rules[1]), "mail Mo item=" .. L .. " once")
+Sim.defineItem(9, { name = "Mo mouseover" }); SlashCmdList.BAGBRAIN("b d " .. link(9)); check("item called Mo", ns.Rules.text(ns.char.rules[1]), "bank item=" .. link(9) .. " once")
+for _, text in ipairs({ "b d", "v s", "v s 3", "m Kate", "m mo", "b mo", "b d mo mo", "b d mo " .. L, "b d mo cloth", "b w" }) do setup(); hover(1); SlashCmdList.BAGBRAIN(text); check("not a command: " .. text, #ns.char.rules, 0) end
 Sim.hover()
 
 print(passed .. " checks passed")

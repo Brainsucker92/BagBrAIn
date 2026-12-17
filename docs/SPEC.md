@@ -63,6 +63,13 @@ with items no rule covers.
 ## Rules (0.1)
 
 - One ordered list, first match wins.
+- A rule applies to the character that made it, or with `account` to all characters.
+  The rules of the character come before those of the account. A new rule replaces and
+  `move` moves only within one of these groups.
+- `/bb rule character` and `/bb rule account`, with a number or `all`, move rules between
+  the groups. `all` leaves rules that mail to the current character for the account.
+- Rules saved before version 0.1 was finished have no character. They stay with the
+  account until the player moves them.
 - Conditions: item, quality, type/subtype, item level, name contains, bind type,
   vendor price. All conditions of a rule must match.
 - Actions:
@@ -95,7 +102,7 @@ with items no rule covers.
   every visit, so that they can be used while it is closed. A tab that looks empty
   erases nothing. Withdrawing looks there first, everything else first in the bags.
 - Rules added with `/bb rule add` are permanent.
-- Subcommands and the words keep, tab and always can be abbreviated to their first
+- Subcommands and the words keep, tab, always and account can be abbreviated to their first
   letters (`/bb b w` = `/bb bank withdraw`). `s` is sort, `sp` split, `st` stop,
   `b` bank, `bu` button. What follows `/bb rule add` is written in full, and so are
   `on`, `off`, `delete` and `yes` for the history.

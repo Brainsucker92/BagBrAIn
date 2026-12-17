@@ -6,61 +6,98 @@ local Rules, History = ns.Rules, ns.History
 -- word, or nil. So the order of the names decides what "s" or "b" means.
 local COMMANDS = { "sort", "split", "stop", "bank", "button", "guild", "vendor", "mail", "rule", "history" }
 local BANK_VERBS, GUILD_VERBS = { "deposit", "withdraw", "stock", "reserve" }, { "deposit", "withdraw" }
-local RULE_COMMANDS = { "list", "add", "remove", "move", "preview" }
+local RULE_COMMANDS = { "list", "add", "remove", "move", "preview", "character", "account" }
 local function complete(names, word)
 	word = word:lower()
 	if word == "" then return end
 	for _, name in ipairs(names) do if name:sub(1, #word) == word then return name end end
 end
 
-local function showMatches(number, matched)
-	ns.print("%d. %s", number, Rules.text(ns.db.rules[number]))
+-- The text of a rule for a list: "3. bank item=[Cloth] (account)"
+local function numbered(number, entry)
+	return ("%d. %s%s"):format(number, Rules.text(entry.rule), entry.list == ns.db.rules and " (account)" or "")
+end
+
+local function showMatches(number, entry, matched)
+	ns.print("%s", numbered(number, entry))
 	for _, item in ipairs(matched or {}) do
 		ns.print("    %s x%d%s", item.info.link, item.count, item.protected and " - protected: " .. item.protected or "")
 	end
 	if not matched then ns.print("    matches nothing in your bags") end
 end
 
+-- Returns the number of this rule and its entry from Rules.all.
+local function locate(rule)
+	for number, entry in ipairs(Rules.all()) do if entry.rule == rule then return number, entry end end
+end
+
 local function ruleNumber(text)
 	local number = tonumber(text)
-	if number and ns.db.rules[number] then return number end
+	local entry = number and Rules.all()[number]
+	if entry then return number, entry end
 	ns.print("There is no rule %s.", text == "" and "without a number" or text)
+end
+
+-- /bb rule character <number or all>, /bb rule account <number or all>
+local function transfer(text, toAccount)
+	local number, entry
+	if text:lower() ~= "all" then
+		number, entry = ruleNumber(text)
+		if not number then return end
+		if (entry.list == ns.db.rules) == toAccount then
+			return ns.print("Rule %d already applies to %s.", number, toAccount and "the whole account" or "this character only")
+		end
+	end
+	local moved, left = Rules.transfer(number, toAccount)
+	ns.print("Moved %d, now for %s.", #moved, toAccount and "the whole account" or "this character only")
+	for _, rule in ipairs(left) do ns.print("Left for the account, because it mails to this character: %s", Rules.text(rule)) end
 end
 
 local ruleCommands = {
 	list = function()
-		for i, rule in ipairs(ns.db.rules) do ns.print("%d. %s", i, Rules.text(rule)) end
-		if #ns.db.rules == 0 then ns.print("There are no rules.") end
+		local all = Rules.all()
+		for i, entry in ipairs(all) do ns.print("%s", numbered(i, entry)) end
+		if #all == 0 then ns.print("There are no rules.") end
 	end,
 	add = function(text)
-		local rule, problem = Rules.parse(text)
+		local account = text:match("^%a+") and text:match("^%a+"):lower() == "account"
+		local rule, problem = Rules.parse(account and text:match("^%a+%s*(.*)$") or text)
 		if not rule then return ns.print("Rule not added: %s.", problem) end
-		table.insert(ns.db.rules, rule)
-		showMatches(#ns.db.rules, Rules.preview()[#ns.db.rules])
+		table.insert(account and ns.db.rules or ns.char.rules, rule)
+		local number, entry = locate(rule)
+		showMatches(number, entry, Rules.preview()[number])
 	end,
 	remove = function(text)
-		local number = ruleNumber(text)
-		if number then ns.print("Removed: %s", Rules.text(table.remove(ns.db.rules, number))) end
+		local number, entry = ruleNumber(text)
+		if number then ns.print("Removed: %s", Rules.text(table.remove(entry.list, entry.index))) end
 	end,
 	move = function(text)
 		local from, to = text:match("^(%S+)%s+(%S+)$")
-		from = ruleNumber(from or text)
-		to = from and ruleNumber(to or "")
-		if not to then return end
-		table.insert(ns.db.rules, to, table.remove(ns.db.rules, from))
-		ns.print("Now number %d: %s", to, Rules.text(ns.db.rules[to]))
+		local number, entry = ruleNumber(from or text)
+		if not number then return end
+		local target, other = ruleNumber(to or "")
+		if not target then return end
+		if entry.list ~= other.list then
+			return ns.print("Not moved: the rules of this character always come before those of the account.")
+		end
+		table.insert(entry.list, other.index, table.remove(entry.list, entry.index))
+		ns.print("Now number %d: %s", target, Rules.text(entry.rule))
 	end,
 	preview = function()
-		local result = Rules.preview()
-		for i = 1, #ns.db.rules do showMatches(i, result[i]) end
-		if #ns.db.rules == 0 then ns.print("There are no rules.") end
+		local all, result = Rules.all(), Rules.preview()
+		for i, entry in ipairs(all) do showMatches(i, entry, result[i]) end
+		if #all == 0 then ns.print("There are no rules.") end
 	end,
+	character = function(text) transfer(text, false) end,
+	account = function(text) transfer(text, true) end,
 }
 
 local function ruleHelp()
 	ns.print("/bb rule list - show the rules; the first match wins")
 	ns.print("/bb rule preview - show what each rule matches now")
 	ns.print("/bb rule add <action> <conditions>, remove <number>, move <from> <to>")
+	ns.print("/bb rule character <number or all>, account <number or all> - who the rule applies to")
+	ns.print("/bb rule add account ... - for all your characters instead of this one")
 	ns.print("Actions: never, keep, stock <number>, reserve <number>, bank, guild tab <number>, fetch <number> tab <number>, mail <name>")
 	ns.print("bank, guild and mail can be followed by keep <number>: all but this number")
 	ns.print("Conditions: item, quality, type, subtype, level, name, bind, price")
@@ -81,7 +118,7 @@ end
 
 -- Finds the name in "5 carrot on a stick keep 3 always": what is left after taking
 -- numbers and options off both ends. Returns the name and the rest, or nil.
-local OPTIONS = { "keep", "tab", "always", "once" }
+local OPTIONS = { "keep", "tab", "always", "account", "once" }
 local function takeName(text)
 	local before, name, after = text:match('^(.-)"([^"]+)"(.*)$')
 	if name then return name, before .. " " .. after end
@@ -89,14 +126,17 @@ local function takeName(text)
 	for word in text:gmatch("%S+") do table.insert(words, word) end
 	local first, last, rest = 1, #words, {}
 	local function isNumber(i) return words[i] and words[i]:match("^%d+$") end
-	local function isOption(i, a, b) local option = words[i] and complete(OPTIONS, words[i]); return option and (option == a or option == b) end
+	local function isOption(i, ...)
+		local option = words[i] and complete(OPTIONS, words[i])
+		for k = 1, select("#", ...) do if option == select(k, ...) then return true end end
+	end
 	local function take(from, to) for i = from, to do table.insert(rest, words[i]) end end
 	while first <= last do
 		if isNumber(last) then
 			local from = last > first and isOption(last - 1, "keep", "tab") and last - 1 or last
 			take(from, last)
 			last = from - 1
-		elseif isOption(last, "always", "once") then
+		elseif isOption(last, "always", "once", "account") then
 			take(last, last)
 			last = last - 1
 		elseif isNumber(first) then
@@ -145,6 +185,7 @@ local function read(text)
 	for _, name in ipairs({ "keep", "tab" }) do
 		rest = rest:gsub(" " .. name .. "%s+(%d+) ", function(number) parts[name] = tonumber(number) return " " end, 1)
 	end
+	rest = rest:gsub(" account ", function() parts.account = true return " " end, 1)
 	parts.once = true
 	rest = rest:gsub(" always ", function() parts.once = nil return " " end, 1)
 	if parts.once then rest = rest:gsub(" once ", " ", 1) end -- allowed, but not needed
@@ -158,12 +199,13 @@ local function isGiving(parts) return not parts.number or parts.number > 0 and p
 
 local function save(kind, rule, parts)
 	rule.once = parts.once
-	local removed = Rules.setForItem(rule, parts.id)
+	local removed = Rules.setForItem(rule, parts.id, parts.account)
 	if removed then ns.print("Replaced: %s", Rules.text(removed)) end
+	local number, entry = locate(rule)
 	if rule.action == "take" or rule.action == "fetch" then
-		ns.print("1. %s", Rules.text(rule)) -- what is in the bags does not matter here
+		ns.print("%s", numbered(number, entry)) -- what is in the bags does not matter here
 	else
-		showMatches(1, Rules.preview()[1])
+		showMatches(number, entry, Rules.preview()[number])
 	end
 	ns.Visit.again(kind)
 end
@@ -282,7 +324,7 @@ SlashCmdList.BAGBRAIN = function(text)
 	ns.print("/bb split [<number>] - split this number off the stack under the mouse, without a number 1")
 	ns.print("/bb stop - stop sorting or moving items")
 	ns.print("/bb bank, /bb guild, /bb vendor, /bb mail - what happens with an item when you get there")
-	ns.print("    one time only; with always at the end: at every visit")
+	ns.print("    one time only; with always at the end: at every visit; with account: for all your characters")
 	ns.print("/bb rule - show, remove and reorder these rules, add some for groups of items")
 	ns.print("/bb history - what BagBrAIn has recorded")
 	ns.print("/bb button - show or hide the button")

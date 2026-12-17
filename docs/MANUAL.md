@@ -33,7 +33,7 @@ an item and press the key. The chat always says which item was meant.
 **You can also write the name**, for example if the item is in your bank and you are
 somewhere else:
 
-```
+```plain
 /bb bank withdraw hula girl doll 1
 /bb bank withdraw runecloth 5
 ```
@@ -63,8 +63,9 @@ With `always` at the end it is carried out at every visit.
 A plain number cannot be combined with `keep`, and with `always` only when
 withdrawing.
 
-**Rules apply to your whole account.** A rule that you create with one character is
-also carried out when you visit a bank with another one.
+**For this character or for all.** A command applies to the character you are playing.
+With `account` at the end it applies to all your characters:
+`/bb bank stock [item] 20 account`.
 
 `/bb stop` interrupts whatever BagBrAIn is doing.
 
@@ -91,11 +92,13 @@ first letters.
 | `/bb rule remove 2` | `/bb r r 2` | removes rule 2 |
 | `/bb rule move 3 1` | `/bb r m 3 1` | makes rule 3 the first one |
 | `/bb rule add ...` | `/bb r a ...` | adds a rule for a group of items |
+| `/bb rule character 2` | `/bb r c 2` | rule 2 applies to this character only |
+| `/bb rule account 2` | `/bb r ac 2` | rule 2 applies to all your characters |
 | `/bb history` | `/bb h` | shows how much has been recorded |
 | `/bb button` | `/bb bu` | shows or hides the Sort button |
 
 The options can be shortened as well: `k` for `keep`, `t` for `tab`, `a` for
-`always`. Example: `/bb g d [item] t 2 k 5`.
+`always`, `ac` for `account`. Example: `/bb g d [item] t 2 k 5`.
 
 `/bb` alone shows a short help in the game, `/bb bank` the help for the bank, and so
 on.
@@ -200,13 +203,30 @@ a single item are put first. They replace the previous rule for the same item, w
 one exception: a one-time rule goes in front of a permanent one, which applies again
 when the one-time rule is done.
 
+### Rules for all your characters
+
+The list shows the rules of this character first, then those for the whole account,
+marked "(account)". Because the first match wins, a character can have its own rule for
+an item that overrides the one of the account. A new rule replaces only rules of its
+own kind.
+
+`/bb rule character 2` and `/bb rule account 2` move a rule from one kind to the other.
+With `all` instead of the number they move all rules. Rules that mail to the character
+you are playing are then left for the account, because nobody can mail to themselves.
+
+A one-time rule for the account is done once in total, by the first character that can.
+
+Rules from versions that had no rules for characters apply to the account. Log in with
+the character they are meant for and type `/bb rule character all`.
+
 ### Rules for groups of items
 
 ```
 /bb rule add <action> <conditions>
 ```
 
-These rules are permanent and go to the end of the list. All conditions must match.
+These rules are permanent and go to the end of the list. For all your characters, write
+`/bb rule add account <action> <conditions>`. All conditions must match.
 Write everything after `add` in full, without abbreviations.
 
 | Action | What happens |
@@ -286,6 +306,7 @@ that.
 | "attempt to call ... (a nil value)" after an update | Exit the game completely and start it again. `/reload` does not load new files. |
 | A command only shows its help text | Something in it was not understood. Check the spelling, and that it names one item: with a link, its name or `mo`. |
 | Nothing happens at the bank | `/bb rule preview` shows whether the rule matches something, and whether the item is protected. |
+| Something happens on the wrong character | The rule applies to the whole account. Log in with the right character and type `/bb rule character` and its number. |
 | An item is deposited again and again | There is a permanent rule for it. Find it with `/bb rule list` and remove it with `/bb rule remove` and its number. |
 | A rule for a group does not apply to an item | An earlier rule matches the item. Change the order with `/bb rule move`. |
 | "No item found" | Check the spelling. If the item is in the bank or guild bank, open that once, so that BagBrAIn can remember it. |

@@ -162,7 +162,7 @@ function SpellIsTargeting() return Sim.targeting and 1 or nil end
 function IsShiftKeyDown() return nil end
 Sim.date = 1700000000
 function time() return math.floor(Sim.date + Sim.now) end
-function UnitName() return "Tester" end
+function UnitName() return Sim.player or "Tester" end -- Sim.player: to play another character
 function GetRealmName() return "Realm" end
 function UnitLevel() return 80 end
 function UnitClass() return "Mage", "MAGE" end

@@ -1,4 +1,5 @@
--- The player's rules: an ordered list, the first match wins.
+-- The player's rules: an ordered list, the first match wins. It consists of the rules
+-- of this character (ns.char.rules), followed by those of the account (ns.db.rules).
 -- A rule is { action, keep, to, tab, once, count, conditions = { { field, op, value }, ... } }.
 -- With once, Visit.lua removes the rule after it has been carried out; started
 -- is set by the first confirmed move. count is how many are still to be moved,
@@ -29,10 +30,22 @@ local BINDS = { none = true, soulbound = true, account = true, quest = true, pic
 
 ns.on("PLAYER_LOGIN", function()
 	ns.db.rules = ns.db.rules or {}
-	for _, rule in ipairs(ns.db.rules) do
-		if rule.action == "stock" then rule.action = "keep" end -- saved by a test version
+	ns.char.rules = ns.char.rules or {}
+	for _, entry in ipairs(Rules.all()) do
+		if entry.rule.action == "stock" then entry.rule.action = "keep" end -- saved by a test version
 	end
 end)
+
+-- Returns all rules that apply to this character, in order. The position in this list
+-- is the number the player sees. Each entry is { rule, list, index }, with the list the
+-- rule is saved in and its place there.
+function Rules.all()
+	local all = {}
+	for _, list in ipairs({ ns.char.rules, ns.db.rules }) do
+		for index, rule in ipairs(list) do table.insert(all, { rule = rule, list = list, index = index }) end
+	end
+	return all
+end
 
 -- matching ------------------------------------------------------------------
 local function compare(a, op, b)
@@ -104,7 +117,9 @@ end
 -- Returns the number of the first matching rule, the rule, and the reason if
 -- the built-in protection forbids its action. bag is nil for the guild bank.
 function Rules.find(info, bag, slot, worn)
-	for i, rule in ipairs(ns.db.rules) do
+	local own = #ns.char.rules
+	for i = 1, own + #ns.db.rules do
+		local rule = ns.char.rules[i] or ns.db.rules[i - own]
 		if matches(rule, info, bag, slot) then
 			return i, rule, bag and canTake(rule) and Rules.protected(rule.action, info, bag, slot, worn) or nil
 		end
@@ -209,19 +224,41 @@ end
 -- Puts a rule for one item first and removes the previous one for this item,
 -- otherwise the new one would never be reached. Returns the removed rule.
 -- A rule with once replaces only another such rule: the permanent one behind it
--- applies again when it is done.
-function Rules.setForItem(rule, id)
+-- applies again when it is done. Rules of the other group (character or account) are
+-- not touched.
+function Rules.setForItem(rule, id, account)
 	local removed
-	for i = #ns.db.rules, 1, -1 do
-		local conditions = ns.db.rules[i].conditions
+	local rules = account and ns.db.rules or ns.char.rules
+	for i = #rules, 1, -1 do
+		local conditions = rules[i].conditions
 		local sameItem = #conditions == 1 and conditions[1][1] == "item" and conditions[1][3] == id
-		if sameItem and (ns.db.rules[i].once or not rule.once) then
-			removed = table.remove(ns.db.rules, i)
+		if sameItem and (rules[i].once or not rule.once) then
+			removed = table.remove(rules, i)
 		end
 	end
 	rule.conditions = { { "item", "=", id } }
-	table.insert(ns.db.rules, 1, rule)
+	table.insert(rules, 1, rule)
 	return removed
+end
+
+-- Moves rules from the account to this character or back, to the end of the list there.
+-- number is nil for all. Returns the moved rules and those left out because they mail
+-- to this character and could never be carried out here.
+function Rules.transfer(number, toAccount)
+	local from, to = ns.db.rules, ns.char.rules
+	if toAccount then from, to = to, from end
+	local moved, left, me = {}, {}, UnitName("player"):lower()
+	for position, entry in ipairs(Rules.all()) do
+		if entry.list == from and (not number or position == number) then
+			local toMe = not number and not toAccount and entry.rule.to and entry.rule.to:lower() == me
+			table.insert(toMe and left or moved, entry.rule)
+		end
+	end
+	for _, rule in ipairs(moved) do
+		for i = #from, 1, -1 do if from[i] == rule then table.remove(from, i) end end
+		table.insert(to, rule)
+	end
+	return moved, left
 end
 
 -- preview -------------------------------------------------------------------

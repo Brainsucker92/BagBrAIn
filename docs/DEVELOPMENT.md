@@ -52,7 +52,8 @@ Everything is in `BagBrAInDB`:
 
 | Field | Content |
 |---|---|
-| `rules` | the rules, for the whole account |
+| `rules` | the rules for the whole account |
+| `chars["Name-Realm"].rules` | the rules of this character |
 | `button` | position of the Sort button and whether it is hidden |
 | `chars["Name-Realm"].history` | what the player did by hand |
 | `chars["Name-Realm"].carried` | since when items have been carried |
@@ -61,6 +62,8 @@ Everything is in `BagBrAInDB`:
 
 ### Things to know
 
+- **`Rules.all()`** gives the rules of the character and the account in one list. Its
+  positions are the numbers the player sees. Do not read the two lists directly.
 - **Four moves at once.** Each move causes several bag events, and all other addons
   react to them. More moves at the same time froze the game.
 - **`ns.acting`** is true while BagBrAIn itself moves something. Without it, the hooks

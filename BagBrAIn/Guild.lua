@@ -67,7 +67,8 @@ end
 
 -- Whether this tab has to be opened at all.
 local function needed(tab)
-	for _, rule in ipairs(ns.db.rules) do
+	for _, entry in ipairs(Rules.all()) do
+		local rule = entry.rule
 		if isFetch(rule, tab) then
 			local first = rule.conditions[1]
 			if rule.count or #rule.conditions > 1 or first[1] ~= "item" or GetItemCount(first[3]) < rule.keep then return true end
@@ -116,7 +117,8 @@ end
 
 local function phases()
 	local tabs, list = {}, {}
-	for _, rule in ipairs(ns.db.rules) do
+	for _, entry in ipairs(Rules.all()) do
+		local rule = entry.rule
 		if rule.action == "guild" or rule.action == "fetch" then tabs[rule.tab or 1] = true end
 	end
 	local order = {}

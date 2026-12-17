@@ -66,7 +66,7 @@ check("silent", #Sim.messages, 0); Sim.put(0, 1, nil); Sim.put(0, 5, nil); for s
 
 setup() -- a new command for the same item replaces the old one and comes first
 bb("rule add never type=Trade"); bb("bank deposit " .. link(1)); bb("bank withdraw " .. link(1) .. " 5"); check("says so", said("Replaced: bank item="), true)
-check("two rules", #ns.db.rules, 2); check("first", ns.Rules.text(ns.db.rules[1]), "stock 5 item=" .. link(1))
+check("two rules", #ns.char.rules, 2); check("first", ns.Rules.text(ns.char.rules[1]), "stock 5 item=" .. link(1))
 
 setup() -- rules for groups; protected items stay, stacks are filled first
 bb("rule add never item=3"); bb("rule add bank type=Trade")
@@ -102,9 +102,9 @@ bb("bank deposit " .. link(1)); Sim.put(0, 1, 1, 20); Sim.put(0, 2, 4, 5); Sim.o
 PickupContainerItem(0, 2); PickupContainerItem(-1, 9); finish(); Sim.closeBank(); check("one entry", #history, 1); check("the potions", history[1].id, 4)
 
 setup() -- usage
-bb("bank deposit xyz"); check("unknown name", said("No item found") and #ns.db.rules, 0)
+bb("bank deposit xyz"); check("unknown name", said("No item found") and #ns.char.rules, 0)
 for _, text in ipairs({ "bank", "bank deposit", "bank withdraw " .. link(1), "bank deposit " .. link(1) .. " 5", "bank deposit " .. link(1) .. " tab 2", "bank deposit " .. link(1) .. link(2), "bank withdraw " .. link(1) .. " 5 keep 3" }) do
-	bb(text); check("usage: " .. text, said("/bb bank withdraw <item link>"), true); check("no rule", #ns.db.rules, 0)
+	bb(text); check("usage: " .. text, said("/bb bank withdraw <item link>"), true); check("no rule", #ns.char.rules, 0)
 end
 
 -- Random: nothing lost, nothing refused, everything where the rules want it.
@@ -131,57 +131,57 @@ for round = 1, 300 do
 	passed = passed + 1
 end
 setup() -- once: the second visit leaves the item alone
-bb("bank deposit " .. link(1) .. " keep 5 once"); check("text", ns.Rules.text(ns.db.rules[1]), "bank keep 5 item=" .. link(1) .. " once")
-visit(); check("no item yet: waits", #ns.db.rules, 1); check("silent", #Sim.messages, 0)
-Sim.put(0, 1, 1, 12); visit(); check("deposited", row(-1, 1) .. " " .. row(0, 1), "1x7 1x5"); check("removed", #ns.db.rules, 0); check("says so", said("rule removed"), true)
+bb("bank deposit " .. link(1) .. " keep 5 once"); check("text", ns.Rules.text(ns.char.rules[1]), "bank keep 5 item=" .. link(1) .. " once")
+visit(); check("no item yet: waits", #ns.char.rules, 1); check("silent", #Sim.messages, 0)
+Sim.put(0, 1, 1, 12); visit(); check("deposited", row(-1, 1) .. " " .. row(0, 1), "1x7 1x5"); check("removed", #ns.char.rules, 0); check("says so", said("rule removed"), true)
 Sim.put(0, 2, 1, 9); visit(); check("not again", row(0, 2), "1x5 1x9")
 
 setup() -- once in front of a permanent rule, which must not act at the same visit
-bb("bank deposit " .. link(1)); bb("bank withdraw " .. link(1) .. " 8 once"); check("both", #ns.db.rules, 2)
-Sim.put(-1, 1, 1, 20); visit(); check("fetched", row(0, 1), "1x8"); check("permanent left", #ns.db.rules == 1 and ns.db.rules[1].action, "bank")
+bb("bank deposit " .. link(1)); bb("bank withdraw " .. link(1) .. " 8 once"); check("both", #ns.char.rules, 2)
+Sim.put(-1, 1, 1, 20); visit(); check("fetched", row(0, 1), "1x8"); check("permanent left", #ns.char.rules == 1 and ns.char.rules[1].action, "bank")
 visit(); check("permanent again", row(0, 1) .. " " .. row(-1, 1), "- 1x20")
-bb("bank deposit " .. link(1) .. " once"); bb("bank deposit " .. link(1) .. " keep 3 once"); check("once replaces once", #ns.db.rules, 2)
-bb("bank deposit " .. link(1)); check("permanent replaces both", #ns.db.rules, 1)
+bb("bank deposit " .. link(1) .. " once"); bb("bank deposit " .. link(1) .. " keep 3 once"); check("once replaces once", #ns.char.rules, 2)
+bb("bank deposit " .. link(1)); check("permanent replaces both", #ns.char.rules, 1)
 
 setup() -- once and the bank is closed in between: goes on at the next visit
 bb("bank deposit " .. link(1) .. " once"); for slot = 1, 3 do Sim.put(0, slot, 1, 20) end
-Sim.openBank(); Sim.run(function() return Sim.get(-1, 1) end); Sim.step(); Sim.closeBank(); finish(); check("stays", #ns.db.rules, 1)
-visit(); check("rest", GetItemCount(1), 0); check("then removed", #ns.db.rules, 0)
+Sim.openBank(); Sim.run(function() return Sim.get(-1, 1) end); Sim.step(); Sim.closeBank(); finish(); check("stays", #ns.char.rules, 1)
+visit(); check("rest", GetItemCount(1), 0); check("then removed", #ns.char.rules, 0)
 
 setup() -- withdrawing once takes out so many pieces, whatever is in the bags already
-Sim.put(0, 1, 1, 8); Sim.put(-1, 1, 1, 20); Sim.put(-1, 2, 1, 20); bb("bank withdraw " .. link(1) .. " 25 once"); check("take", ns.Rules.text(ns.db.rules[1]), "take 25 item=" .. link(1) .. " once")
-visit(); check("25 more", GetItemCount(1), 33); check("take: done", #ns.db.rules, 0); visit(); check("take: not again", GetItemCount(1), 33)
-bb("bank withdraw " .. link(1) .. " 99 once"); visit(); check("fewer there: all", GetItemCount(1), 48); check("fewer there: done", #ns.db.rules, 0)
-bb("bank withdraw " .. link(1) .. " 5 once"); visit(); check("none there: waits", #ns.db.rules, 1); Sim.put(-1, 1, 1, 9); visit(); check("then takes", GetItemCount(1), 53); check("then done", #ns.db.rules, 0)
+Sim.put(0, 1, 1, 8); Sim.put(-1, 1, 1, 20); Sim.put(-1, 2, 1, 20); bb("bank withdraw " .. link(1) .. " 25 once"); check("take", ns.Rules.text(ns.char.rules[1]), "take 25 item=" .. link(1) .. " once")
+visit(); check("25 more", GetItemCount(1), 33); check("take: done", #ns.char.rules, 0); visit(); check("take: not again", GetItemCount(1), 33)
+bb("bank withdraw " .. link(1) .. " 99 once"); visit(); check("fewer there: all", GetItemCount(1), 48); check("fewer there: done", #ns.char.rules, 0)
+bb("bank withdraw " .. link(1) .. " 5 once"); visit(); check("none there: waits", #ns.char.rules, 1); Sim.put(-1, 1, 1, 9); visit(); check("then takes", GetItemCount(1), 53); check("then done", #ns.char.rules, 0)
 
 setup() -- in front of a permanent deposit; without a number one piece that does not stack
 bb("bank deposit " .. link(2)); Sim.put(-1, 1, 2); Sim.put(-1, 2, 2, 1, "9:0:0:0:0:0:0"); SlashCmdList.BAGBRAIN("bank withdraw " .. link(2)); visit()
 check("one sword", GetItemCount(2), 1); visit(); check("back again", GetItemCount(2), 0)
-SlashCmdList.BAGBRAIN("bank withdraw " .. link(1)); check("stackable needs a number", #ns.db.rules, 1)
+SlashCmdList.BAGBRAIN("bank withdraw " .. link(1)); check("stackable needs a number", #ns.char.rules, 1)
 
 setup() -- interrupted, bags full: the rest at the next visit, 45 in total
 for slot = 1, 5 do Sim.put(-1, slot, 1, 20) end; bb("bank withdraw " .. link(1) .. " 45 once")
-Sim.openBank(); Sim.run(function() return GetItemCount(1) > 0 end); Sim.step(); Sim.closeBank(); finish(); check("take: stays", #ns.db.rules, 1); visit(); check("45 in total", GetItemCount(1), 45); check("take: then done", #ns.db.rules, 0)
+Sim.openBank(); Sim.run(function() return GetItemCount(1) > 0 end); Sim.step(); Sim.closeBank(); finish(); check("take: stays", #ns.char.rules, 1); visit(); check("45 in total", GetItemCount(1), 45); check("take: then done", #ns.char.rules, 0)
 
 setup() -- without a word it is once; always and once together are a mistake
-SlashCmdList.BAGBRAIN("bank deposit " .. link(1)); check("default is once", ns.db.rules[1].once, true)
-SlashCmdList.BAGBRAIN("bank deposit " .. link(1) .. " keep 2 always"); check("always", #ns.db.rules == 1 and ns.db.rules[1].once, nil)
-Sim.put(0, 1, 1, 5); visit(); visit(); check("always stays", #ns.db.rules, 1)
-SlashCmdList.BAGBRAIN("bank deposit " .. link(2) .. " once always"); check("both words", #ns.db.rules, 1)
+SlashCmdList.BAGBRAIN("bank deposit " .. link(1)); check("default is once", ns.char.rules[1].once, true)
+SlashCmdList.BAGBRAIN("bank deposit " .. link(1) .. " keep 2 always"); check("always", #ns.char.rules == 1 and ns.char.rules[1].once, nil)
+Sim.put(0, 1, 1, 5); visit(); visit(); check("always stays", #ns.char.rules, 1)
+SlashCmdList.BAGBRAIN("bank deposit " .. link(2) .. " once always"); check("both words", #ns.char.rules, 1)
 
 setup() -- a number of pieces, also if they are not all the same, over several visits
-bb("bank deposit " .. link(1) .. " 25 once"); check("number in the text", ns.Rules.text(ns.db.rules[1]), "bank 25 item=" .. link(1) .. " once")
-for slot = 1, 2 do Sim.put(0, slot, 1, 20) end; visit(); check("25 of 40", GetItemCount(1), 15); check("number: done", #ns.db.rules, 0)
-bb("bank deposit " .. link(1) .. " 30 once"); visit(); check("fewer than asked: all", GetItemCount(1), 0); check("fewer: done", #ns.db.rules, 0)
+bb("bank deposit " .. link(1) .. " 25 once"); check("number in the text", ns.Rules.text(ns.char.rules[1]), "bank 25 item=" .. link(1) .. " once")
+for slot = 1, 2 do Sim.put(0, slot, 1, 20) end; visit(); check("25 of 40", GetItemCount(1), 15); check("number: done", #ns.char.rules, 0)
+bb("bank deposit " .. link(1) .. " 30 once"); visit(); check("fewer than asked: all", GetItemCount(1), 0); check("fewer: done", #ns.char.rules, 0)
 bb("bank deposit " .. link(1) .. " 30 once"); for slot = 1, 3 do Sim.put(0, slot, 1, 20) end
-Sim.openBank(); Sim.run(function() return GetItemCount(1) < 60 end); Sim.step(); Sim.closeBank(); finish(); visit(); check("interrupted: 30 in total", GetItemCount(1), 30); check("interrupted: done", #ns.db.rules, 0)
-for _, text in ipairs({ " 0 once", " 5 always", " 5 keep 5 once" }) do SlashCmdList.BAGBRAIN("bank deposit " .. link(1) .. text); check("usage" .. text, #ns.db.rules, 0) end
+Sim.openBank(); Sim.run(function() return GetItemCount(1) < 60 end); Sim.step(); Sim.closeBank(); finish(); visit(); check("interrupted: 30 in total", GetItemCount(1), 30); check("interrupted: done", #ns.char.rules, 0)
+for _, text in ipairs({ " 0 once", " 5 always", " 5 keep 5 once" }) do SlashCmdList.BAGBRAIN("bank deposit " .. link(1) .. text); check("usage" .. text, #ns.char.rules, 0) end
 
 setup() -- withdrawing leaves one slot free, also with several items on their way at once
 for slot = 1, 9 do Sim.put(0, slot, 2) end
 for slot, id in ipairs({ 1, 4 }) do for k = 0, 2 do Sim.put(-1, slot + 2 * k, id, 20) end; bb("bank withdraw " .. link(id) .. " 60 once") end
-visit(); check("one slot free", (GetContainerNumFreeSlots(0)), 1); check("the others used", GetItemCount(1) + GetItemCount(4), 40); check("says why", said("one slot is kept free"), true); check("free slot: stay", #ns.db.rules, 2)
-for slot = 1, 9 do Sim.put(0, slot) end; visit(); check("rest when there is room", GetItemCount(1) + GetItemCount(4), 120); check("free slot: done", #ns.db.rules, 0)
+visit(); check("one slot free", (GetContainerNumFreeSlots(0)), 1); check("the others used", GetItemCount(1) + GetItemCount(4), 40); check("says why", said("one slot is kept free"), true); check("free slot: stay", #ns.char.rules, 2)
+for slot = 1, 9 do Sim.put(0, slot) end; visit(); check("rest when there is room", GetItemCount(1) + GetItemCount(4), 120); check("free slot: done", #ns.char.rules, 0)
 
 setup() -- the last free slot: existing stacks are still filled, a herb bag may become full
 for slot = 1, 10 do Sim.put(0, slot, 2) end; Sim.put(0, 11, 1, 12); Sim.put(-1, 1, 1, 20); bb("bank withdraw " .. link(1) .. " 20 once"); visit()
@@ -191,7 +191,7 @@ Sim.setBag(1, 1, HERB); Sim.put(-1, 2, 3, 5); bb("bank withdraw " .. link(3) .. 
 setup() -- reserve: a constant number in the bank, from both sides
 local function stock(text) Sim.messages = {}; SlashCmdList.BAGBRAIN(text) end
 local function banked(id) return (Sim.totals()[id] or 0) - GetItemCount(id) end
-stock("bank reserve " .. link(1) .. " 30"); check("stock", ns.Rules.text(ns.db.rules[1]), "reserve 30 item=" .. link(1)); check("permanent", ns.db.rules[1].once, nil)
+stock("bank reserve " .. link(1) .. " 30"); check("stock", ns.Rules.text(ns.char.rules[1]), "reserve 30 item=" .. link(1)); check("permanent", ns.char.rules[1].once, nil)
 for slot = 1, 2 do Sim.put(0, slot, 1, 20) end; visit(); check("reserve: filled", banked(1), 30); check("reserve: rest stays", GetItemCount(1), 10)
 visit(); check("reserve: right, silent", #Sim.messages, 0)
 Sim.put(-1, 9, 1, 15); visit(); check("reserve: too many", banked(1), 30); check("reserve: in the bags", GetItemCount(1), 25)
@@ -202,15 +202,15 @@ setup() -- reserve: protected items stay, one slot stays free, as a rule for a g
 Sim.equipped = { [16] = 2 }; Sim.put(0, 1, 2); stock("b r " .. link(2) .. " 1"); visit(); check("reserve: protected", GetItemCount(2), 1)
 Sim.equipped = {}; for slot = 1, 11 do Sim.put(0, slot, 4, 20) end; stock("bank reserve " .. link(1) .. " 5"); Sim.put(-1, 1, 1, 20); visit(); check("reserve: free slot", (GetContainerNumFreeSlots(0)), 1)
 setup(); bb("rule add reserve 10 type=Trade"); Sim.put(0, 1, 1, 20); Sim.put(0, 2, 3, 20); visit(); check("reserve: each kind", banked(1) + banked(3) * 100, 1010)
-setup(); for _, text in ipairs({ "bank reserve " .. link(1), "bank reserve " .. link(1) .. " 0", "bank reserve " .. link(1) .. " 5 keep 2", "rule add reserve type=Trade" }) do stock(text); check("stock mistake", #ns.db.rules, 0) end
+setup(); for _, text in ipairs({ "bank reserve " .. link(1), "bank reserve " .. link(1) .. " 0", "bank reserve " .. link(1) .. " 5 keep 2", "rule add reserve type=Trade" }) do stock(text); check("stock mistake", #ns.char.rules, 0) end
 
 setup() -- stock: a constant number in the bags
-stock("b s " .. link(1) .. " 20"); check("stock", ns.Rules.text(ns.db.rules[1]), "stock 20 item=" .. link(1)); check("stock permanent", ns.db.rules[1].once, nil)
+stock("b s " .. link(1) .. " 20"); check("stock", ns.Rules.text(ns.char.rules[1]), "stock 20 item=" .. link(1)); check("stock permanent", ns.char.rules[1].once, nil)
 Sim.put(-1, 1, 1, 20); Sim.put(-1, 2, 1, 20); Sim.put(0, 1, 1, 5); visit(); check("too few", GetItemCount(1), 20)
-Sim.put(0, 2, 1, 13); visit(); check("too many", GetItemCount(1), 20); visit(); check("right: silent", #Sim.messages, 0); check("stock stays", #ns.db.rules, 1)
-bb("bank withdraw " .. link(1) .. " 7"); check("withdraw always is the same", ns.Rules.text(ns.db.rules[1]), "stock 7 item=" .. link(1))
-setup(); stock("bank stock " .. link(1)); bb("rule add stock type=Trade"); check("needs a number", #ns.db.rules, 0); bb("rule add stock 5 type=Trade"); check("as a rule", ns.db.rules[1].action .. ns.db.rules[1].keep, "keep5")
-setup({ rules = { { action = "stock", keep = 5, conditions = { { "item", "=", 1 } } } } }); check("from the test version", ns.db.rules[1].action, "keep")
+Sim.put(0, 2, 1, 13); visit(); check("too many", GetItemCount(1), 20); visit(); check("right: silent", #Sim.messages, 0); check("stock stays", #ns.char.rules, 1)
+bb("bank withdraw " .. link(1) .. " 7"); check("withdraw always is the same", ns.Rules.text(ns.char.rules[1]), "stock 7 item=" .. link(1))
+setup(); stock("bank stock " .. link(1)); bb("rule add stock type=Trade"); check("needs a number", #ns.char.rules, 0); bb("rule add stock 5 type=Trade"); check("as a rule", ns.char.rules[1].action .. ns.char.rules[1].keep, "keep5")
+setup({ rules = { { action = "stock", keep = 5, conditions = { { "item", "=", 1 } } } } }); check("from the test version", ns.Rules.all()[1].rule.action, "keep")
 
 setup() -- stock does not put away protected items, but still fetches them
 Sim.sets = { { name = "Fire", items = { [16] = 2 } } }; for slot = 1, 3 do Sim.put(0, slot, 2) end
