@@ -146,7 +146,9 @@ with items no rule covers.
 - `/bb guild withdraw <item link> <number> [tab <number>]`: as for the bank
 - `/bb guild withdraw <item link> <number> [tab <number>] always`: always carry this
   number, what is more stays in the bags
-- Without a tab: the one that is open, otherwise the first.
+- Deposit without a tab: the one that is open, otherwise the first.
+- Withdraw without a tab: searches all tabs the player can see, the open one first,
+  until the number is reached.
 - Opens only the tabs that are needed. Moves nothing before the server has sent the
   tab: until then it looks empty, and a dropped item could push another one out.
 - Respects the permissions of the tab and the daily limit. Uses as few moves as

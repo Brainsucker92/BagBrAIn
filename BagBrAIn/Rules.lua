@@ -11,7 +11,7 @@
 -- reserve n    the bank always has n: the bags give what is missing and take what
 --              is more
 -- sell, bank, guild [tab n], mail <name>, each also with "keep n": all but n
--- fetch n [tab n]   the guild bank gives what is missing
+-- fetch n [tab n]   the guild bank gives what is missing, without tab from any tab
 -- take         the bank gives count pieces, only with once; for the guild bank
 --              that is fetch with a count instead of keep
 local _, ns = ...
@@ -172,8 +172,8 @@ function Rules.parse(text)
 	end
 	if action == "guild" or action == "fetch" then
 		local tab, after = rest:match("^tab%s+(%d+)%s+(.*)$")
-		rule.tab, rest = tonumber(tab or 1), after or rest
-		if rule.tab < 1 then return nil, "there is no tab 0" end
+		rule.tab, rest = tonumber(tab or action == "guild" and 1 or nil), after or rest
+		if rule.tab and rule.tab < 1 then return nil, "there is no tab 0" end
 	end
 	if GIVES[action] then
 		local number, after = rest:match("^keep%s+(%d+)%s+(.*)$")

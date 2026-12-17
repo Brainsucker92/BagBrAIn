@@ -121,7 +121,8 @@ end
 
 -- The opposite: tasks for what the bank or guild bank has to give. stacks is a list
 -- of { info, count, rule } of what is there, isWanted(rule) whether the rule applies.
-function Visit.missing(stacks, isWanted)
+-- searching(rule): more may be elsewhere, so its count must not be reduced yet.
+function Visit.missing(stacks, isWanted, searching)
 	local tasks, known, carried, available, planned = {}, {}, Visit.carried(), {}, {}
 	for _, stack in ipairs(stacks) do
 		local key = stack.info.key
@@ -145,7 +146,9 @@ function Visit.missing(stacks, isWanted)
 		if task.want <= 0 then table.remove(tasks, i) end
 	end
 	-- Fewer there than asked for: that is all, do not wait for somebody to bring more.
-	for rule, n in pairs(planned) do rule.count = n end
+	for rule, n in pairs(planned) do
+		if not (searching and searching(rule)) then rule.count = n end
+	end
 	return tasks
 end
 

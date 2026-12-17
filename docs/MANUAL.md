@@ -155,7 +155,9 @@ Sorting merges the stacks again.
 | `/bb guild withdraw [item] 5 tab 2` | takes 5 out of tab 2 |
 | `/bb guild withdraw [item] 20 always` | fetches what is missing to 20 at every visit |
 
-- Without `tab` the open tab is used. If the guild bank is closed, it is the first.
+- `deposit` without `tab` uses the open tab. If the guild bank is closed, it is the first.
+- `withdraw` without `tab` searches all tabs you can see, the open one first. If the item
+  is in none of them, BagBrAIn says so and tries again at the next visit.
 - `withdraw ... always` only fetches. It never puts anything back.
 - BagBrAIn respects the permissions of the tab and your daily limit.
 - It moves one stack at a time, so this takes longer than at the bank. If you open
@@ -237,7 +239,7 @@ Write everything after `add` in full, without abbreviations.
 | `reserve 100` | always 100 of each in the bank |
 | `bank` | deposit in the bank |
 | `guild tab 2` | deposit in tab 2 of the guild bank |
-| `fetch 20 tab 2` | fetch from tab 2 of the guild bank what is missing to 20 |
+| `fetch 20 tab 2` | fetch from tab 2 of the guild bank what is missing to 20; without `tab` from any tab |
 | `mail Name` | mail to Name |
 
 `bank`, `guild` and `mail` can be followed by `keep 5`. Groups of items cannot be

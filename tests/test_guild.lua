@@ -65,7 +65,7 @@ Sim.openGuildBank(); Sim.guildTab = 2; bb("guild deposit " .. link(3)); check("t
 setup(); bb("guild deposit " .. link(1) .. " tab 4"); Sim.put(0, 1, 1); visit(); check("no such tab", said("no tab 4"), true)
 
 setup() -- fetching up to a number, never putting back
-bb("guild withdraw " .. link(1) .. " 25"); check("fetch", ns.Rules.text(ns.char.rules[1]), "fetch 25 tab 1 item=" .. link(1))
+bb("guild withdraw " .. link(1) .. " 25"); check("fetch", ns.Rules.text(ns.char.rules[1]), "fetch 25 item=" .. link(1))
 Sim.put(0, 1, 1, 3); Sim.put(101, 1, 1, 20); Sim.put(101, 2, 1, 20); visit(); check("twenty-five", GetItemCount(1), 25); Sim.put(0, 9, 1, 20); visit(); check("more is fine", GetItemCount(1), 45); local q = Sim.guildQueries; visit(); check("does not even ask", Sim.guildQueries, q)
 
 setup() -- permissions and the daily limit
@@ -131,6 +131,43 @@ setup() -- one of several swords, two of them enchanted differently
 Sim.put(0, 1, 2); Sim.put(0, 2, 2, 1, "9:0:0:0:0:0:0"); Sim.put(0, 3, 2, 1, "7:0:0:0:0:0:0")
 bb("guild deposit " .. link(2) .. " 1 once"); visit(); check("one sword", GetItemCount(2), 2); check("one sword: done", #ns.char.rules, 0); check("one request", Sim.stats.requests, 1)
 bb("guild deposit " .. link(2) .. " once"); visit(); check("the others", GetItemCount(2), 0)
+
+-- withdrawing without a tab: every tab is searched
+local function tabs(n) for tab = 3, n do Sim.setGuildTab(tab, { canDeposit = true, remaining = -1 }) end end
+setup(); tabs(4); bb("guild withdraw " .. link(1) .. " 12 once"); Sim.put(104, 7, 1, 20); visit()
+check("entered while closed: found", GetItemCount(1), 12)
+check("rest stays", select(2, Sim.get(104, 7)), 8); check("found: done", #ns.char.rules, 0); check("clean split", clean(), 0)
+
+setup(); tabs(3); bb("guild withdraw " .. link(1) .. " 25 once"); Sim.put(101, 1, 1, 20); Sim.put(103, 1, 1, 20); visit()
+check("spread over tabs", GetItemCount(1), 25); check("spread: done", #ns.char.rules, 0)
+
+setup(); tabs(3); bb("guild withdraw " .. link(1) .. " 100 once"); Sim.put(101, 1, 1, 20); Sim.put(103, 1, 1, 20); visit()
+check("more than there is", GetItemCount(1), 40); check("more: done", #ns.char.rules, 0)
+
+setup(); bb("guild withdraw " .. link(1) .. " 5 once"); visit()
+check("nowhere: says so", said("is not in the guild bank"), true); check("nowhere: stays", ns.char.rules[1].count, 5)
+setup(); bb("guild withdraw " .. link(1) .. " 5 tab 2 once"); Sim.put(101, 1, 1, 20); visit()
+check("not in the named tab", said("is not in tab 2"), true); check("named: stays", ns.char.rules[1].count, 5); check("other tab untouched", GetItemCount(1), 0)
+
+setup(); bb("guild withdraw " .. link(1) .. " 100 once"); for slot = 1, 3 do Sim.put(102, slot, 1, 20) end; visit()
+check("daily limit", GetItemCount(1), 40); check("limit: what is there stays wanted", ns.char.rules[1].count, 20)
+
+setup(); bb("guild withdraw " .. link(1) .. " 30 once"); Sim.guildTabs[2].silent = true; Sim.put(101, 1, 1, 20); visit()
+check("unreadable tab: rest stays", ns.char.rules[1].count, 10)
+
+setup(); tabs(3); Sim.guildTabs[2].hidden = true; bb("guild withdraw " .. link(1) .. " 5 once"); Sim.put(102, 1, 1, 20); Sim.put(103, 1, 1, 20); visit()
+check("hidden tab skipped", select(2, Sim.get(102, 1)), 20); check("next one", GetItemCount(1), 5); check("silently", said("cannot see"), false)
+
+setup(); tabs(3); Sim.guildTab = 3; bb("guild withdraw " .. link(1) .. " 5 once"); Sim.put(101, 1, 1, 20); Sim.put(103, 1, 1, 20); visit()
+check("open tab first", select(2, Sim.get(103, 1)), 15); check("the others are not opened", Sim.guildTab, 3)
+
+setup(); tabs(3); bb("guild withdraw " .. link(1) .. " 30"); Sim.put(101, 1, 1, 20); Sim.put(103, 1, 1, 20); visit()
+check("always, all tabs", GetItemCount(1), 30); check("always: stays", #ns.char.rules, 1)
+
+setup(); Sim.openGuildBank(); Sim.put(102, 1, 1, 20); bb("guild withdraw " .. link(1) .. " 12 once"); finish()
+check("while open", GetItemCount(1), 12); check("cursor empty", GetCursorInfo(), nil)
+
+setup(); bb("rule add fetch 7 item=" .. link(1)); check("rule add without tab", ns.char.rules[1].tab, nil)
 
 -- abbreviations: the same rule as the full command
 local L = link(1)

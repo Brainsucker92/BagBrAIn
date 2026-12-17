@@ -254,19 +254,20 @@ local function guildCommand(text)
 	local verb, rest = text:match("^(%S*)%s*(.*)$")
 	local parts = read(rest)
 	verb = complete(GUILD_VERBS, verb)
+	-- where to deposit; a withdrawal without a tab searches all of them
 	local tab = parts and parts.tab or ns.guildOpen and GetCurrentGuildBankTab() or 1
 	if parts and verb == "deposit" and isGiving(parts) then
 		save("guild", { action = "guild", tab = tab, keep = parts.keep, count = parts.number }, parts)
 	elseif parts and verb == "withdraw" and withdrawNumber(parts) then
 		local n = withdrawNumber(parts)
-		save("guild", { action = "fetch", tab = tab, count = parts.once and n or nil, keep = not parts.once and n or nil }, parts)
+		save("guild", { action = "fetch", tab = parts.tab, count = parts.once and n or nil, keep = not parts.once and n or nil }, parts)
 	else
 		hint()
 		ns.print("/bb guild deposit <item link> [tab <number>] [keep <number>] [always] - put this item in the guild bank")
 		ns.print("/bb guild deposit <item link> <number> [tab <number>] - put only this number in the guild bank, one time")
 		ns.print("/bb guild withdraw <item link> <number> [tab <number>] - take this number out, one time")
 		ns.print("/bb guild withdraw <item link> <number> [tab <number>] always - always carry this number: fetch what is missing")
-		ns.print("Without a tab: the open one, or the first")
+		ns.print("Without a tab: deposit uses the open one, or the first; withdraw searches all")
 	end
 end
 
