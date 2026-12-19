@@ -1,9 +1,7 @@
 {
 	"version": "2.0.0",
 	"options": {
-		"cwd": "${workspaceFolder}",
-		// Set bagbrain.addonsPath in .vscode/settings.json to the game's Interface/AddOns folder.
-		"env": { "ADDONS": "${config:bagbrain.addonsPath}" }
+		"cwd": "${workspaceFolder}"
 	},
 	"tasks": [
 		{
@@ -17,17 +15,6 @@
 				"fileLocation": ["relative", "${workspaceFolder}"],
 				"pattern": { "regexp": "^lua5\\.1: (.+?\\.lua):(\\d+): (.*)$", "file": 1, "line": 2, "message": 3 }
 			}
-		},
-		{
-			// Makes the folder in the game identical to BagBrAIn/, files deleted here are deleted there.
-			"label": "Deploy",
-			"type": "shell",
-			"command": "test -d \"$ADDONS\" || { echo \"Folder not found: '$ADDONS'. Check bagbrain.addonsPath.\"; exit 1; }; rsync -rtv --delete BagBrAIn/ \"$ADDONS/BagBrAIn/\"",
-			"dependsOn": "Test",
-			"dependsOrder": "sequence",
-			"group": { "kind": "build", "isDefault": true },
-			"presentation": { "clear": false },
-			"problemMatcher": []
 		}
 	]
 }
