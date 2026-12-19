@@ -1,0 +1,148 @@
+-- The window: it has to lead to the same rules as the commands.
+package.path = "tests/?.lua;" .. package.path
+local Sim = require("wowsim")
+local passed = 0
+local function check(name, got, want)
+	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
+	passed = passed + 1
+end
+local ns
+local function setup()
+	Sim.reset()
+	BagBrAInDB = nil
+	Sim.defineItem(1, { name = "Cloth", stack = 20, price = 5 })
+	Sim.defineItem(2, { name = "Sword", price = 100 })
+	Sim.setBag(0, 16)
+	Sim.put(0, 1, 1, 5)
+	ns = Sim.load("BagBrAIn", "BagBrAIn"); Sim.hover()
+	SlashCmdList.BAGBRAIN("")
+end
+local function drag(bag, slot) PickupContainerItem(bag, slot); BagBrAInSlot.scripts.OnReceiveDrag(BagBrAInSlot) end
+local function type_(name, text) _G["BagBrAIn" .. name]:SetText(text) end
+local function add(action, texts)
+	drag(0, 1)
+	ns.UI.select(action)
+	for name, text in pairs(texts or {}) do type_(name, text) end
+	ns.UI.add()
+end
+local function rule() return ns.char.rules[1] end
+
+setup()
+check("open", BagBrAInWindow:IsShown(), 1)
+SlashCmdList.BAGBRAIN(""); check("closed", BagBrAInWindow:IsShown(), nil)
+SlashCmdList.BAGBRAIN(""); check("escape closes", UISpecialFrames[1], "BagBrAInWindow")
+BagBrAInAction.init(); check("menu", #Sim.menu, 9)
+
+ns.UI.add(); check("needs an item", #ns.char.rules, 0)
+drag(0, 1); check("item goes back", CursorHasItem(), nil)
+
+setup(); add("deposit"); check("deposit", rule().action, "bank"); check("once", rule().once, true)
+setup(); add("deposit", { Keep = "3" }); check("keep", rule().keep, 3)
+setup(); BagBrAInAlways:SetChecked(true); add("deposit", { Amount = "3" }); check("number and always", #ns.char.rules, 0)
+setup(); add("deposit", { Amount = "3", Keep = "3" }); check("number and keep", #ns.char.rules, 0)
+setup(); add("stock"); check("stock needs number", #ns.char.rules, 0)
+setup(); add("stock", { Amount = "10" }); check("stock", rule().action, "keep"); check("n", rule().keep, 10); check("always", rule().once, nil)
+setup(); add("reserve", { Amount = "10" }); check("reserve", rule().action, "reserve")
+setup(); add("withdraw"); check("withdraw needs number", #ns.char.rules, 0)
+setup(); add("withdraw", { Amount = "2" }); check("withdraw", rule().action, "take")
+setup(); add("gdeposit", { Tab = "2" }); check("guild", rule().action, "guild"); check("tab", rule().tab, 2)
+setup(); add("gwithdraw", { Amount = "2" }); check("fetch", rule().action, "fetch")
+setup(); add("sell"); check("sell", rule().action, "sell")
+setup(); add("mail"); check("mail needs name", #ns.char.rules, 0)
+setup(); add("mail", { To = "Bob" }); check("mail", rule().to, "Bob")
+setup(); add("sell", { Tab = "4" }); check("hidden field ignored", rule().tab, nil)
+setup(); BagBrAInAccount:SetChecked(true); add("sell"); check("account", #ns.db.rules, 1)
+
+-- the list: rows, search, order, remove
+setup()
+SlashCmdList.BAGBRAIN("r a bank name=aaa"); SlashCmdList.BAGBRAIN("r a bank name=bbb"); ns.UI.refresh()
+local function rows()
+	local found = {}
+	for _, f in ipairs(Sim.frames()) do if f.remove and f:IsShown() then table.insert(found, f) end end
+	return found
+end
+check("two rows", #rows(), 2)
+type_("Find", "bbb"); check("search", #rows(), 1); check("keeps its number", rows()[1].number, 2)
+Sim.click(rows()[1].up); check("moved", ns.char.rules[1].conditions[1][3], "bbb")
+Sim.click(rows()[1].remove); check("removed", #ns.char.rules, 1); check("row gone", #rows(), 0)
+
+-- suggestions
+setup()
+for _ = 1, 2 do table.insert(ns.char.history, { id = 1, label = "mail", to = "Kate", time = 1, count = 1, f = { v = 1 } }) end
+ns.UI.show("suggestions"); ns.UI.check()
+assert(Sim.run(function() return not ns.Recommend.active() end, 10))
+local use
+for _, f in ipairs(Sim.frames()) do if f.use and f:IsShown() then use = f end end
+check("listed", use ~= nil, true)
+Sim.click(use.use); check("only fills the form", #ns.char.rules, 0)
+ns.UI.add(); check("then adds", rule().to, "Kate")
+
+-- the minimap button
+setup(); ns.UI.toggle()
+Sim.click(BagBrAInButton, "LeftButton"); check("click opens", BagBrAInWindow:IsShown(), 1)
+Sim.mouseX, Sim.mouseY = 100, 200
+BagBrAInButton.scripts.OnDragStart(BagBrAInButton); BagBrAInButton.scripts.OnUpdate(BagBrAInButton, 0.1)
+BagBrAInButton.scripts.OnDragStop(BagBrAInButton)
+check("dragged to the top", ns.db.button.angle, 90); check("drag ends", BagBrAInButton.scripts.OnUpdate, nil)
+
+-- never touch goes to the front of its group
+setup(); add("sell"); add("never"); check("never first", rule().action, "never"); check("older rule stays behind", #ns.char.rules, 2)
+setup(); SlashCmdList.BAGBRAIN("r a bank name=clo"); add("never"); check("before groups", rule().action, "never"); check("both", #ns.char.rules, 2)
+
+-- switching between this character and all
+setup(); add("sell"); ns.UI.refresh()
+check("mine", rows()[1].scope:GetText(), "me")
+Sim.click(rows()[1].scope); check("to account", #ns.db.rules, 1)
+ns.UI.refresh(); check("shows all", rows()[1].scope:GetText(), "all")
+Sim.click(rows()[1].scope); check("back", #ns.char.rules, 1)
+ns.UI.refresh(); rows()[1].scripts.OnEnter(rows()[1]); check("tooltip", GameTooltip.lines[2]:find("Cloth") ~= nil, true)
+
+-- group rules
+local function pick(menu, label)
+	Sim.menu = {}; menu.init()
+	for _, info in ipairs(Sim.menu) do if info.text == label then info.func() return end end
+	error("no entry " .. label)
+end
+local pane
+local function addGroup()
+	for _, f in ipairs(Sim.frames()) do
+		if f.text == "Add rule" and f.shown ~= false and f.scripts.OnClick and f.parent == pane then Sim.click(f) return end
+	end
+	error("no button")
+end
+local function preview() pane.scripts.OnUpdate(pane, 1) end
+local function matched()
+	local n = 0
+	for _, f in ipairs(Sim.frames()) do if f.parent == pane and f.icon and f:IsShown() then n = n + 1 end end
+	return n
+end
+local function group()
+	setup()
+	Sim.defineItem(3, { name = "Silk Cloth", type = "Trade Goods", subtype = "Metal & Stone", price = 250 })
+	Sim.put(0, 2, 3)
+	ns.UI.show("group"); pane = BagBrAInGroupAction.parent
+end
+group(); preview(); check("needs condition", matched(), 0); addGroup(); check("nothing added", #ns.char.rules, 0)
+pick(BagBrAInGroupType, "Trade Goods"); preview(); check("type matches", matched(), 1); check("nothing added yet", #ns.char.rules, 0)
+pick(BagBrAInGroupSubtype, "Metal & Stone"); pick(BagBrAInGroupAction, "Put into the bank"); type_("GroupKeep", "2")
+addGroup(); check("group rule", rule().action, "bank"); check("keep", rule().keep, 2); check("conditions", #rule().conditions, 2)
+check("subtype with spaces", rule().conditions[2][3], "metal & stone")
+pick(BagBrAInGroupType, "Armor"); check("subtype reset", BagBrAInGroupSubtype.value, "")
+group(); pick(BagBrAInGroupQuality, "Common (white)"); pick(BagBrAInGroupCompare, "or lower")
+type_("GroupName", "silk"); type_("GroupMinPrice", "2s 50c"); type_("GroupMaxLevel", "80")
+preview(); check("all conditions", matched(), 1); addGroup(); check("four", #rule().conditions, 4)
+group(); pick(BagBrAInGroupAction, "Mail to"); type_("GroupName", "silk"); addGroup(); check("needs recipient", #ns.char.rules, 0)
+type_("GroupTo", "Bob"); BagBrAInGroupAccount:SetChecked(true); addGroup(); check("account mail", ns.db.rules[1].to, "Bob")
+group(); pick(BagBrAInGroupAction, "Stock in bags"); type_("GroupName", "silk"); addGroup(); check("needs number", #ns.char.rules, 0)
+type_("GroupNumber", "5"); addGroup(); check("stock", rule().keep, 5)
+pick(BagBrAInGroupAction, "Never touch"); addGroup(); check("never in front", rule().action, "never")
+
+-- which earlier rules really go first
+local function notes()
+	for _, f in ipairs(Sim.frames()) do if f.parent == pane and f.icon and f:IsShown() then return f.text:GetText() end end
+end
+group(); SlashCmdList.BAGBRAIN("r a account bank name=silk"); pick(BagBrAInGroupAction, "Keep in bags"); type_("GroupName", "silk")
+preview(); check("account rule comes later", notes():find("goes first"), nil)
+BagBrAInGroupAccount:SetChecked(true); Sim.click(BagBrAInGroupAccount); preview(); check("account rule goes first", notes():find("goes first") ~= nil, true)
+
+print(passed .. " checks passed")

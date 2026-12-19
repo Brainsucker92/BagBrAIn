@@ -70,7 +70,7 @@ bb("rule remove 9"); check("unknown number", said("no rule 9"), true); check("st
 local db = BagBrAInDB; setup(db); check("saved list", #ns.char.rules, 3)
 bb("rule remove 1"); bb("rule remove 1"); bb("rule remove 1"); db = BagBrAInDB
 setup(db); check("saved", #ns.char.rules, 0); bb("rule list"); check("says so", said("no rules"), true)
-for _, text in ipairs({ "", "rule", "rule preview", "rule move", "rule move 1", "rule remove", "rule add", "history", "stop", "button" }) do bb(text); check("answer: " .. text, #Sim.messages > 0 or text == "button", true) end
+for _, text in ipairs({ "help", "rule", "rule preview", "rule move", "rule move 1", "rule remove", "rule add", "history", "stop", "button" }) do bb(text); check("answer: " .. text, #Sim.messages > 0 or text == "button", true) end
 
 setup() -- preview acts on nothing
 Sim.put(0, 1, 1, 3); Sim.put(0, 2, 5); bb("rule add mail Bob quality=grey"); bb("rule preview")

@@ -37,7 +37,7 @@ SlashCmdList.BAGBRAIN("sort"); check("second click", said("nothing left to do"),
 check("idle", ns.Sort.active(), false)
 
 setup() -- the button does the same
-Sim.put(0, 3, 1); ns = Sim.load("BagBrAIn", "BagBrAIn"); BagBrAInButton:GetScript("OnClick")(BagBrAInButton); finish()
+Sim.put(0, 3, 1); ns = Sim.load("BagBrAIn", "BagBrAIn"); BagBrAInButton:GetScript("OnClick")(BagBrAInButton, "RightButton"); finish()
 check("button", Sim.get(0, 1), 1)
 
 setup() -- special-purpose bags first, but not for a bag of that kind

@@ -322,6 +322,8 @@ SlashCmdList.BAGBRAIN = function(text)
 	local name, rest = text:match("^%s*(%S*)%s*(.-)%s*$")
 	local command = commands[complete(COMMANDS, name) or ""]
 	if command then return command(rest) end
+	if name == "" then return ns.UI.toggle() end
+	ns.print("/bb - open or close the window")
 	ns.print("/bb sort - sort the bags, or the bank while it is open")
 	ns.print("/bb split [<number>] - split this number off the stack under the mouse, without a number 1")
 	ns.print("/bb stop - stop sorting or moving items")

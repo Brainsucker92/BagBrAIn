@@ -1,25 +1,59 @@
--- A small button that sorts. Shift-drag moves it.
+-- The button at the minimap: left click opens the window, right click sorts.
+-- It can be dragged around the edge of the minimap.
 local _, ns = ...
 
-local button = CreateFrame("Button", "BagBrAInButton", UIParent, "UIPanelButtonTemplate")
-button:SetWidth(60)
-button:SetHeight(22)
-button:SetText("Sort")
-button:SetMovable(true)
-button:SetClampedToScreen(true)
+local RADIUS = 80 -- from the middle of the minimap
+local START = 200 -- degrees, counterclockwise from the right: lower left
+
+local button = CreateFrame("Button", "BagBrAInButton", Minimap)
+button:SetWidth(31)
+button:SetHeight(31)
+button:SetFrameStrata("MEDIUM")
+button:SetFrameLevel(8)
 button:RegisterForDrag("LeftButton")
-button:SetScript("OnClick", function() ns.Sort.start() end)
-button:SetScript("OnDragStart", function(self) if IsShiftKeyDown() then self:StartMoving() end end)
-button:SetScript("OnDragStop", function(self)
-	self:StopMovingOrSizing()
-	local point, _, relative, x, y = self:GetPoint()
-	ns.db.button.position = { point, relative, x, y }
+button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+
+local icon = button:CreateTexture(nil, "BACKGROUND")
+icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+icon:SetWidth(20)
+icon:SetHeight(20)
+icon:SetPoint("TOPLEFT", button, "TOPLEFT", 7, -6)
+local border = button:CreateTexture(nil, "OVERLAY")
+border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+border:SetWidth(53)
+border:SetHeight(53)
+border:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
+
+local function place()
+	local angle = math.rad(ns.db.button.angle or START)
+	button:ClearAllPoints()
+	button:SetPoint("CENTER", Minimap, "CENTER", RADIUS * math.cos(angle), RADIUS * math.sin(angle))
+end
+
+-- Moves the button to the side of the minimap where the mouse is.
+local function follow()
+	local x, y = GetCursorPosition()
+	local scale = Minimap:GetEffectiveScale()
+	local middleX, middleY = Minimap:GetCenter()
+	ns.db.button.angle = math.deg(math.atan2(y / scale - middleY, x / scale - middleX))
+	place()
+end
+
+button:SetScript("OnClick", function(_, mouse)
+	if mouse == "RightButton" then ns.Sort.start() else ns.UI.toggle() end
 end)
+button:SetScript("OnDragStart", function(self)
+	GameTooltip:Hide()
+	self:SetScript("OnUpdate", follow)
+end)
+button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
 button:SetScript("OnEnter", function(self)
-	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 	GameTooltip:SetText("BagBrAIn")
-	GameTooltip:AddLine("Click: sort the bags, or the bank while it is open", 1, 1, 1)
-	GameTooltip:AddLine("Shift-drag: move this button", 1, 1, 1)
+	GameTooltip:AddLine("Click: open the window", 1, 1, 1)
+	GameTooltip:AddLine("Right-click: sort the bags, or the bank while it is open", 1, 1, 1)
+	GameTooltip:AddLine("Drag: move this button", 1, 1, 1)
 	GameTooltip:Show()
 end)
 button:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -30,9 +64,8 @@ end
 
 ns.on("PLAYER_LOGIN", function()
 	ns.db.button = ns.db.button or {}
-	local point, relative, x, y = unpack(ns.db.button.position or { "BOTTOMRIGHT", "BOTTOMRIGHT", -120, 120 })
-	button:ClearAllPoints()
-	button:SetPoint(point, UIParent, relative, x, y)
+	ns.db.button.position = nil -- of the former button on the screen
+	place()
 	update()
 end)
 

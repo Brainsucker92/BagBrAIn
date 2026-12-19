@@ -182,7 +182,7 @@ for short, full in pairs({
 end
 for _, text in ipairs({ "b x " .. L, "b " .. L, "b d " .. L .. " z", "v d " .. L }) do setup(); SlashCmdList.BAGBRAIN(text); check("not a command: " .. text, #ns.char.rules, 0) end
 setup(); SlashCmdList.BAGBRAIN("r a bank type=Trade"); check("rule add", #ns.char.rules, 1); Sim.messages = {}; SlashCmdList.BAGBRAIN("r l"); check("rule list", said("1. bank"), true); SlashCmdList.BAGBRAIN("r r 1"); check("rule remove", #ns.char.rules, 0)
-for text, answer in pairs({ s = "already sorted", so = "already sorted", sp = "move the mouse over a stack", st = "Not sorting", h = "Recording is", [""] = "/bb sort -", xyz = "/bb sort -" }) do
+for text, answer in pairs({ s = "already sorted", so = "already sorted", sp = "move the mouse over a stack", st = "Not sorting", h = "Recording is", help = "/bb sort -", xyz = "/bb sort -" }) do
 	Sim.messages = {}; SlashCmdList.BAGBRAIN(text); check("short " .. text, said(answer), true)
 end
 SlashCmdList.BAGBRAIN("bu"); check("button", ns.db.button.hidden, true)

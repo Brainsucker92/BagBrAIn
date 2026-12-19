@@ -262,6 +262,19 @@ function Rules.transfer(number, toAccount)
 end
 
 -- preview -------------------------------------------------------------------
+-- The items in the bags that a rule not yet added would match. Each entry is
+-- { info, count, rule, protected }, with the number of an existing rule that matches.
+function Rules.matching(rule)
+	local result, worn = {}, Rules.worn()
+	Items.each(ns.BAGS, function(bag, slot, info, count)
+		if matches(rule, info, bag, slot) then
+			table.insert(result, { info = info, count = count, rule = (Rules.find(info, bag, slot, worn)),
+				protected = canTake(rule) and Rules.protected(rule.action, info, bag, slot, worn) or nil })
+		end
+	end)
+	return result
+end
+
 -- Returns rule number -> list of { info, count, protected }, without acting.
 function Rules.preview()
 	local result, worn = {}, Rules.worn()

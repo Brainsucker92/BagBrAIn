@@ -21,6 +21,7 @@ function Sim.get(bag, slot) local i = bags[bag][slot]; if i then return i.id, i.
 function Sim.reset()
 	for name, original in pairs(originals) do _G[name] = original end
 	bags, queue, frames, cursor, sold, attached, originals = {}, {}, {}, nil, {}, {}, {}
+	UISpecialFrames, Sim.menu = {}, {}
 	Sim.messages, Sim.equipped, Sim.sets, Sim.actions, Sim.sentMail = {}, {}, {}, {}, {}
 	Sim.guildOpen, Sim.guildTabs, Sim.guildTab, Sim.guildQueries = false, {}, 1, 0
 	Sim.popup, Sim.purse, Sim.mailMoney = nil, 100000, 0
@@ -209,7 +210,41 @@ local function tooltip(f, name)
 end
 function BankButtonIDToInvSlotID(slot) return slot + 39 end
 UIParent, WorldFrame = {}, {}
-function CreateFrame(kind, name)
+-- what a widget can do besides events and showing; text and check marks are kept
+local function widget(f)
+	f.Show = f.Show or function(self) self.shown = true end
+	f.Hide = f.Hide or function(self) self.shown = false end
+	for _, method in ipairs({ "SetWidth", "SetHeight", "SetMovable", "SetClampedToScreen", "RegisterForDrag",
+		"RegisterForClicks", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetPoint", "SetAllPoints",
+		"SetFrameStrata", "SetToplevel", "SetBackdrop", "EnableMouse", "SetAutoFocus", "SetNumeric", "SetJustifyH",
+		"SetTexture", "SetFrameLevel", "SetHighlightTexture", "LockHighlight", "UnlockHighlight", "SetValue" }) do f[method] = function() end end
+	function f:SetText(text)
+		self.text = tostring(text or "")
+		if self.scripts and self.scripts.OnTextChanged then self.scripts.OnTextChanged(self) end
+	end
+	function f:GetText() return self.text or "" end
+	function f:SetChecked(on) self.checked = on and true or false end
+	function f:GetChecked() return self.checked and 1 or nil end
+	return f
+end
+function Sim.frames() return frames end
+Minimap = { GetCenter = function() return 100, 100 end, GetEffectiveScale = function() return 1 end }
+function GetCursorPosition() return Sim.mouseX or 0, Sim.mouseY or 0 end
+-- clicks a widget the way the player would
+function Sim.click(f, ...) f.scripts.OnClick(f, ...) end
+function GetItemIcon(id) return "icon" .. id end
+function GetAuctionItemClasses() return "Armor", "Trade Goods" end
+function GetAuctionItemSubClasses(i) if i == 2 then return "Cloth", "Metal & Stone" end return "Cloth" end
+function UIDropDownMenu_SetWidth() end
+function UIDropDownMenu_SetText(menu, text) menu.text = text end
+function UIDropDownMenu_Initialize(menu, init) menu.init = init end
+function UIDropDownMenu_CreateInfo() return {} end
+function UIDropDownMenu_AddButton(info) table.insert(Sim.menu, info) end
+function FauxScrollFrame_Update() end
+function FauxScrollFrame_GetOffset(f) return f.offset or 0 end
+function FauxScrollFrame_SetOffset(f, offset) f.offset = offset end
+function FauxScrollFrame_OnVerticalScroll(f, value, height, update) f.offset = math.floor(value / height + 0.5); update() end
+function CreateFrame(kind, name, parent, template)
 	local f = { events = {}, scripts = {}, shown = true }
 	function f:RegisterEvent(e) self.events[e] = true end
 	function f:UnregisterEvent(e) self.events[e] = nil end
@@ -218,10 +253,14 @@ function CreateFrame(kind, name)
 	function f:Show() self.shown = true end
 	function f:Hide() self.shown = false end
 	function f:IsShown() return self.shown and 1 or nil end
-	for _, method in ipairs({ "SetWidth", "SetHeight", "SetText", "SetMovable", "SetClampedToScreen", "RegisterForDrag",
-		"StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetPoint" }) do f[method] = function() end end
+	widget(f)
+	f.parent = parent
+	f.CreateFontString = function() return widget({}) end
+	f.CreateTexture = f.CreateFontString
+	function f:GetPoint() return "TOPLEFT", nil, "TOPLEFT", 5, -5 end
 	if kind == "GameTooltip" then tooltip(f, name) end
 	if name then _G[name] = f end
+	if template == "FauxScrollFrameTemplate" then _G[name .. "ScrollBar"] = widget({}) end
 	frames[#frames + 1] = f
 	return f
 end
@@ -312,7 +351,8 @@ function Sim.hover(bag, slot, name, tooltipId)
 end
 WorldFrame.GetParent = function() end
 function GetMouseFocus() return focus or WorldFrame end
-GameTooltip = { IsShown = function() return shown and 1 or nil end, GetItem = function() if shown then return items[shown].name, linkOf(shown) end end }
+GameTooltip = { Hide = function() end, Show = function() end, SetOwner = function() end, SetHyperlink = function() end,
+	SetText = function(self, text) self.lines = { text } end, AddLine = function(self, text) table.insert(self.lines, text) end, IsShown = function() return shown and 1 or nil end, GetItem = function() if shown then return items[shown].name, linkOf(shown) end end }
 function DeleteCursorItem()
 	if cursor then local c = cursor; cursor = nil; send({ from = { c[1], c[2] } }) end
 end

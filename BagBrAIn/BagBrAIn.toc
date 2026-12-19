@@ -21,4 +21,6 @@ Guild.lua
 Mail.lua
 Split.lua
 Button.lua
+UI.lua
+GroupUI.lua
 Commands.lua
