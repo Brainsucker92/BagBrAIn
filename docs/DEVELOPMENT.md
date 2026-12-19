@@ -25,13 +25,17 @@ everything is supposed to work.
 | `Sort.lua` | carries out that plan |
 | `Rules.lua` | reads, writes and matches rules, built-in protection |
 | `History.lua` | records what the player does by hand |
+| `Brain.lua` | the model that learns from those records, without touching the game |
+| `Recommend.lua` | `/bb recommend` |
+| `UI.lua` | the window; acts through the slash commands |
+| `GroupUI.lua` | its tab for rules for groups, with the preview |
 | `Visit.lua` | starts the rules when a window opens, works out numbers, removes finished rules |
 | `Vendor.lua` | selling |
 | `Transfer.lua` | moves items between bags and bank or guild bank |
 | `Bank.lua`, `Guild.lua` | what is to be moved there |
 | `Mail.lua` | preparing, confirming and sending mail |
 | `Split.lua` | splitting stacks, also for `Vendor.lua` and `Mail.lua` |
-| `Button.lua` | the Sort button |
+| `Button.lua` | the minimap button |
 | `Commands.lua` | `/bb` |
 
 The files share one private table, `ns`, the second value the game passes to each
@@ -46,6 +50,9 @@ mail popup.
 4. `Transfer.lua` carries out the tasks and waits for the server after each move.
 5. `Visit.settle` removes one-time rules that are done.
 
+The window (`UI.lua`) builds the same command text and hands it to the handler of
+`/bb`, so there is one way into the rules. A new action needs a command first.
+
 ### Saved data
 
 Everything is in `BagBrAInDB`:
@@ -54,7 +61,7 @@ Everything is in `BagBrAInDB`:
 |---|---|
 | `rules` | the rules for the whole account |
 | `chars["Name-Realm"].rules` | the rules of this character |
-| `button` | position of the Sort button and whether it is hidden |
+| `button` | angle of the minimap button and whether it is hidden |
 | `chars["Name-Realm"].history` | what the player did by hand |
 | `chars["Name-Realm"].carried` | since when items have been carried |
 | `chars["Name-Realm"].recording` | whether recording is on |
@@ -87,24 +94,22 @@ locks and the delay of the server. It models our understanding of the client. If
 game behaves differently, correct the simulator first, so that a test fails, and then
 the addon.
 
+Widgets are only stubs there: `tests/test_ui.lua` checks what the window does, not how
+it looks. A widget method that the addon starts to use has to be added to the stubs.
+
 Passing tests do not replace trying it in the game. The end of the
 [specification](SPEC.md) lists what still has to be checked there.
 
-## Deployment
+## Trying it in the game
 
-In VS Code, set the path of your game once in `.vscode/settings.json`. The file is not
-committed.
+Link the addon folder into the game once, instead of copying it:
 
-```json
-{ "bagbrain.addonsPath": "/path/to/game/Interface/AddOns" }
+```
+ln -s "$PWD/BagBrAIn" "/path/to/game/Interface/AddOns/BagBrAIn"
 ```
 
-**Ctrl+Shift+B** then runs the tests and copies the addon to the game if they pass. It
-makes the `BagBrAIn` folder there identical to the one here, so files that exist only
-there are deleted. This needs `rsync`.
-
-In the game, `/reload` is enough for changed files. After adding a file, restart the
-game completely.
+After that, changed files are loaded with `/reload`. After adding a file or changing
+the `.toc`, restart the game completely.
 
 ## Commits
 

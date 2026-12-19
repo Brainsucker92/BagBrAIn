@@ -1,6 +1,7 @@
 # BagBrAIn manual
 
 - [How it works](#how-it-works)
+- [The window](#the-window)
 - [Command overview](#command-overview)
 - [Sorting](#sorting)
 - [Splitting a stack](#splitting-a-stack)
@@ -11,11 +12,13 @@
 - [Rules](#rules)
 - [What is protected](#what-is-protected)
 - [Recording](#recording)
+- [Recommendations](#recommendations)
 - [Problems and solutions](#problems-and-solutions)
 
 ## How it works
 
-You say what should happen to an item, anywhere in the world. BagBrAIn saves this as
+You say what should happen to an item, in [the window](#the-window) or with a command,
+anywhere in the world. BagBrAIn saves this as
 a rule and carries it out half a second after you open the bank, guild bank, vendor
 or mailbox. If the window is already open, it starts at once.
 
@@ -69,6 +72,56 @@ With `account` at the end it applies to all your characters:
 
 `/bb stop` interrupts whatever BagBrAIn is doing.
 
+## The window
+
+Click the BagBrAIn button at the minimap, or type `/bb`. Escape closes the window.
+Drag it to move it; it stays where you put it.
+
+| Minimap button | What happens |
+|---|---|
+| left click | opens or closes the window |
+| right click | sorts the bags, or the bank while it is open |
+| drag | moves the button around the minimap |
+
+`/bb button` hides the button or shows it again.
+
+### Rules
+
+1. Drag an item from your bags onto the slot. A click on the slot empties it again.
+2. Choose what should happen: bank, guild bank, stock, reserve, sell, mail or never
+   touch. "Never touch" goes in front of the other rules of its kind (this character or
+   all characters), so that none of them applies.
+3. Fill in the fields that appear. They work like in the commands: "Number" is an exact
+   number, "Keep" means all but this number, "Tab" is the guild bank tab.
+4. "at every visit" and "for all characters" work like `always` and `account`. Both
+   are unchecked again after each rule.
+5. Press **Add rule**.
+
+The list below shows all rules in their order, with the numbers of `/bb rule list`.
+"^" and "v" move a rule up or down, "X" removes it at once. The button "me" or "all"
+shows whom the rule applies to; a click changes it. Point at a rule to see what it
+matches in your bags. "Search" filters the list. Scroll with the mouse wheel or the
+scroll bar.
+
+### Group rule
+
+For [rules for groups of items](#rules-for-groups-of-items), such as all cloth:
+
+1. Choose the action, and fill in its fields.
+2. Choose at least one condition: type, subtype, quality (exactly, or lower, or
+   higher), binding, part of the name, item level or vendor price.
+3. Below, the window shows what the rule would match in your bags right now. "rule 3
+   goes first" means that an earlier rule already covers this item.
+4. Press **Add rule**. It goes to the end of the list, "Never touch" to the front.
+
+Type and subtype are chosen from the lists of the auction house.
+
+### Suggestions
+
+"Check my bags" does what [`/bb recommend`](#recommendations) does; tick "also guess"
+for `guess`. **Use** copies a suggestion to sell, mail or deposit into the form.
+Nothing is saved until you press **Add rule**. There is no rule for destroying.
+
 ## Command overview
 
 Instead of `/bb` you can type `/bagbrain`. Every subcommand can be shortened to its
@@ -76,6 +129,8 @@ first letters.
 
 | Command | Short | What it does |
 |---|---|---|
+| `/bb` | | opens or closes the window |
+| `/bb help` | | lists the commands |
 | `/bb sort` | `/bb s` | sorts the bags, or the bank while it is open |
 | `/bb split 5` | `/bb sp 5` | splits 5 off the stack under the mouse, without a number 1 |
 | `/bb stop` | `/bb st` | stops sorting or moving items |
@@ -94,18 +149,19 @@ first letters.
 | `/bb rule add ...` | `/bb r a ...` | adds a rule for a group of items |
 | `/bb rule character 2` | `/bb r c 2` | rule 2 applies to this character only |
 | `/bb rule account 2` | `/bb r ac 2` | rule 2 applies to all your characters |
+| `/bb recommend` | `/bb rec` | suggests what to do with items that no rule covers |
+| `/bb recommend guess` | `/bb rec g` | the same, with guesses for new items |
 | `/bb history` | `/bb h` | shows how much has been recorded |
-| `/bb button` | `/bb bu` | shows or hides the Sort button |
+| `/bb button` | `/bb bu` | shows or hides the minimap button |
 
 The options can be shortened as well: `k` for `keep`, `t` for `tab`, `a` for
 `always`, `ac` for `account`. Example: `/bb g d [item] t 2 k 5`.
 
-`/bb` alone shows a short help in the game, `/bb bank` the help for the bank, and so
-on.
+`/bb help` shows a short help in the game, `/bb bank` the help for the bank, and so on.
 
 ## Sorting
 
-`/bb sort` or the **Sort** button sorts your bags. While the bank is open, it sorts
+`/bb sort` or a right click on the minimap button sorts your bags. While the bank is open, it sorts
 the bank instead.
 
 - Partial stacks are merged.
@@ -287,9 +343,8 @@ matches a protected item, the list of matches says why it stays.
 ## Recording
 
 BagBrAIn records what you do with items **by hand**: selling, destroying, mailing,
-depositing and using them, or carrying them for a week. A later version is to learn
-from this and recommend what to do with items. At present the records are only
-collected.
+depositing and using them, or carrying them for a week. [Recommendations](#recommendations)
+are made from these records.
 
 - What the rules do is not recorded. Buying an item back removes its entry.
 - Up to 2000 entries are kept for each character.
@@ -301,10 +356,30 @@ Separately from this, BagBrAIn remembers the names of the items in your bank and
 bank, so that you can write them in commands. Switching recording off does not change
 that.
 
+## Recommendations
+
+`/bb recommend` looks at what is in your bags and no rule covers, and says what you
+usually did with each item, for example:
+
+```
+[Runecloth] -> mail to Bankalt (100%): you did this 3 of 3 times
+```
+
+- An item is mentioned if you did the same with it at least twice (or your characters
+  together three times), mostly the same way. Items you would keep are not listed.
+- `/bb recommend guess` also guesses for items nobody has handled, marked "guess:".
+  So far only about half of these guesses are right.
+- It never moves, sells or destroys anything. To act on a suggestion, do it by hand
+  or create a rule, for example with "Use" in [the window](#suggestions).
+- What you have recorded with all your characters counts, so new characters benefit.
+- Protected items are never mentioned.
+
 ## Problems and solutions
 
 | Problem | Solution |
 |---|---|
+| There is no button at the minimap | It may be hidden: `/bb button`. It may also lie under another button: hide that addon's button for a moment and drag this one away. |
+| `/bb recommend` says nothing | It needs a few records first: handle items by hand, the same way at least twice. |
 | "attempt to call ... (a nil value)" after an update | Exit the game completely and start it again. `/reload` does not load new files. |
 | A command only shows its help text | Something in it was not understood. Check the spelling, and that it names one item: with a link, its name or `mo`. |
 | Nothing happens at the bank | `/bb rule preview` shows whether the rule matches something, and whether the item is protected. |

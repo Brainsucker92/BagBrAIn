@@ -4,6 +4,8 @@ A bag addon for World of Warcraft 3.3.5a (Wrath of the Lich King). It sorts your
 bags, and you tell it what should happen to an item at the bank, guild bank,
 vendor or mailbox. When you get there, it does it for you.
 
+Set it up in a window, opened from the minimap, or with commands:
+
 ```
 /bb bank stock [Runecloth] 20       always carry 20, the rest goes into the bank
 /bb mail Bankalt [Saronite Ore]     mail all of it at the next mailbox
@@ -17,6 +19,10 @@ your bag windows.
 
 ## Features
 
+- **Window:** drag an item onto a slot to make a rule, and see, search, reorder and
+  remove your rules. A button at the minimap opens it.
+- **Suggestions:** learns from what you do with items by hand and proposes what to do
+  with those in your bags. It never acts by itself.
 - **Sorting** for bags and bank: merges stacks, fills special bags such as herb
   bags first, and pauses during combat.
 - **Bank and guild bank:** deposit and withdraw exact numbers, or keep a constant
@@ -46,12 +52,13 @@ After an update, restart the game as well.
 
 ## First steps
 
-1. Click the **Sort** button at the lower right of the screen or type `/bb sort`.
-   Shift-drag moves the button, `/bb button` hides it.
-2. Type `/bb bank deposit ` and shift-click an item in your bags to insert its link.
-   Press Enter.
-   Instead of the link you can write its name, or `mo` for the item under the mouse.
+1. Right-click the BagBrAIn button at the minimap, or type `/bb sort`, to sort your bags.
+2. Left-click the button to open the window. Drag an item from your bags onto the slot,
+   choose "Put into the bank" and press "Add rule".
 3. Open your bank. The item is deposited, and the chat says so.
+
+The same as a command: type `/bb bank deposit `, shift-click an item to insert its link and press Enter. Instead
+of the link you can write its name, or `mo` for the item under the mouse.
 
 A command is carried out **once**. Add `always` to have it done at every visit.
 All subcommands can be shortened: `/bb b d` is `/bb bank deposit`.
@@ -62,11 +69,12 @@ The [manual](docs/MANUAL.md) explains all commands.
 
 Version 0.1 is in development. Sorting, the bank, mail and splitting have been
 tried in the game. The vendor and the guild bank have so far been tested mainly in
-a simulator, so try them with something cheap first.
+a simulator, so try them with something cheap first. The window, the minimap button and
+the suggestions are new and have only been tested in the simulator.
 
-**About the "AI":** BagBrAIn does not give recommendations yet. It records what you
-do with items by hand, and a small neural network is planned that learns from this
-and suggests what to do with new items. It will only suggest, never act by itself.
+**About the "AI":** suggestions for items you have handled before come straight from
+your history. For items never handled, a small model can guess
+(`/bb recommend guess`), but only about half of its guesses are right so far.
 The records stay on your computer, and you can switch recording off or delete them.
 
 ## Documentation

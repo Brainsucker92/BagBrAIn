@@ -18,7 +18,7 @@ with items no rule covers.
 | Version | Content |
 |---|---|
 | 0.1 | Sorting, splitting, rules, vendor, bank, guild bank, mail, recording the player's choices |
-| 0.4 | Recommendations |
+| 0.4 | Recommendations (`/bb recommend`) |
 
 ## Sorting (0.1)
 
@@ -104,7 +104,7 @@ with items no rule covers.
 - Rules added with `/bb rule add` are permanent.
 - Subcommands and the words keep, tab, always and account can be abbreviated to their first
   letters (`/bb b w` = `/bb bank withdraw`). `s` is sort, `sp` split, `st` stop,
-  `b` bank, `bu` button. What follows `/bb rule add` is written in full, and so are
+  `b` bank, `bu` button. `/bb` alone opens the window, `/bb help` the help. What follows `/bb rule add` is written in full, and so are
   `on`, `off`, `delete` and `yes` for the history.
 - The rules are carried out half a second after the window has opened. `/bb stop`
   ends it. If there is nothing to do, nothing is printed.
@@ -182,7 +182,7 @@ with items no rule covers.
 | mails it by hand | mail + recipient |
 | deposits it and leaves it in the bank | bank |
 | carries it for a long time, or uses it | keep |
-| accepts or rejects a recommendation | that action, stronger weight |
+| accepts or rejects a recommendation (not built yet) | that action, stronger weight |
 
 - Each entry stores the item ID, the features at that time, the label and the time.
 - Actions carried out by BagBrAIn's rules are **not** recorded.
@@ -192,32 +192,57 @@ with items no rule covers.
 
 ### Recommending
 
-1. If this exact item has been treated the same way often enough, recommend that.
-2. Otherwise ask the network. It is for items the player has not handled before.
-3. Below a minimum confidence or number of examples, say nothing.
+`/bb recommend` lists the items in the bags that no rule covers and for which there
+is something to do. It never moves anything.
+
+1. The history of this item: this character did the same at least 2 times, or all
+   characters together at least 3 times, in at least 80% of the cases.
+2. `/bb recommend guess` also asks the model about items never handled by anyone, if
+   there are at least 50 entries and it is at least 70% sure. Such lines start with
+   "guess:".
+3. Otherwise say nothing. "Keep" is never reported, there is nothing to do.
 
 - Output: action, confidence and a reason from the history, e.g. "Linen Cloth ->
-  mail to Bankalt (91%): you mailed cloth there 14 times".
-- The recipient comes from the history of similar items, not from the network.
+  mail to Bankalt (91%): you did this 10 of 11 times".
+- The recipient comes from the history of the item, else of items of the same
+  subtype or type, never from the model and never the current character.
 - If "trash" is predicted for an item with a vendor price, recommend selling.
-- Protected items (see Rules) never get a sell, mail or trash recommendation.
+- Protected items (see Rules) never get a recommendation.
 
-### Network
+### Model
 
-- About 30 inputs: quality, type, bind type, item level and required level
-  relative to the character, price, stack size, number owned, usable by the
-  class, profession use.
-- One hidden layer (about 12 units), softmax output: keep, bank, mail, sell, trash.
-- Learns in small steps while playing; spread work over frames. Measure the time.
-- Balance the labels, otherwise frequent ones (sell) drown rare ones (trash).
-- One model per character, optionally one shared by the account.
-- Store a version number with the features, so old weights are not misread.
+- A linear model (a network without a hidden layer): item type, bind type, quality,
+  item level and required level relative to the character, price, stack size,
+  number owned, usable, equippable. Softmax output: keep, bank, mail, sell, trash.
+- Trained when asked for, from the history of all characters, a few examples per
+  frame. Nothing is saved.
+- Labels are not balanced: in tests with the first 424 entries balancing made every
+  result worse.
 
 ### Acceptance
 
 Train on the older part of the recorded history and test on the newer part.
 Compare with (a) the most frequent action per item type and (b) a linear model.
-Ship the network only if it beats both.
+Ship a network with a hidden layer only if it beats both.
+
+Result on 2026-12-19 (424 entries), items not seen in training: most frequent
+action per subtype 43%, linear 64%, 12 hidden units 66%. Too close, so the linear
+model is used. Its suggestions other than "keep" were right only about half the
+time, so it speaks only with `guess`. Measure again with more data.
+
+## Window
+
+`/bb` without anything, or a left click on the minimap button (right click: sort; drag: move it around
+the minimap). Tabs:
+
+- "Rules": form with an item drop slot; the list of rules with search, move, remove,
+  a switch between character and account, and a tooltip with what a rule matches.
+- "Group rule": conditions from dropdowns and fields, with a preview of the matching
+  items before the rule is added.
+- "Suggestions". A suggestion only fills the form.
+
+The window changes rules only through the slash commands. A "never" rule made in the
+window is moved to the front of its group. The window keeps its position.
 
 ## Publishing
 
@@ -236,6 +261,11 @@ Ship the network only if it beats both.
 
 ## Still to be checked in the game
 
+- Window: layout of all three tabs, whether the auction house type names are those of
+  the items, the dropdown menus, dragging an item onto the slot (also from the
+  guild bank), scrolling and Escape.
+- Minimap button: position and dragging.
+- Recommendations: whether they match what the player would do.
 - Which hook still sees the item when it is destroyed, sold or mailed.
 - Whether selling needs a pause between items.
 - Names: whether items in the bank are found while it is closed, also after a restart.
