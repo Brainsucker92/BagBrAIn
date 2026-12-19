@@ -4,7 +4,7 @@ local Rules, History = ns.Rules, ns.History
 
 -- Every subcommand can be abbreviated. Returns the first name that starts with the
 -- word, or nil. So the order of the names decides what "s" or "b" means.
-local COMMANDS = { "sort", "split", "stop", "bank", "button", "guild", "vendor", "mail", "rule", "history" }
+local COMMANDS = { "sort", "split", "stop", "bank", "button", "guild", "vendor", "mail", "rule", "recommend", "history" }
 local BANK_VERBS, GUILD_VERBS = { "deposit", "withdraw", "stock", "reserve" }, { "deposit", "withdraw" }
 local RULE_COMMANDS = { "list", "add", "remove", "move", "preview", "character", "account" }
 local function complete(names, word)
@@ -290,6 +290,7 @@ end
 local commands = {
 	sort = function() ns.Sort.start() end,
 	stop = stop,
+	recommend = function(text) ns.Recommend.start(complete({ "guess" }, text) == "guess") end,
 	split = function(text) ns.Split.command(text) end,
 	bank = withNames(bankCommand, BANK_VERBS, { withdraw = "bank", stock = "bank", reserve = "bank" }),
 	guild = withNames(guildCommand, GUILD_VERBS, { withdraw = "guild" }),
@@ -327,6 +328,7 @@ SlashCmdList.BAGBRAIN = function(text)
 	ns.print("/bb bank, /bb guild, /bb vendor, /bb mail - what happens with an item when you get there")
 	ns.print("    one time only; with always at the end: at every visit; with account: for all your characters")
 	ns.print("/bb rule - show, remove and reorder these rules, add some for groups of items")
+	ns.print("/bb recommend (rec) [guess] - what to do with items that no rule covers, learned from you")
 	ns.print("/bb history - what BagBrAIn has recorded")
 	ns.print("/bb button - show or hide the button")
 	ns.print("All of these can be abbreviated, e.g. /bb b w = /bb bank withdraw; sp = split, st = stop, bu = button")

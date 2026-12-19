@@ -7,6 +7,7 @@ local Items = ns.Items
 
 local LIMIT = 2000
 local FEATURES = 1            -- increase when the stored features change
+History.FEATURES = FEATURES
 local DAY = 24 * 60 * 60
 local LONG = 7 * DAY          -- carrying something this long counts as "keep"
 local SCAN = 60               -- how often to look at what is being carried
@@ -29,6 +30,8 @@ local function describe(info, bag, slot)
 		price = info.price, stack = info.stack, owned = GetItemCount(info.id), usable = usable,
 	}
 end
+
+History.describe = describe
 
 local function add(id, label, count, features, to)
 	if not ns.char.recording then return end

@@ -11,6 +11,8 @@ Layout.lua
 Sort.lua
 Rules.lua
 History.lua
+Brain.lua
+Recommend.lua
 Visit.lua
 Vendor.lua
 Transfer.lua
