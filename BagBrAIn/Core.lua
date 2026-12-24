@@ -16,9 +16,49 @@ function ns.print(text, ...)
 	DEFAULT_CHAT_FRAME:AddMessage("|cff33ccffBagBrAIn|r: " .. text)
 end
 
+-- missing files --------------------------------------------------------------
+-- After an update, /reload loads the changed files, but the game finds new ones only
+-- after a restart. Without them BagBrAIn does nothing but say so.
+-- Every file puts something with its own name into ns, that is how we know it is there.
+local FILES = { "Turn", "Items", "Slots", "Names", "Layout", "Sort", "Actions", "Rules", "Quota", "History", "Brain",
+	"Recommend", "Visit", "Vendor", "Transfer", "Bank", "Guild", "GuildSort", "Mail", "Split", "Request", "Button",
+	"UI", "GroupUI", "Commands" }
+
+-- While loading, this takes the place of a missing file. It can be indexed and called,
+-- so that the files after it do not cause errors.
+local standIn = setmetatable({}, { __index = function(self) return self end, __call = function(self) return self end })
+local asked, isFile = {}, {}
+for _, name in ipairs(FILES) do isFile[name] = true end
+setmetatable(ns, { __index = function(_, name)
+	if isFile[name] then asked[name] = true return standIn end
+end })
+
+-- Returns the missing files as text, or false. A file that was asked for before it was
+-- loaded counts as well: then the order in the .toc is wrong.
+local function findMissing()
+	local missing = {}
+	for _, name in ipairs(FILES) do
+		if asked[name] or rawget(ns, name) == nil then table.insert(missing, name .. ".lua") end
+	end
+	if #missing > 0 then return table.concat(missing, ", ") end
+	setmetatable(ns, nil)
+	return false
+end
+
+local function giveUp(missing)
+	local function say()
+		ns.print("Please exit the game completely and start it again, /reload is not enough. Until then BagBrAIn does nothing. Missing: %s", missing)
+	end
+	SlashCmdList.BAGBRAIN = say
+	if BagBrAInButton then BagBrAInButton:Hide() end
+	say()
+end
+
 -- events --------------------------------------------------------------------
+-- Everything BagBrAIn does begins with an event or a command.
 local frame = CreateFrame("Frame")
 local handlers = {}
+local missing -- nil until the first event: by then all files have been loaded
 
 function ns.on(event, handler)
 	if not handlers[event] then
@@ -29,6 +69,11 @@ function ns.on(event, handler)
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)
+	if missing == nil then missing = findMissing() end
+	if missing then
+		if event == "PLAYER_LOGIN" then giveUp(missing) end
+		return
+	end
 	for _, handler in ipairs(handlers[event]) do handler(...) end
 end)
 

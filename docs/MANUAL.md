@@ -415,7 +415,7 @@ usually did with each item, for example:
 |---|---|
 | There is no button at the minimap | It may be hidden: `/bb button`. It may also lie under another button: hide that addon's button for a moment and drag this one away. |
 | `/bb recommend` says nothing | It needs a few records first: handle items by hand, the same way at least twice. |
-| "attempt to call ... (a nil value)" after an update | Exit the game completely and start it again. `/reload` does not load new files. |
+| "Please exit the game completely and start it again" | An update has brought new files, and `/reload` does not find them. Until you have restarted, BagBrAIn does nothing. Your rules are safe. |
 | A command only shows its help text | Something in it was not understood. Check the spelling, and that it names one item: with a link, its name or `mo`. |
 | Nothing happens at the bank | `/bb rule preview` shows whether the rule matches something, and whether the item is protected. |
 | Something happens on the wrong character | The rule applies to the whole account. Log in with the right character and type `/bb rule character` and its number. |

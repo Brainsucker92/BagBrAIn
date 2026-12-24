@@ -153,11 +153,13 @@ function Sim.run(done, timeout)
 end
 
 -- addon loading -------------------------------------------------------------
-function Sim.load(folder, name)
+-- missing: file name -> true for files that the game does not find, as after /reload if
+-- they are new.
+function Sim.load(folder, name, missing)
 	local private = {}
 	for line in assert(io.open(folder .. "/" .. name .. ".toc")):lines() do
 		line = line:gsub("^\239\187\191", ""):gsub("[\r%s]+$", ""):gsub("\\", "/")
-		if line:match("%.lua$") and not line:match("^#") then assert(loadfile(folder .. "/" .. line))(name, private) end
+		if line:match("%.lua$") and not line:match("^#") and not (missing and missing[line]) then assert(loadfile(folder .. "/" .. line))(name, private) end
 	end
 	Sim.fire("ADDON_LOADED", name); Sim.fire("PLAYER_LOGIN")
 	return private

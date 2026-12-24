@@ -4,6 +4,7 @@
 -- The guild bank is shared and withdrawals are limited per day. So there is only
 -- one move at a time, and each moves as much as possible.
 local _, ns = ...
+ns.Guild = true -- nobody uses it, but Core.lua checks that this file is there
 local Slots, Actions, Rules, Quota, Transfer, Visit = ns.Slots, ns.Actions, ns.Rules, ns.Quota, ns.Transfer, ns.Visit
 
 local TABS = 6 -- at most

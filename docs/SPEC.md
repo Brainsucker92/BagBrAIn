@@ -289,6 +289,13 @@ there is a new rule. Otherwise it says why there is none and keeps what was ente
 "never" rule made in the window goes to the front of its group. The window keeps its
 position.
 
+## Updates
+
+After an update, `/reload` finds changed files, but not new ones. If a file is missing,
+BagBrAIn says once after loading that the game has to be restarted, and does nothing:
+no rules, no sorting, no recording, no button, and the saved variables stay as they are.
+Every `/bb` command repeats the message.
+
 ## Publishing
 
 - Asking for donations is allowed on the download page only, never in the game.

@@ -18,7 +18,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 
 | File | Purpose |
 |---|---|
-| `Core.lua` | chat output, events, saved variables, lists of bags |
+| `Core.lua` | chat output, events, saved variables, lists of bags, notices missing files |
 | `Turn.lua` | decides which job may move items now, stops them all |
 | `Items.lua` | properties of an item, reading slots and tooltips |
 | `Slots.lua` | reads and moves the slots of bags, bank and guild bank in the same way |
@@ -88,6 +88,9 @@ Everything is in `BagBrAInDB`:
 
 ### Things to know
 
+- **A new file** goes into `BagBrAIn.toc` and into `FILES` in `Core.lua`, and puts
+  something with its own name into `ns`. That is how `Core.lua` notices that it is
+  missing, or that it was used before it was loaded. `tests/test_missing.lua` checks it.
 - **`Rules.all()`** gives the rules of the character and the account in one list. Its
   positions are the numbers the player sees. Do not read the two lists directly.
 - **Four moves at once.** Each move causes several bag events, and all other addons
@@ -132,8 +135,8 @@ Link the addon folder into the game once, instead of copying it:
 ln -s "$PWD/BagBrAIn" "/path/to/game/Interface/AddOns/BagBrAIn"
 ```
 
-After that, changed files are loaded with `/reload`. After adding a file or changing
-the `.toc`, restart the game completely.
+After that, changed files are loaded with `/reload`, also unfinished ones. After adding a
+file or changing the `.toc`, restart the game completely.
 
 ## Commits
 

@@ -1,6 +1,7 @@
 -- When the bank is opened: deposits what the rules say, then fetches what is
 -- missing for rules such as "keep 20".
 local _, ns = ...
+ns.Bank = true -- nobody uses it, but Core.lua checks that this file is there
 local Items, Actions, Rules, Quota, Transfer, Visit = ns.Items, ns.Actions, ns.Rules, ns.Quota, ns.Transfer, ns.Visit
 
 local LIMIT = 4 -- moves at the same time; see Sort.lua for why not more

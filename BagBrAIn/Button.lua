@@ -6,6 +6,7 @@ local RADIUS = 80 -- from the middle of the minimap
 local START = 200 -- degrees, counterclockwise from the right: lower left
 
 local button = CreateFrame("Button", "BagBrAInButton", Minimap)
+ns.Button = button
 button:SetWidth(31)
 button:SetHeight(31)
 button:SetFrameStrata("MEDIUM")

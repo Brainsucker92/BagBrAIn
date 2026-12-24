@@ -1,6 +1,7 @@
 -- The tab for rules for groups of items. It shows what the rule would match while it
 -- is being put together.
 local _, ns = ...
+ns.GroupUI = true -- nobody uses it, but Core.lua checks that this file is there
 local UI, Rules = ns.UI, ns.Rules
 
 local ROWS = 7

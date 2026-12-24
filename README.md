@@ -48,7 +48,7 @@ BagBrAIn never destroys items.
    find new files.
 3. Make sure that BagBrAIn is enabled under "AddOns" on the character screen.
 
-After an update, restart the game as well.
+After an update, restart the game as well. If that was forgotten, BagBrAIn says so.
 
 ## First steps
 
