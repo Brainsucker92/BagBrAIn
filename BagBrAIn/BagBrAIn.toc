@@ -2,6 +2,7 @@
 ## Title: BagBr|cff33ccffAI|rn
 ## Notes: Sorts your bags and handles your items at the bank, vendor and mailbox.
 ## Version: 0.1-dev
+## X-License: All Rights Reserved, Copyright (c) 2026 Brainsucker92
 ## SavedVariables: BagBrAInDB
 
 Core.lua

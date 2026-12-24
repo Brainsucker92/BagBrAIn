@@ -294,7 +294,8 @@ position.
 - Asking for donations is allowed on the download page only, never in the game.
   The addon is free.
 - Use a public name and a no-reply address for commits from the first one on.
-- Choose a license before publishing. Check the name on CurseForge and GitHub.
+- All rights reserved, see `LICENSE`. Choose the same on the download page.
+- Check the name on CurseForge and GitHub before publishing.
 
 ## Checked in the game
 

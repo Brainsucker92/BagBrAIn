@@ -87,4 +87,7 @@ The records stay on your computer, and you can switch recording off or delete th
 
 ## License
 
-No license has been chosen yet.
+Copyright (c) 2026 Brainsucker92. All rights reserved.
+
+You may use BagBrAIn free of charge and change your own copy. Publishing it or passing
+it on, changed or unchanged, needs permission. See [LICENSE](LICENSE).
