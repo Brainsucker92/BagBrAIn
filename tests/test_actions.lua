@@ -1,0 +1,35 @@
+-- Actions.lua: every action has to fit what the other files make of it.
+package.path = "tests/?.lua;" .. package.path
+local Sim = require("wowsim")
+local passed = 0
+local function check(name, got, want)
+	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
+	passed = passed + 1
+end
+Sim.reset(); BagBrAInDB = nil
+Sim.defineItem(1, { name = "Cloth", stack = 20, price = 5 }); Sim.setBag(0, 4)
+local ns = Sim.load("BagBrAIn", "BagBrAIn")
+local Actions, Rules = ns.Actions, ns.Rules
+
+local places = { bank = true, guild = true, vendor = true, mail = true }
+for _, action in ipairs(Actions.list) do
+	local name = action.name
+	check(name .. " is found", Actions.get(name), action); check(name .. " has a label", type(action.label), "string")
+	check(name .. " has a place if it does something", (action.out or action.into) and true or false, action.place ~= nil)
+	check(name .. " knows its place", not action.place or places[action.place], true)
+	local words = { name, action.to and "Bob" or "", action.number == "needed" and "7" or "", action.tab and "tab 2" or "", action.allBut and "keep 3" or "", "item=1" }
+	local rule, problem = Rules.parse((table.concat(words, " "):gsub("%s+", " ")))
+	if action.internal then
+		check(name .. " cannot be written", rule, nil)
+	else
+		check(name .. " can be written", problem, nil); check(name .. " is itself again", Actions.of(rule), action)
+		check(name .. " reads the same", Rules.text(Rules.parse((Rules.text(rule):gsub("item=.*$", "item=1")))), Rules.text(rule))
+		if action.number == "needed" then check(name .. " needs its number", Rules.parse(name .. " item=1"), nil) end
+		if action.to then check(name .. " needs its recipient", Rules.parse(name .. " item=1"), nil) end
+		if action.single then check(name .. " not for groups", select(2, Rules.parse(name .. " quality=grey")), action.single) end
+	end
+end
+check("keep with a number is stock", Actions.of(Rules.parse("keep 5 item=1")).name, "stock"); check("saved as before", Rules.parse("stock 5 item=1").action, "keep")
+check("all of them are named", select(2, Rules.parse("xyz item=1")), "the action must be never, keep, stock, reserve, bank, guild, fetch, sell or mail")
+
+print(passed .. " checks passed")

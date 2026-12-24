@@ -5,16 +5,13 @@ local UI, Rules = ns.UI, ns.Rules
 
 local ROWS = 7
 
-local ACTIONS = {
-	{ "never", "Never touch" },
-	{ "keep", "Keep in bags" },
-	{ "stock", "Stock in bags", number = "needed" },
-	{ "reserve", "Reserve in bank", number = "needed" },
-	{ "bank", "Put into the bank", keep = true },
-	{ "guild", "Put into guild bank", keep = true, tab = true },
-	{ "fetch", "Take from guild bank", number = "needed", tab = true },
-	{ "mail", "Mail to", keep = true, to = true },
-}
+-- value, label and what else the action needs, see Actions.lua
+local ACTIONS = {}
+for _, action in ipairs(ns.Actions.list) do
+	if not action.single and not action.internal then
+		table.insert(ACTIONS, { action.name, action.label, number = action.number == "needed", keep = action.allBut, tab = action.tab, to = action.to })
+	end
+end
 local QUALITIES = { { "", "any" }, { "grey", "Poor (grey)" }, { "white", "Common (white)" }, { "green", "Uncommon (green)" },
 	{ "blue", "Rare (blue)" }, { "epic", "Epic (purple)" }, { "legendary", "Legendary" }, { "heirloom", "Heirloom" } }
 local COMPARE = { { "=", "exactly" }, { "<=", "or lower" }, { ">=", "or higher" } }

@@ -202,7 +202,7 @@ local function save(kind, rule, parts)
 	local removed = Rules.setForItem(rule, parts.id, parts.account)
 	if removed then ns.print("Replaced: %s", Rules.text(removed)) end
 	local number, entry = locate(rule)
-	if rule.action == "take" or rule.action == "fetch" then
+	if not ns.Actions.of(rule).out then
 		ns.print("%s", numbered(number, entry)) -- what is in the bags does not matter here
 	else
 		showMatches(number, entry, Rules.preview()[number])

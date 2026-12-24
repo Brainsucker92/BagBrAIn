@@ -4,15 +4,15 @@
 -- The guild bank is shared and withdrawals are limited per day. So there is only
 -- one move at a time, and each moves as much as possible.
 local _, ns = ...
-local Slots, Rules, Quota, Transfer, Visit = ns.Slots, ns.Rules, ns.Quota, ns.Transfer, ns.Visit
+local Slots, Actions, Rules, Quota, Transfer, Visit = ns.Slots, ns.Actions, ns.Rules, ns.Quota, ns.Transfer, ns.Visit
 
 local TABS = 6 -- at most
 
 local function bags() return Slots.bags(ns.BAGS) end
-local function isDeposit(tab) return function(rule) return rule.action == "guild" and (rule.tab or 1) == tab end end
+local function isDeposit(tab) return function(rule) return Actions.gives(rule, "guild") and (rule.tab or 1) == tab end end
 -- A fetch rule without a tab takes from any tab.
-local function isFetch(rule, tab) return rule.action == "fetch" and (rule.tab == nil or rule.tab == tab) end
-local function anyTab(rule) return rule.action == "fetch" and not rule.tab end
+local function isFetch(rule, tab) return Actions.brings(rule, "guild") and (rule.tab == nil or rule.tab == tab) end
+local function anyTab(rule) return Actions.brings(rule, "guild") and not rule.tab end
 
 -- Returns why this tab does not allow it, or nil.
 local function forbidden(verb, tab)
@@ -111,7 +111,7 @@ local function conclude(search)
 	for _, task in ipairs(search.tasks) do left[task.rule] = (left[task.rule] or 0) + task.want end
 	for _, entry in ipairs(Rules.all()) do
 		local rule = entry.rule
-		if rule.action == "fetch" and rule.count and rule.count > 0 then
+		if Actions.brings(rule, "guild") and rule.count and rule.count > 0 then
 			if search.found[rule] then
 				Quota.atMost(rule, left[rule] or 0)
 			elseif rule.once and (not rule.tab or search.read[rule.tab]) and rule.conditions[1][1] == "item" then
@@ -128,7 +128,7 @@ local function phases()
 	for _, entry in ipairs(Rules.all()) do
 		local rule = entry.rule
 		if anyTab(rule) then searching = true
-		elseif rule.action == "guild" or rule.action == "fetch" then named[rule.tab or 1] = true end
+		elseif Actions.of(rule).place == "guild" then named[rule.tab or 1] = true end
 	end
 	local order = {}
 	for tab = 1, TABS do if searching or named[tab] then table.insert(order, tab) end end

@@ -4,7 +4,7 @@
 local _, ns = ...
 local Quota = {}
 ns.Quota = Quota
-local Items, Rules = ns.Items, ns.Rules
+local Items, Rules, Actions = ns.Items, ns.Rules, ns.Actions
 
 -- The number of a rule is for all items it matches together, for example two swords
 -- with different enchants. So a plan has to know what it has already given out.
@@ -29,8 +29,12 @@ end
 -- number that the rule says to keep.
 function Quota.surplus(filter)
 	local tasks, known, carried, worn = {}, {}, Quota.carried(), Rules.worn()
-	local banked
 	local quota = budget()
+	local inBank
+	local function bankedOf(key)
+		inBank = inBank or Quota.carried(ns.BANK)
+		return inBank[key] or 0
+	end
 	local function ruleOf(info, bag, slot)
 		local _, rule, protected = Rules.find(info, bag, slot, worn)
 		if rule and not protected and filter(rule) then return rule end
@@ -40,11 +44,7 @@ function Quota.surplus(filter)
 		local rule = not known[info.key] and ruleOf(info, bag, slot)
 		if rule then
 			known[info.key] = true
-			local want = rule.keep and carried[info.key] - rule.keep or math.huge
-			if rule.action == "reserve" then
-				banked = banked or Quota.carried(ns.BANK)
-				want = rule.keep - (banked[info.key] or 0)
-			end
+			local want = Actions.of(rule).out(rule, carried[info.key], function() return bankedOf(info.key) end)
 			if rule.count then
 				want = math.max(math.min(want, carried[info.key], quota.left(rule)), 0)
 				quota.take(rule, want)
@@ -87,7 +87,7 @@ function Quota.stacks(filter)
 	end
 	for i, stack in ipairs(all) do
 		local key, rule = stack.info.key, stack.rule
-		local n = math.min(stack.count, left[key] - (rule.keep or 0), quota.left(rule))
+		local n = math.min(stack.count, Actions.of(rule).out(rule, left[key]), quota.left(rule))
 		if n == stack.count or n > 0 and not another(i, n) then
 			stack.n = n
 			left[key] = left[key] - n
@@ -137,10 +137,8 @@ function Quota.missing(stacks, isWanted, searching)
 		if rule.count then
 			task.want = math.min(there, quota.left(rule))
 			quota.take(rule, task.want)
-		elseif rule.action == "reserve" then
-			task.want = there - rule.keep
 		else
-			task.want = rule.keep - (carried[task.info.key] or 0)
+			task.want = Actions.of(rule).into(rule, carried[task.info.key] or 0, there)
 		end
 		if task.want <= 0 then table.remove(tasks, i) end
 	end
@@ -180,10 +178,12 @@ end
 -- Whether a rule with once has nothing left to do.
 function Quota.done(rule)
 	local function this(other) return other == rule end
-	if rule.action == "take" or rule.action == "fetch" then return not Quota.lacking(rule) end
-	if rule.action == "keep" then return not Quota.lacking(rule) and #Quota.surplus(this) == 0 end
-	-- Not started: the player does not have the item yet, so the rule waits.
-	if not rule.started then return false end
-	local byStack = rule.action == "sell" or rule.action == "mail"
-	return #(byStack and Quota.stacks or Quota.surplus)(this) == 0
+	local action = Actions.of(rule)
+	if not action.out then return not Quota.lacking(rule) end
+	if action.fills then
+		if Quota.lacking(rule) then return false end
+	elseif not rule.started then
+		return false -- the player does not have the item yet, so the rule waits
+	end
+	return #(action.byStack and Quota.stacks or Quota.surplus)(this) == 0
 end

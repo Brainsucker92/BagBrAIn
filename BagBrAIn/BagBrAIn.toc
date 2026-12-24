@@ -11,6 +11,7 @@ Slots.lua
 Names.lua
 Layout.lua
 Sort.lua
+Actions.lua
 Rules.lua
 Quota.lua
 History.lua

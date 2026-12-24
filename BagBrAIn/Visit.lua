@@ -51,15 +51,13 @@ CreateFrame("Frame"):SetScript("OnUpdate", function()
 end)
 
 -- rules with "once" ----------------------------------------------------------
-local PLACE = { bank = "bank", keep = "bank", take = "bank", guild = "guild", fetch = "guild", sell = "vendor", mail = "mail" }
-
 -- Removes the rules that were to be carried out once at this place and are done.
 -- What could not be moved, e.g. because the bank is full, stays for the next visit.
 function Visit.settle(kind)
 	local all = Rules.all()
 	for i = #all, 1, -1 do -- backwards, so that the other places in the list stay right
 		local rule = all[i].rule
-		if rule.once and PLACE[rule.action] == kind and Quota.done(rule) then
+		if rule.once and ns.Actions.of(rule).place == kind and Quota.done(rule) then
 			table.remove(all[i].list, all[i].index)
 			ns.print(rule.unseen and "Rule removed, although the server has not confirmed everything: %s" or "Done, rule removed: %s", Rules.text(rule))
 		end

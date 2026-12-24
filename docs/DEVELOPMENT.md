@@ -25,6 +25,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Names.lua` | finds items by name, remembers what is in the bank and guild bank |
 | `Layout.lua` | plans the sorted bags, without touching the game |
 | `Sort.lua` | carries out that plan |
+| `Actions.lua` | what each action of a rule means |
 | `Rules.lua` | reads, writes and matches rules, built-in protection |
 | `Quota.lua` | what the rules still have to move, and when a rule is done |
 | `History.lua` | records what the player does by hand |

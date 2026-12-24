@@ -46,7 +46,7 @@ local function phases()
 	local items, left
 	return { function()
 		if not items then
-			items, left = ns.Quota.stacks(function(rule, info) return rule.action == "sell" and info.price > 0 end), 0
+			items, left = ns.Quota.stacks(function(rule, info) return ns.Actions.gives(rule, "vendor") and info.price > 0 end), 0
 			while #items > MAX_STACKS - visit do
 				table.remove(items)
 				left = left + 1

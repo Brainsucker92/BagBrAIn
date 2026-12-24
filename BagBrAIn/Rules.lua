@@ -4,25 +4,13 @@
 -- With once, Visit.lua removes the rule after it has been carried out; started
 -- is set by the first confirmed move. count is how many are still to be moved,
 -- nil for all. Only rules for single items can have it.
---
--- never        no automatic handling
--- keep [n]     stays in the bags; with n the bank takes what is more and gives
---              what is missing. The player knows "keep n" as "stock n".
--- reserve n    the bank always has n: the bags give what is missing and take what
---              is more
--- sell, bank, guild [tab n], mail <name>, each also with "keep n": all but n
--- fetch n [tab n]   the guild bank gives what is missing, without tab from any tab
--- take         the bank gives count pieces, only with once; for the guild bank
---              that is fetch with a count instead of keep
+-- What the actions mean is in Actions.lua.
 local _, ns = ...
 local Rules = {}
 ns.Rules = Rules
-local Items = ns.Items
+local Items, Actions = ns.Items, ns.Actions
 
 local HEARTHSTONE = 6948
-local ACTIONS = { never = true, keep = true, reserve = true, sell = true, bank = true, guild = true, mail = true, fetch = true }
-local GIVES = { sell = true, bank = true, guild = true, mail = true } -- the item leaves the bags
-local BOUND = { soulbound = true, account = true, quest = true }
 local QUALITIES = { poor = 0, grey = 0, gray = 0, common = 1, white = 1, uncommon = 2, green = 2, rare = 3, blue = 3,
 	epic = 4, purple = 4, legendary = 5, orange = 5, artifact = 6, heirloom = 7 }
 local QUALITY_NAMES = { [0] = "grey", "white", "green", "blue", "epic", "legendary", "artifact", "heirloom" }
@@ -99,20 +87,18 @@ function Rules.worn()
 	return worn
 end
 
--- Returns why this action must not be done with the item, or nil.
+-- Returns why this action (its name) must not be done with the item, or nil.
 function Rules.protected(action, info, bag, slot, worn)
 	if info.id == HEARTHSTONE then return "hearthstone" end
 	local isQuest, questId = GetContainerItemQuestInfo(bag, slot)
-	if isQuest or questId or Items.tooltip(bag, slot) == "quest" then return "quest item" end
-	if (action == "guild" or action == "mail") and BOUND[Items.tooltip(bag, slot)] then return "bound to you" end
-	if action == "sell" and info.price <= 0 then return "vendors do not buy it" end
-	return worn[info.id]
+	local bind = Items.tooltip(bag, slot)
+	if isQuest or questId or bind == "quest" then return "quest item" end
+	local refuses = Actions.get(action).refuses
+	return refuses and refuses(info, bind) or worn[info.id]
 end
 
 -- Whether the rule can take the item out of the bags.
-local function canTake(rule)
-	return GIVES[rule.action] or rule.action == "reserve" or rule.action == "keep" and rule.keep
-end
+local function canTake(rule) return Actions.of(rule).out ~= nil end
 
 -- Returns the number of the first matching rule, the rule, and the reason if
 -- the built-in protection forbids its action. bag is nil for the guild bank.
@@ -127,7 +113,7 @@ function Rules.find(info, bag, slot, worn)
 end
 
 -- Rules that send an exact number to different people apply side by side.
-local function counted(rule) return rule.action == "mail" and rule.once and rule.count ~= nil end
+local function counted(rule) return rule.to and rule.once and rule.count ~= nil end
 
 -- All rules that act on this item: the first match, and if that one sends an exact
 -- number, the following ones that do so as well. Returns the rules and their numbers.
@@ -170,29 +156,34 @@ local function takeValue(text)
 	end
 end
 
+local function actionNames()
+	local names = {}
+	for _, action in ipairs(Actions.list) do if not action.internal then table.insert(names, action.name) end end
+	return table.concat(names, ", ", 1, #names - 1) .. " or " .. names[#names]
+end
+
 -- Example: keep 20 item=[Link]   bank quality<=green type=Armor level<100
 -- Returns the rule, or nil and what is wrong.
 function Rules.parse(text)
-	local action, rest = text:match("^%s*(%a+)%s*(.*)$")
-	action = action and action:lower()
-	local isStock = action == "stock"
-	if isStock then action = "keep" end
-	if not ACTIONS[action or ""] then return nil, "the action must be never, keep, stock, reserve, sell, bank, guild, fetch or mail" end
-	local rule = { action = action, conditions = {} }
-	if action == "mail" then
+	local name, rest = text:match("^%s*(%a+)%s*(.*)$")
+	local action = name and Actions.get(name:lower())
+	if not action or action.internal then return nil, "the action must be " .. actionNames() end
+	local rule = { action = action.saved or action.name, conditions = {} }
+	if action.to then
 		rule.to, rest = rest:match("^([^%s=<>~]+)%s+(.*)$")
-		if not rule.to then return nil, "mail needs a recipient" end
-	elseif action == "keep" or action == "reserve" or action == "fetch" then
+		if not rule.to then return nil, action.name .. " needs a recipient" end
+	end
+	if action.number then
 		local number, after = rest:match("^(%d+)%s+(.*)$")
 		if number then rule.keep, rest = tonumber(number), after end
-		if (action ~= "keep" or isStock) and not number then return nil, (isStock and "stock" or action) .. " needs a number" end
+		if action.number == "needed" and not number then return nil, action.name .. " needs a number" end
 	end
-	if action == "guild" or action == "fetch" then
+	if action.tab then
 		local tab, after = rest:match("^tab%s+(%d+)%s+(.*)$")
-		rule.tab, rest = tonumber(tab or action == "guild" and 1 or nil), after or rest
+		rule.tab, rest = tab and tonumber(tab) or action.defaultTab, after or rest
 		if rule.tab and rule.tab < 1 then return nil, "there is no tab 0" end
 	end
-	if GIVES[action] then
+	if action.allBut then
 		local number, after = rest:match("^keep%s+(%d+)%s+(.*)$")
 		if number then rule.keep, rest = tonumber(number), after end
 	end
@@ -211,20 +202,18 @@ function Rules.parse(text)
 		rest = remaining
 	end
 	if #rule.conditions == 0 then return nil, "a rule needs at least one condition" end
-	-- Whole groups such as all grey items are never sold by themselves.
-	if action == "sell" and not (#rule.conditions == 1 and rule.conditions[1][1] == "item") then
-		return nil, "only single items can be sold, use /bb vendor sell <item link>"
-	end
+	if action.single and not (#rule.conditions == 1 and rule.conditions[1][1] == "item") then return nil, action.single end
 	return rule
 end
 
 function Rules.text(rule)
-	local parts = { rule.action == "keep" and rule.keep and "stock" or rule.action }
+	local action = Actions.of(rule)
+	local parts = { action.name }
 	if rule.to then table.insert(parts, rule.to) end
-	if rule.keep and not GIVES[rule.action] then table.insert(parts, rule.keep) end
+	if rule.keep and not action.allBut then table.insert(parts, rule.keep) end
 	if rule.count then table.insert(parts, rule.count) end
 	if rule.tab then table.insert(parts, "tab " .. rule.tab) end
-	if rule.keep and GIVES[rule.action] then table.insert(parts, "keep " .. rule.keep) end
+	if rule.keep and action.allBut then table.insert(parts, "keep " .. rule.keep) end
 	for _, condition in ipairs(rule.conditions) do
 		local field, op, value = unpack(condition)
 		if field == "quality" then value = QUALITY_NAMES[value] or value end

@@ -1,7 +1,7 @@
 -- When the bank is opened: deposits what the rules say, then fetches what is
 -- missing for rules such as "keep 20".
 local _, ns = ...
-local Items, Rules, Quota, Transfer, Visit = ns.Items, ns.Rules, ns.Quota, ns.Transfer, ns.Visit
+local Items, Actions, Rules, Quota, Transfer, Visit = ns.Items, ns.Actions, ns.Rules, ns.Quota, ns.Transfer, ns.Visit
 
 local LIMIT = 4 -- moves at the same time; see Sort.lua for why not more
 
@@ -20,7 +20,7 @@ local function start(verb, tasks)
 end
 
 local function deposit()
-	start("deposit", Quota.surplus(function(rule) return rule.action == "bank" or rule.action == "reserve" or rule.action == "keep" and rule.keep end))
+	start("deposit", Quota.surplus(function(rule) return Actions.gives(rule, "bank") end))
 end
 
 local function withdraw()
@@ -29,7 +29,7 @@ local function withdraw()
 		local _, rule = Rules.find(info, bag, slot, worn)
 		table.insert(stacks, { info = info, count = count, rule = rule })
 	end)
-	start("withdraw", Quota.missing(stacks, function(rule) return rule.action == "take" or rule.action == "reserve" or rule.action == "keep" and rule.keep end))
+	start("withdraw", Quota.missing(stacks, function(rule) return Actions.brings(rule, "bank") end))
 end
 
 Visit.register("bank", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", function() return { deposit, withdraw } end,
