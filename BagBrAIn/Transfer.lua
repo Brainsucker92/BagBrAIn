@@ -4,7 +4,7 @@
 local _, ns = ...
 local Transfer = {}
 ns.Transfer = Transfer
-local Slots = ns.Slots
+local Slots, Quota = ns.Slots, ns.Quota
 
 local ASK = 2      -- remind the server if there is no answer after this time
 local TIMEOUT = 6  -- then give up
@@ -139,18 +139,24 @@ local function answered(task, slot, before, after)
 	return count ~= before
 end
 
+-- The stack lies there as before: the server has refused, so nothing was moved.
+local function refused(task, move)
+	local info, count, locked = Slots.read(move.from)
+	return info and info.key == task.info.key and count == move.fromCount and not locked
+end
+
 local function check(task)
 	local move = task.move
 	if answered(task, move.from, move.fromCount, move.fromCount - move.n)
 		and answered(task, move.to, move.toCount, move.toCount + move.n) then
 		task.moved, task.want, task.move = task.moved + move.n, task.want - move.n, nil
-		task.rule.started = true
-		if task.rule.count then task.rule.count = task.rule.count - move.n end
+		Quota.moved(task.rule, move.n)
 		if job.moved then job.moved(task.info, move.n) end
 		return
 	end
 	local waited = GetTime() - move.time
 	if waited > TIMEOUT then
+		if not refused(task, move) then Quota.unseen(task.rule, move.n) end
 		task.move = nil
 		close(task, "the server did not confirm the last move")
 	elseif waited > ASK and not move.reminded then
@@ -179,13 +185,11 @@ end
 CreateFrame("Frame"):SetScript("OnUpdate", function() if job then step() end end)
 
 -- For when the window was closed. A move that is under way can no longer be checked,
--- but the server normally still carries it out. With a limited number it counts as
--- done: better deposit too few than too many.
+-- but the server normally still carries it out.
 function Transfer.cancel(kind, reason)
 	if not job or job.kind ~= kind then return end
 	for _, task in ipairs(job.tasks) do
-		local rule = task.rule
-		if task.move and rule.count then rule.started, rule.count = true, rule.count - task.move.n end
+		if task.move then Quota.unseen(task.rule, task.move.n) end
 	end
 	finish(reason)
 end

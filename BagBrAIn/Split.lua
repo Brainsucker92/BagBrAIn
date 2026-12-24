@@ -51,7 +51,7 @@ function Split.off(info, bag, slot, n, bags)
 	return target
 end
 
--- For the stacks from Visit.stacks, before they are sold or mailed: splits off what
+-- For the stacks from Quota.stacks, before they are sold or mailed: splits off what
 -- is to go if it is only a part. Call it again until it no longer returns true.
 -- Stacks that cannot be split are taken off the list; done: "sold" or "mailed".
 function Split.prepare(stacks, done)

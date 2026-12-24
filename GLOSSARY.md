@@ -10,6 +10,11 @@ What the player wants done with an item or a group of items at a bank, guild ban
 vendor or mailbox.
 _Avoid_: filter, setting
 
+**Quota**:
+How many items a **Rule** still has to move. It goes down with every confirmed move, and
+also with a move whose outcome can no longer be seen.
+_Avoid_: budget, remaining, count
+
 **Visit**:
 The time a bank, guild bank, vendor or mailbox is open, in which the **Rules** for that
 place are carried out.

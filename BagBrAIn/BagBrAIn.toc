@@ -12,6 +12,7 @@ Names.lua
 Layout.lua
 Sort.lua
 Rules.lua
+Quota.lua
 History.lua
 Brain.lua
 Recommend.lua

@@ -10,7 +10,10 @@ with items no rule covers.
    bank, vendor and mailbox. Visiting one of them carries it out. The AI only
    recommends.
 2. **Nothing irreversible without a confirmation.** BagBrAIn never destroys items.
-3. **Honest status.** "Done" is reported only after the server has confirmed.
+3. **Honest status.** "Done" is reported only after the server has confirmed. If the
+   server does not answer and nobody can see what has happened, the items count as moved,
+   because moving too few the next time is better than too many. The chat then says that
+   the server has not confirmed it. A move that was visibly refused does not count.
 4. **Local data.** Everything stays in the addon's saved variables.
 
 ## Versions
@@ -206,7 +209,7 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 - A refused mail has not left. Unless the reason cannot change (unknown recipient,
   full mailbox, no money, ...), it is sent again after 10, 30, 60 and 120 seconds, and
   the following mails go more slowly. The server's limit is not known.
-- After a missing answer it stops and does not send again.
+- After a missing answer it stops and does not send again, see principle 3.
 
 ## Learning (recording from 0.1, recommendations in 0.4)
 

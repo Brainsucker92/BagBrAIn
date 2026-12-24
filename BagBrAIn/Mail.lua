@@ -3,7 +3,7 @@
 local _, ns = ...
 local Mail = {}
 ns.Mail = Mail
-local Items, Visit = ns.Items, ns.Visit
+local Items, Quota, Visit = ns.Items, ns.Quota, ns.Visit
 
 local POSTAGE = 30 -- copper for each attachment
 local PAUSE = 0.3  -- between attaching and sending, and between two mails
@@ -37,7 +37,7 @@ end
 
 local function plan()
 	local mails, current, me = {}, {}, UnitName("player"):lower()
-	for _, stack in ipairs(Visit.stacks(function(rule) return rule.action == "mail" and rule.to:lower() ~= me end)) do
+	for _, stack in ipairs(Quota.stacks(function(rule) return rule.action == "mail" and rule.to:lower() ~= me end)) do
 		local to = stack.rule.to
 		local mail = current[to:lower()]
 		if not mail or #mail.stacks == ATTACHMENTS_MAX_SEND then
@@ -77,13 +77,9 @@ StaticPopupDialogs[POPUP] = {
 	OnCancel = function() prepared = nil end,
 }
 
--- The mail has been sent. A rule with a number is for so many items only.
-local function sent(mail)
-	for _, stack in ipairs(mail.attached) do
-		local rule = stack.rule
-		rule.started = true
-		if rule.count then rule.count = rule.count - stack.count end
-	end
+-- count: Quota.moved, or Quota.unseen if the server has not answered.
+local function sent(mail, count)
+	for _, stack in ipairs(mail.attached) do count(stack.rule, stack.count) end
 end
 
 -- Attaches what is still where it was when the player agreed.
@@ -160,6 +156,7 @@ local function step()
 		sending.tries, sending.state, sending.at, sending.deadline = tries, "attach", now + RETRY[tries], nil
 		ns.print("The server refused the mail to %s. Trying again in %d seconds, leave the mailbox open.", mail.to, RETRY[tries])
 	elseif now > sending.deadline then
+		sent(mail, Quota.unseen)
 		stop("no answer from the server about the mail to " .. mail.to .. ". Check whether it has arrived")
 	end
 end
@@ -167,7 +164,7 @@ end
 ns.on("MAIL_SEND_SUCCESS", function()
 	if not sending or sending.state ~= "sent" then return end
 	local mail = table.remove(sending.mails, 1)
-	sent(mail)
+	sent(mail, Quota.moved)
 	for _, stack in ipairs(mail.attached) do
 		ns.print("Mailed to %s: %s x%d", mail.to, stack.info.link, stack.count)
 	end
@@ -189,8 +186,7 @@ Visit.register("mail", "MAIL_SHOW", "MAIL_CLOSED", function() return { propose }
 	prepared = nil
 	StaticPopup_Hide(POPUP)
 	if sending then
-		-- Without an answer: better send too few the next time than too many.
-		if sending.state == "sent" and sending.mails[1] then sent(sending.mails[1]) end
+		if sending.state == "sent" and sending.mails[1] then sent(sending.mails[1], Quota.unseen) end
 		sending.state = "closed" -- the game takes off the attachments itself
 		stop(#sending.mails > 0 and "the mailbox was closed" or nil)
 	end

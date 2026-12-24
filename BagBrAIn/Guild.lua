@@ -4,7 +4,7 @@
 -- The guild bank is shared and withdrawals are limited per day. So there is only
 -- one move at a time, and each moves as much as possible.
 local _, ns = ...
-local Slots, Rules, Transfer, Visit = ns.Slots, ns.Rules, ns.Transfer, ns.Visit
+local Slots, Rules, Quota, Transfer, Visit = ns.Slots, ns.Rules, ns.Quota, ns.Transfer, ns.Visit
 
 local TABS = 6 -- at most
 
@@ -49,7 +49,7 @@ local function missing(tab, search)
 			table.insert(stacks, { info = info, count = count, rule = rule })
 		end
 	end
-	local tasks = Visit.missing(stacks, function(rule) return isFetch(rule, tab) end, anyTab)
+	local tasks = Quota.missing(stacks, function(rule) return isFetch(rule, tab) end, anyTab)
 	for _, stack in ipairs(stacks) do
 		if stack.rule and isFetch(stack.rule, tab) then search.found[stack.rule] = true end
 	end
@@ -61,13 +61,9 @@ end
 -- Whether this tab has to be opened at all.
 local function needed(tab)
 	for _, entry in ipairs(Rules.all()) do
-		local rule = entry.rule
-		if isFetch(rule, tab) and rule.count ~= 0 then
-			local first = rule.conditions[1]
-			if rule.count or #rule.conditions > 1 or first[1] ~= "item" or GetItemCount(first[3]) < rule.keep then return true end
-		end
+		if isFetch(entry.rule, tab) and Quota.lacking(entry.rule) then return true end
 	end
-	return #Visit.surplus(isDeposit(tab)) > 0
+	return #Quota.surplus(isDeposit(tab)) > 0
 end
 
 -- named: a rule asks for this very tab, otherwise it is only searched.
@@ -98,7 +94,7 @@ local function visitTab(tab, named, search)
 			end
 		elseif state == "ready" then
 			state = "deposited"
-			start("deposit", tab, Visit.surplus(isDeposit(tab)))
+			start("deposit", tab, Quota.surplus(isDeposit(tab)))
 		else
 			start("withdraw", tab, missing(tab, search))
 			return
@@ -117,7 +113,7 @@ local function conclude(search)
 		local rule = entry.rule
 		if rule.action == "fetch" and rule.count and rule.count > 0 then
 			if search.found[rule] then
-				rule.count = math.min(rule.count, left[rule] or 0)
+				Quota.atMost(rule, left[rule] or 0)
 			elseif rule.once and (not rule.tab or search.read[rule.tab]) and rule.conditions[1][1] == "item" then
 				local id = rule.conditions[1][3]
 				ns.print("%s is not in %s", select(2, GetItemInfo(id)) or ns.Names.link(id) or id,

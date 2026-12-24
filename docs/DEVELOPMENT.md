@@ -26,12 +26,13 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Layout.lua` | plans the sorted bags, without touching the game |
 | `Sort.lua` | carries out that plan |
 | `Rules.lua` | reads, writes and matches rules, built-in protection |
+| `Quota.lua` | what the rules still have to move, and when a rule is done |
 | `History.lua` | records what the player does by hand |
 | `Brain.lua` | the model that learns from those records, without touching the game |
 | `Recommend.lua` | `/bb recommend` |
 | `UI.lua` | the window; acts through the slash commands |
 | `GroupUI.lua` | its tab for rules for groups, with the preview |
-| `Visit.lua` | starts the rules when a window opens, works out numbers, removes finished rules |
+| `Visit.lua` | starts the rules when a window opens, removes finished rules |
 | `Vendor.lua` | selling |
 | `Transfer.lua` | moves items between bags and bank or guild bank |
 | `Bank.lua`, `Guild.lua` | what is to be moved there |
@@ -49,9 +50,10 @@ mail popup.
 
 1. `Commands.lua` turns `/bb bank deposit [item] 5` into a rule and saves it.
 2. When the bank opens, `Visit.lua` runs the phases that `Bank.lua` has registered.
-3. `Visit.surplus` and `Visit.missing` turn the rules into tasks: which item, how many.
-4. `Transfer.lua` carries out the tasks and waits for the server after each move.
-5. `Visit.settle` removes one-time rules that are done.
+3. `Quota.surplus` and `Quota.missing` turn the rules into tasks: which item, how many.
+4. `Transfer.lua` carries out the tasks, waits for the server after each move and reports
+   it to `Quota.moved`.
+5. `Visit.settle` removes the one-time rules for which `Quota.done` is true.
 
 The window (`UI.lua`) builds the same command text and hands it to the handler of
 `/bb`, so there is one way into the rules. A new action needs a command first.
@@ -85,6 +87,8 @@ Everything is in `BagBrAInDB`:
   before that could swap items. `Slots.load` waits for it.
 - **`CursorHasItem` is nil** for items picked up in the guild bank. Use
   `Slots.cursorBusy`.
+- **The number left of a rule** (`rule.count`) is changed only in `Quota.lua`. Report what
+  has happened: `Quota.moved`, or `Quota.unseen` if the server has not answered.
 
 ## Tests
 

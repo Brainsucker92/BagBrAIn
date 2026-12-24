@@ -273,6 +273,8 @@ mails is open, nothing is split and the chat says why.
   "Recipient" in the window and pick one, or press Tab for the first. In commands the
   beginning of the name is enough (`/bb mail wip mo 1`). A character appears once it
   has logged in with BagBrAIn.
+- If the server does not answer, BagBrAIn stops and does not send that mail again, so
+  that nothing is sent twice. The chat tells you to check whether it has arrived.
 - Exact numbers for different recipients add up: `/bb mail Ann [item] 1` followed by
   `/bb mail Bob [item] 3` sends 1 to Ann and 3 to Bob. They are served in this order.
   A new command without a number, or for the same recipient, replaces.

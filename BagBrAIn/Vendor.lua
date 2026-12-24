@@ -46,7 +46,7 @@ local function phases()
 	local items, left
 	return { function()
 		if not items then
-			items, left = Visit.stacks(function(rule, info) return rule.action == "sell" and info.price > 0 end), 0
+			items, left = ns.Quota.stacks(function(rule, info) return rule.action == "sell" and info.price > 0 end), 0
 			while #items > MAX_STACKS - visit do
 				table.remove(items)
 				left = left + 1
@@ -66,8 +66,7 @@ local function check()
 			table.remove(selling.items, i)
 			table.insert(selling.sold, 1, item)
 			visit = visit + 1
-			item.rule.started = true
-			if item.rule.count then item.rule.count = item.rule.count - item.count end
+			ns.Quota.moved(item.rule, item.count)
 			ns.History.sold(item.info.id, item.count)
 		end
 	end
