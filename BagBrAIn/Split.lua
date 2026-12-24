@@ -73,21 +73,30 @@ function Split.prepare(stacks, done)
 		if stack.target then
 			local info, count, locked = Items.read(stack.target.bag, stack.target.slot)
 			if info and info.key == stack.info.key and count == stack.n and not locked then
+				if stack.from then
+					stack.from.count, stack.from.changed = stack.from.count - stack.n, GetTime()
+					stack.from = nil -- it has its own stack now
+				end
 				stack.bag, stack.slot, stack.count, stack.target = stack.target.bag, stack.target.slot, stack.n, nil
 			elseif GetTime() < stack.deadline then
 				return true
 			else
 				problem = "the stack could not be split"
 			end
-		elseif stack.n < stack.count then
+		elseif stack.n < (stack.from and stack.from.count or stack.count) then
+			if stack.from then stack.count = stack.from.count end
 			local info, count, locked = Items.read(stack.bag, stack.slot)
 			if info and info.key == stack.info.key and count == stack.count and not locked then
 				stack.target, stack.deadline = Split.off(info, stack.bag, stack.slot, stack.n, ns.BAGS), GetTime() + TIMEOUT
 				if stack.target then return true end
 				problem = "there is no free slot for splitting the stack"
+			elseif stack.from and stack.from.changed and GetTime() < stack.from.changed + TIMEOUT then
+				return true -- the last split has not arrived in this slot yet
 			else
 				problem = "it has been moved or changed"
 			end
+		elseif stack.from then
+			stack.count, stack.from = stack.n, nil -- what is left of the shared stack
 		end
 		if problem then
 			ns.print("Not %s, %s: %s x%d", done, problem, stack.info.link, stack.n)

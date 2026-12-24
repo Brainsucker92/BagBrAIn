@@ -124,4 +124,33 @@ bb("mail Bankalt " .. link(1) .. " 5 once"); visit(true); check("no slot", said(
 
 for _, text in ipairs({ " 0", " 5 always", " 5 keep 5" }) do setup(); SlashCmdList.BAGBRAIN("mail Bankalt " .. link(1) .. text); check("usage" .. text, #ns.char.rules, 0) end
 
+-- exact numbers for several recipients do not replace each other
+local function mailed()
+	local t = {}
+	for _, mail in ipairs(Sim.sentMail) do t[#t + 1] = mail.to .. ":" .. mail.count end
+	return table.concat(t, " ")
+end
+local function three()
+	bb("mail Adabert " .. link(1) .. " 1 once"); bb("mail Sellbert " .. link(1) .. " 3 once"); bb("mail Zorabert " .. link(1) .. " 1 once")
+end
+local function sharedVisit() Sim.openMail(); finish(); Sim.answer(true); finish() end
+for _, delay in ipairs({ false, 0.4 }) do
+	setup(); three(); check("three rules", #ns.char.rules, 3); check("in order", ns.char.rules[1].to, "Adabert"); check("last", ns.char.rules[3].to, "Zorabert")
+	Sim.updateDelay = delay or nil
+	Sim.put(0, 1, 1, 12); Sim.messages = {}; sharedVisit()
+	check("all three", mailed(), "Adabert:1 Sellbert:1 Zorabert:1"); check("five gone", GetItemCount(1), 7); check("rules done", #ns.char.rules, 0)
+	check("amounts", said("Mailed to Sellbert: " .. link(1) .. " x3"), true); check("clean", clean(), 0)
+end
+setup(); three(); Sim.put(0, 1, 1, 5); sharedVisit(); check("exactly enough", GetItemCount(1), 0); check("done", #ns.char.rules, 0)
+setup(); three(); Sim.put(0, 1, 1, 1); Sim.put(0, 2, 1, 2); sharedVisit(); check("too few: none left", GetItemCount(1), 0)
+check("one rule waits", #ns.char.rules, 1); check("the one that got nothing", ns.char.rules[1].to, "Zorabert")
+setup(); bb("mail Adabert " .. link(1) .. " 1 once"); bb("mail adabert " .. link(1) .. " 2 once"); check("same recipient replaces", #ns.char.rules, 1); check("new number", ns.char.rules[1].count, 2)
+setup(); three(); bb("mail Bob " .. link(1) .. " once"); check("all of them replaces", #ns.char.rules, 1)
+
+-- two split portions in one mail
+setup(); bb("mail Adabert " .. link(1) .. " 1 once"); bb("mail Sellbert " .. link(1) .. " 2 once")
+bb("mail Adabert " .. link(4) .. " 2 once"); bb("mail Sellbert " .. link(4) .. " 3 once")
+Sim.put(0, 1, 1, 12); Sim.put(0, 2, 4, 12); Sim.messages = {}; Sim.openMail(); finish(); Sim.answer(true); finish()
+check("both mails", mailed(), "Adabert:2 Sellbert:2"); check("cloth", GetItemCount(1), 9); check("potions", GetItemCount(4), 7); check("all done", #ns.char.rules, 0)
+
 print(passed .. " checks passed")

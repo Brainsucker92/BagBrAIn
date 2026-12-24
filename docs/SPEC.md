@@ -172,6 +172,9 @@ with items no rule covers.
 
 - `/bb mail <name> <item link> [keep <number>]`: all, or all but this number
 - `/bb mail <name> <item link> <number>`: only this number, one time
+- Exact numbers of one item for different recipients do not replace each other. They
+  are all carried out at the same visit, in the order given; a stack is split as often
+  as needed. Otherwise the newest rule for an item replaces the previous one.
 - Groups items by recipient, up to 12 attachments per mail.
 - The numbers are exact. If necessary one stack is split, after the player has
   agreed. This needs a free slot; without one the rest stays for the next visit.

@@ -90,13 +90,25 @@ function Visit.surplus(filter)
 end
 
 -- The same for vendor and mail, stack by stack: a list of { bag, slot, info, count,
--- n, rule }. n is how many of the stack are to go, see Split.prepare.
+-- n, rule }. n is how many of the stack are to go, see Split.prepare. If several
+-- rules share a stack, each gets an entry, with the same from = { count }.
 function Visit.stacks(filter)
 	local all, stacks, left, worn = {}, {}, Visit.carried(), Rules.worn()
+	local shared, keys = {}, {} -- key -> { rules, stacks }, for numbers to several recipients
 	local planned = {} -- rule -> number, for rules with a count
 	Items.each(ns.BAGS, function(bag, slot, info, count, locked)
 		local _, rule, protected = Rules.find(info, bag, slot, worn)
-		if rule and not protected and not locked and filter(rule, info) then
+		if not rule or protected or locked then return end
+		local rules = Rules.sharing(info, bag, slot)
+		if #rules > 1 then
+			local group = shared[info.key]
+			if not group then
+				group = { rules = rules, stacks = {} }
+				shared[info.key] = group
+				table.insert(keys, info.key)
+			end
+			table.insert(group.stacks, { bag = bag, slot = slot, info = info, from = { count = count }, free = count })
+		elseif filter(rule, info) then
 			table.insert(all, { bag = bag, slot = slot, info = info, count = count, rule = rule, order = #all })
 		end
 	end)
@@ -114,6 +126,25 @@ function Visit.stacks(filter)
 			stack.n = n
 			left[key], planned[rule] = left[key] - n, (planned[rule] or 0) + n
 			table.insert(stacks, stack)
+		end
+	end
+	for _, key in ipairs(keys) do
+		local group = shared[key]
+		for _, rule in ipairs(group.rules) do
+			local need = filter(rule, group.stacks[1].info) and rule.count - (planned[rule] or 0) or 0
+			while need > 0 do
+				-- a stack of exactly this size, otherwise the largest one
+				local best
+				for _, source in ipairs(group.stacks) do
+					if source.free == need then best = source break end
+					if source.free > 0 and (not best or source.free > best.free) then best = source end
+				end
+				if not best then break end
+				local n = math.min(need, best.free)
+				table.insert(stacks, { bag = best.bag, slot = best.slot, info = best.info, count = best.from.count,
+					from = best.from, n = n, rule = rule })
+				best.free, need, planned[rule] = best.free - n, need - n, (planned[rule] or 0) + n
+			end
 		end
 	end
 	return stacks

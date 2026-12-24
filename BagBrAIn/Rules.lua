@@ -126,6 +126,23 @@ function Rules.find(info, bag, slot, worn)
 	end
 end
 
+-- Rules that send an exact number to different people apply side by side.
+local function counted(rule) return rule.action == "mail" and rule.once and rule.count ~= nil end
+
+-- All rules that act on this item: the first match, and if that one sends an exact
+-- number, the following ones that do so as well. Returns the rules and their numbers.
+function Rules.sharing(info, bag, slot)
+	local rules, numbers = {}, {}
+	for number, entry in ipairs(Rules.all()) do
+		if matches(entry.rule, info, bag, slot) then
+			if #rules > 0 and not (counted(rules[1]) and counted(entry.rule)) then break end
+			table.insert(rules, entry.rule)
+			table.insert(numbers, number)
+		end
+	end
+	return rules, numbers
+end
+
 -- text to rule --------------------------------------------------------------
 local function parsePrice(text)
 	local number = tonumber(text)
@@ -225,19 +242,25 @@ end
 -- otherwise the new one would never be reached. Returns the removed rule.
 -- A rule with once replaces only another such rule: the permanent one behind it
 -- applies again when it is done. Rules of the other group (character or account) are
--- not touched.
+-- not touched. Numbers for different recipients do not replace each other, and are
+-- served in the order they were given.
 function Rules.setForItem(rule, id, account)
 	local removed
 	local rules = account and ns.db.rules or ns.char.rules
+	local position = 1
 	for i = #rules, 1, -1 do
-		local conditions = rules[i].conditions
+		local old = rules[i]
+		local conditions = old.conditions
 		local sameItem = #conditions == 1 and conditions[1][1] == "item" and conditions[1][3] == id
-		if sameItem and (rules[i].once or not rule.once) then
+		if sameItem and counted(rule) and counted(old) and old.to:lower() ~= rule.to:lower() then
+			position = math.max(position, i + 1)
+		elseif sameItem and (old.once or not rule.once) then
 			removed = table.remove(rules, i)
+			if position > i then position = position - 1 end
 		end
 	end
 	rule.conditions = { { "item", "=", id } }
-	table.insert(rules, 1, rule)
+	table.insert(rules, position, rule)
 	return removed
 end
 
@@ -279,8 +302,9 @@ end
 function Rules.preview()
 	local result, worn = {}, Rules.worn()
 	Items.each(ns.BAGS, function(bag, slot, info, count)
-		local number, _, protected = Rules.find(info, bag, slot, worn)
-		if number then
+		local _, _, protected = Rules.find(info, bag, slot, worn)
+		local _, numbers = Rules.sharing(info, bag, slot)
+		for _, number in ipairs(numbers) do
 			result[number] = result[number] or {}
 			table.insert(result[number], { info = info, count = count, protected = protected })
 		end
