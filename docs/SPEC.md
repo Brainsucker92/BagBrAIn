@@ -235,7 +235,8 @@ time, so it speaks only with `guess`. Measure again with more data.
 `/bb` without anything, or a left click on the minimap button (right click: sort; drag: move it around
 the minimap). Tabs:
 
-- "Rules": form with an item drop slot; the list of rules with search, move, remove,
+- "Rules": form with an item drop slot and a list to choose the item from (bags, bank
+  or guild bank as last seen, with counts; withdrawing shows where the item is); the list of rules with search, move, remove,
   a switch between character and account, and a tooltip with what a rule matches.
 - "Group rule": conditions from dropdowns and fields, with a preview of the matching
   items before the rule is added.

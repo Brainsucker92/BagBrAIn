@@ -87,7 +87,13 @@ Drag it to move it; it stays where you put it.
 
 ### Rules
 
-1. Drag an item from your bags onto the slot. A click on the slot empties it again.
+1. Drag an item from your bags onto the slot, or press **Choose item** (or click the
+   empty slot) and click one in the list. A click on a filled slot empties it.
+   - The list shows your bags, the bank or the guild bank, with the number of each item.
+     For the two "Take out" actions it shows the bank or guild bank by itself; you can
+     also switch above the list. "Search" filters it.
+   - Bank and guild bank appear as last seen. Open the bank, and each tab of the guild
+     bank, once with every character. Numbers appear after the next such visit.
 2. Choose what should happen: bank, guild bank, stock, reserve, sell, mail or never
    touch. "Never touch" goes in front of the other rules of its kind (this character or
    all characters), so that none of them applies.

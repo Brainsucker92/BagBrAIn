@@ -6,6 +6,7 @@ ns.UI = UI
 local Rules = ns.Rules
 
 local ROWS, ROW, WIDTH = 10, 22, 560
+local COLUMNS = 2 -- of the list of items
 
 local function command(...) SlashCmdList.BAGBRAIN(table.concat({ ... }, " ")) end
 
@@ -31,6 +32,8 @@ local rows, suggestRows, fields = {}, {}, {}
 local item          -- { id, link } in the form
 local selected = "deposit"
 local suggestions = {}
+local listArea, pickArea, pickButton -- below the form: the rules, or the items to choose from
+local picks = {}
 
 local function say(text) status:SetText(text or "") end
 UI.say = say
@@ -127,7 +130,60 @@ local function setItem(id, link)
 	item = id and { id = id, link = link }
 	form.slot.link = link
 	form.slot.icon:SetTexture(id and GetItemIcon(id) or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
-	form.name:SetText(link or "Drag an item here")
+	form.name:SetText(link or "Drag or choose an item")
+end
+
+-- the items to choose from ---------------------------------------------------
+local SOURCES = { { "bags", "In my bags" }, { "bank", "In the bank" }, { "guild", "In the guild bank" } }
+local SOURCE_OF = { withdraw = "bank", gwithdraw = "guild" } -- action -> where its items are
+
+local function updatePicker()
+	local place, find = pickArea.source.value, BagBrAInPickFind:GetText():lower()
+	local found = {}
+	for _, entry in ipairs(ns.Names.list(place)) do
+		if find == "" or entry.name:lower():find(find, 1, true) then table.insert(found, entry) end
+	end
+	FauxScrollFrame_Update(BagBrAInPickScroll, math.ceil(#found / COLUMNS), ROWS, ROW)
+	local offset = FauxScrollFrame_GetOffset(BagBrAInPickScroll) * COLUMNS
+	for i, row in ipairs(picks) do
+		local entry = found[i + offset]
+		if entry then
+			row.entry, row.link = entry, entry.link
+			row.icon:SetTexture(GetItemIcon(entry.id))
+			row.text:SetText(entry.link .. (entry.count and " x" .. entry.count or ""))
+			row:Show()
+		else
+			row:Hide()
+		end
+	end
+	if #found > 0 then pickArea.hint:SetText("")
+	elseif find ~= "" then pickArea.hint:SetText("Nothing matches the search.")
+	elseif place == "bags" then pickArea.hint:SetText("Your bags are empty.")
+	else pickArea.hint:SetText("Nothing seen yet. Open " .. (place == "bank" and "the bank" or "each tab of the guild bank") .. " once.") end
+end
+
+local function scrollToTop(name)
+	FauxScrollFrame_SetOffset(_G[name], 0)
+	_G[name .. "ScrollBar"]:SetValue(0)
+end
+
+local function showPicker(shown)
+	if shown then
+		listArea:Hide()
+		pickArea:Show()
+		updatePicker()
+	else
+		pickArea:Hide()
+		listArea:Show()
+		UI.refresh()
+	end
+	pickButton:SetText(shown and "Show rules" or "Choose item")
+end
+
+local function setSource(place)
+	pickArea.source.set(place)
+	scrollToTop("BagBrAInPickScroll")
+	if pickArea:IsShown() then updatePicker() end
 end
 
 -- Takes the item the player is holding and puts it back where it was.
@@ -136,6 +192,7 @@ local function receive()
 	if kind ~= "item" then return end
 	ClearCursor()
 	setItem(id, link)
+	showPicker(false)
 	say()
 end
 
@@ -152,7 +209,7 @@ end
 
 function UI.add()
 	local action = actionOf(selected)
-	if not item then return say("Drag an item onto the slot first.") end
+	if not item then return say("Drag an item onto the slot or choose one first.") end
 	local function value(name) return action[name] and fields[name]:GetText():match("^%s*(.-)%s*$") or "" end
 	local amount, keep, tab, to = value("amount"), value("keep"), value("tab"), value("to")
 	if action.needs == "amount" and amount == "" then return say("Enter the number.") end
@@ -190,6 +247,7 @@ function UI.add()
 end
 
 local function select_(value)
+	if value ~= selected then setSource(SOURCE_OF[value] or "bags") end
 	selected = value
 	if form.menu.value ~= value then form.menu.set(value) end
 	showFields()
@@ -208,7 +266,9 @@ local function buildForm(parent)
 	itemTooltip(slot)
 	slot:SetScript("OnReceiveDrag", receive)
 	slot:SetScript("OnClick", function()
-		if CursorHasItem() or GetCursorInfo() == "item" then receive() else setItem() end
+		if CursorHasItem() or GetCursorInfo() == "item" then receive()
+		elseif item then setItem()
+		else showPicker(true) end
 	end)
 	parent.slot = slot
 	parent.name = label(parent, "", 48, -16, "GameFontHighlight")
@@ -222,7 +282,9 @@ local function buildForm(parent)
 	fields.always = check("Always", parent, "at every visit", 4, -78)
 	fields.account = check("Account", parent, "for all characters", 130, -78)
 	button(parent, "Add rule", 90, 434, -80, function() UI.add() end)
+	pickButton = button(parent, "Choose item", 100, 424, -10, function() showPicker(not pickArea:IsShown()) end)
 end
+
 
 -- the list of rules ----------------------------------------------------------
 local shown = {} -- { number, entry } that pass the search, in order
@@ -294,6 +356,39 @@ local function ruleTooltip(self)
 	GameTooltip:Show()
 end
 
+local function buildPicker(parent)
+	local source = dropdown("BagBrAInSource", parent, "", 130, 200, -120, function() return SOURCES end, "bags", setSource)
+	parent.source = source
+	local find = box("PickFind", parent, "Search", 180, 10, -124)
+	find:SetScript("OnTextChanged", function()
+		scrollToTop("BagBrAInPickScroll")
+		updatePicker()
+	end)
+	parent.hint = label(parent, "", 8, -156)
+	local scroll = CreateFrame("ScrollFrame", "BagBrAInPickScroll", parent, "FauxScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 4, -148)
+	scroll:SetWidth(WIDTH - 60)
+	scroll:SetHeight(ROWS * ROW)
+	scroll:SetScript("OnVerticalScroll", function(self, offset)
+		FauxScrollFrame_OnVerticalScroll(self, offset, ROW, updatePicker)
+	end)
+	local width = (WIDTH - 60) / COLUMNS
+	for i = 1, ROWS * COLUMNS do
+		local row = buildRow(parent, math.ceil(i / COLUMNS), -148)
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", parent, "TOPLEFT", 4 + (i - 1) % COLUMNS * width, -148 - (math.ceil(i / COLUMNS) - 1) * ROW)
+		row:SetWidth(width - 4)
+		row.text:SetWidth(width - 32)
+		row:SetScript("OnClick", function(self)
+			setItem(self.entry.id, self.entry.link)
+			say()
+			showPicker(false)
+		end)
+		row:Hide()
+		picks[i] = row
+	end
+end
+
 local function buildList(parent)
 	local find = box("Find", parent, "Search", 180, 10, -124)
 	find:SetScript("OnTextChanged", function()
@@ -351,6 +446,7 @@ end
 -- Only fills in the form; the player decides.
 local function use(s)
 	UI.show("rules")
+	showPicker(false)
 	setItem(s.id, s.link)
 	select_(ACTION_FOR[s.label])
 	fields.to:SetText(s.to or "")
@@ -387,11 +483,24 @@ UI.label, UI.button, UI.box, UI.checkbox, UI.dropdown, UI.row, UI.setShown = lab
 function UI.addTab(name, title, build)
 	table.insert(tabs, { name, title, build })
 end
-UI.addTab("rules", "Rules", function(pane) buildForm(pane); buildList(pane) end)
+UI.addTab("rules", "Rules", function(pane)
+	local function area()
+		local frame = CreateFrame("Frame", nil, pane)
+		frame:SetAllPoints(pane)
+		return frame
+	end
+	listArea, pickArea = area(), area()
+	wipe(picks)
+	pickArea:Hide()
+	buildForm(pane)
+	buildList(listArea)
+	buildPicker(pickArea)
+end)
 UI.buildSuggestions = buildSuggestions
 
 function UI.refresh()
-	if window and window:IsShown() and panes.rules:IsShown() then updateRules() end
+	if not (window and window:IsShown() and panes.rules:IsShown()) then return end
+	if pickArea:IsShown() then updatePicker() else updateRules() end
 end
 
 local function build()

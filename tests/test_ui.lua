@@ -145,4 +145,29 @@ group(); SlashCmdList.BAGBRAIN("r a account bank name=silk"); pick(BagBrAInGroup
 preview(); check("account rule comes later", notes():find("goes first"), nil)
 BagBrAInGroupAccount:SetChecked(true); Sim.click(BagBrAInGroupAccount); preview(); check("account rule goes first", notes():find("goes first") ~= nil, true)
 
+-- choosing the item from a list
+local function choices()
+	local found = {}
+	for _, f in ipairs(Sim.frames()) do if f.entry and f:IsShown() and f.parent:IsShown() then table.insert(found, f) end end
+	return found
+end
+setup()
+Sim.defineItem(4, { name = "Apple", stack = 20 }); Sim.defineItem(5, { name = "Ore", stack = 20 })
+Sim.setBag(-1, 28); Sim.put(-1, 1, 4, 7); Sim.put(-1, 2, 4, 3)
+Sim.setGuildTab(1, { canDeposit = true, remaining = -1 }); Sim.put(101, 1, 5, 9)
+Sim.put(0, 2, 2)
+local function wait() local stop = Sim.now + 3; Sim.run(function() return Sim.now >= stop end) end
+BagBrAInSlot.scripts.OnClick(BagBrAInSlot)
+check("empty slot opens the list", #choices(), 2); check("sorted", choices()[1].entry.name, "Cloth"); check("count", choices()[1].entry.count, 5)
+type_("PickFind", "swo"); check("search", #choices(), 1); type_("PickFind", "")
+ns.UI.select("withdraw"); check("source follows", BagBrAInSource.value, "bank"); check("bank not seen", #choices(), 0)
+Sim.openBank(); wait(); Sim.closeBank(); ns.UI.refresh()
+check("bank", #choices(), 1); check("summed", choices()[1].entry.count, 10)
+Sim.click(choices()[1]); check("list closed", #choices(), 0); check("in the slot", BagBrAInSlot.link:find("Apple") ~= nil, true)
+type_("Amount", "4"); ns.UI.add(); check("withdraw rule", rule().action, "take"); check("apple", rule().conditions[1][3], 4)
+Sim.guildTab = 1; Sim.openGuildBank(); QueryGuildBankTab(1); wait(); Sim.closeGuildBank()
+ns.UI.select("gwithdraw"); BagBrAInSlot.scripts.OnClick(BagBrAInSlot)
+check("guild", choices()[1].entry.name, "Ore"); check("guild count", choices()[1].entry.count, 9)
+ns.UI.select("sell"); check("back to bags", BagBrAInSource.value, "bags"); check("bag items", #choices(), 2)
+
 print(passed .. " checks passed")

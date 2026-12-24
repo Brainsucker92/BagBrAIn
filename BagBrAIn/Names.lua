@@ -9,7 +9,7 @@ local WAIT = 0.5  -- changes often come in groups
 local SHOWN = 10  -- at most so many suggestions
 local SLOTS = 98  -- per guild bank tab
 
--- ns.char.names.bank and .guild[tab]: item ID -> { name, stack size }
+-- ns.char.names.bank and .guild[tab]: item ID -> { name, stack size, number there }
 ns.on("PLAYER_LOGIN", function()
 	ns.char.names = ns.char.names or { bank = {}, guild = {} }
 end)
@@ -21,9 +21,14 @@ local function bankChanged() if ns.bankOpen then bankAt = GetTime() + WAIT end e
 for _, event in ipairs({ "BANKFRAME_OPENED", "BAG_UPDATE", "PLAYERBANKSLOTS_CHANGED" }) do ns.on(event, bankChanged) end
 ns.on("GUILDBANKBAGSLOTS_CHANGED", function() guildAt = GetTime() + WAIT end)
 
+local function note(found, id, name, stack, count)
+	found[id] = found[id] or { name, stack, 0 }
+	found[id][3] = found[id][3] + count
+end
+
 local function inBags(bags)
 	local found = {}
-	Items.each(bags, function(_, _, info) found[info.id] = { info.name, info.stack } end)
+	Items.each(bags, function(_, _, info, count) note(found, info.id, info.name, info.stack, count) end)
 	return found
 end
 
@@ -38,7 +43,7 @@ local function readGuild()
 	for slot = 1, SLOTS do
 		local link = GetGuildBankItemLink(tab, slot)
 		local info = link and Items.info(link)
-		if info then found[info.id] = { info.name, info.stack } end
+		if info then note(found, info.id, info.name, info.stack, select(2, GetGuildBankItemInfo(tab, slot)) or 1) end
 	end
 	if next(found) then ns.char.names.guild[tab] = found end
 end
@@ -81,6 +86,33 @@ end
 local function remembered(id)
 	for _, list in ipairs(lists("bank")) do if list[id] then return list[id] end end
 end
+-- What is in "bags", "bank" or "guild", sorted by name, as { id, name, link, count }.
+-- Bank and guild bank are as last seen. count is nil if it was not saved yet.
+function Names.list(place)
+	local found = {}
+	if place == "bags" then
+		found = inBags(ns.BAGS)
+	elseif place == "bank" then
+		found = ns.char.names.bank
+	else
+		for _, tab in pairs(ns.char.names.guild) do
+			for id, item in pairs(tab) do
+				if item[3] then note(found, id, item[1], item[2], item[3]) else found[id] = found[id] or { item[1], item[2], 0 } end
+			end
+		end
+	end
+	local list = {}
+	for id, item in pairs(found) do
+		local count = item[3] and item[3] > 0 and item[3] or nil
+		table.insert(list, { id = id, name = item[1], link = linkOf(id, item), count = count })
+	end
+	table.sort(list, function(a, b)
+		if a.name ~= b.name then return a.name < b.name end
+		return a.id < b.id
+	end)
+	return list
+end
+
 function Names.link(id)
 	local item = remembered(id)
 	return item and linkOf(id, item)
