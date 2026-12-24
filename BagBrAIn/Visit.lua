@@ -3,7 +3,7 @@
 local _, ns = ...
 local Visit = {}
 ns.Visit = Visit
-local Items, Rules = ns.Items, ns.Rules
+local Items, Rules, Turn = ns.Items, ns.Rules, ns.Turn
 
 local DELAY = 0.5 -- the window and its contents need a moment
 
@@ -32,18 +32,17 @@ end
 -- After a rule was changed: carries it out now if the player is already there.
 function Visit.again(kind) if places[kind].open then begin(kind) end end
 
--- Returns false if there was nothing to stop.
-function Visit.stop()
-	local had = queue ~= nil
-	queue = nil
-	return had
-end
-
+function Visit.stop() queue = nil end
 function Visit.active() return queue ~= nil end
+
+local turn = Turn.join({
+	active = Visit.active, stop = Visit.stop,
+	over = function() return "the rules have been carried out" end,
+})
 
 CreateFrame("Frame"):SetScript("OnUpdate", function()
 	if not queue or GetTime() < queue.at then return end
-	if ns.Sort.active() or ns.Transfer.busy() or ns.Vendor.busy() or ns.Mail.busy() then return end
+	if not Turn.mine(turn) then return end
 	if CursorHasItem() or GetCursorInfo() or SpellIsTargeting() then return end
 	local phase = queue.phases[1]
 	if not phase then queue = nil return end

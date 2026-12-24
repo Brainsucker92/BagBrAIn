@@ -126,7 +126,7 @@ local function step()
 	local mail = sending.mails[1]
 	if not mail then return stop() end
 	if sending.state == "attach" then
-		if CursorHasItem() or GetCursorInfo() or SpellIsTargeting() or ns.Sort.active() then return end
+		if CursorHasItem() or GetCursorInfo() or SpellIsTargeting() then return end
 		if ownMail() then -- or the previous mail is not cleared yet
 			sending.deadline = sending.deadline or now + 2
 			if now > sending.deadline then stop("you are writing a mail yourself") end
@@ -198,7 +198,7 @@ end)
 CreateFrame("Frame"):SetScript("OnUpdate", function() if sending then step() end end)
 
 -- Returns false if there was nothing to stop. A mail on its way is not affected.
-function Mail.stop()
+local function interrupt()
 	if not sending or sending.state == "sent" and #sending.mails == 1 then return false end
 	if sending.state == "sent" then
 		while #sending.mails > 1 do table.remove(sending.mails) end
@@ -207,3 +207,11 @@ function Mail.stop()
 	end
 	return true
 end
+
+-- The question to the player is already part of the job: the mails are planned with the
+-- places where the items are now.
+ns.Turn.join({
+	active = function() return sending ~= nil or prepared ~= nil end,
+	holds = Mail.busy, stop = interrupt,
+	over = function() return sending and "the mails are sent" or "you have answered the question about the mails" end,
+})

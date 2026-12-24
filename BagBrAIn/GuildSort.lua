@@ -6,7 +6,7 @@
 local _, ns = ...
 local GuildSort = {}
 ns.GuildSort = GuildSort
-local Items, Layout = ns.Items, ns.Layout
+local Items, Layout, Turn = ns.Items, ns.Layout, ns.Turn
 local same = Layout.same
 
 local SLOTS = 98
@@ -16,6 +16,7 @@ local REMIND = 1   -- ask for the tab again if a move does not show
 local TIMEOUT = 5
 
 local job, arrived = nil, false
+local turn -- see Turn.lua
 local frame = CreateFrame("Frame")
 frame:Hide()
 
@@ -120,15 +121,18 @@ local function step()
 		end
 	end
 
+	if not Turn.mine(turn) then
+		job.progress = now
+		return
+	end
 	local moves, open = Layout.moves(slots, content, Layout.goal(slots, content), {})
 	if not open then
 		if job.count == 0 then return finish("Tab %d is already sorted, nothing left to do.", tab) end
 		return finish("Tab %d of the guild bank sorted (%d moves).", tab, job.count)
 	end
 
-	-- as for the bags: never act while the player is busy, and rules come first
-	if ns.inCombat or InCombatLockdown() or CursorHasItem() or GetCursorInfo() or SpellIsTargeting()
-		or ns.Visit.active() or ns.Transfer.busy() then
+	-- as for the bags: never act while the player is busy
+	if ns.inCombat or InCombatLockdown() or CursorHasItem() or GetCursorInfo() or SpellIsTargeting() then
 		job.progress = now
 		return
 	end
@@ -179,6 +183,9 @@ end
 
 function GuildSort.active() return job ~= nil end
 
-function GuildSort.stop()
-	if job then finish("Sorting stopped.") end
-end
+turn = Turn.join({
+	sorting = true, active = GuildSort.active,
+	holds = function() return job ~= nil and job.move ~= nil end,
+	stop = function() finish("Sorting stopped.") end,
+	over = function() return "the guild bank tab is sorted" end,
+})

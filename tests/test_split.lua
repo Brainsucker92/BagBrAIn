@@ -47,7 +47,7 @@ Sim.hover(0, 4); bb("split 6"); wait(); check("both", row(0, 4), "1x5 3x6 1x15 3
 
 setup() -- the bank, with its own buttons and with those of a bag addon
 Sim.put(-1, 3, 1, 10); Sim.put(5, 1, 1, 10); Sim.openBank()
-Sim.hover(-1, 3, "BankFrameItem3"); bb("split 4"); check("not during a visit", said("still being moved"), true)
+Sim.hover(-1, 3, "BankFrameItem3"); bb("split 4"); check("not during a visit", said("Not split: wait until the rules have been carried out"), true)
 Sim.run(function() return not ns.Visit.active() end); bb("split 4"); wait(); check("bank", row(-1, 3), "1x4 - 1x6")
 Sim.hover(-1, 3); bb("split 1"); wait(); check("bag addon", row(-1, 3), "1x4 1x1 1x5")
 Sim.hover(5, 1); bb("split 2"); wait(); check("bank bag", row(5, 2), "1x8 1x2"); check("bags untouched", row(0, 4), "- - - -")

@@ -42,6 +42,11 @@ function Sim.totals()
 	return t
 end
 function Sim.inFlight() return #queue end
+function Sim.moving() -- only moves, not answers about a guild bank tab
+	local n = 0
+	for _, r in ipairs(queue) do if r.to then n = n + 1 end end
+	return n
+end
 
 -- events and time -----------------------------------------------------------
 function Sim.fire(event, ...)

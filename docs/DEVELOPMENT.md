@@ -2,7 +2,7 @@
 
 BagBrAIn is written in Lua 5.1 for the WoW 3.3.5a client (interface 30300). It needs
 no libraries. Read the [specification](SPEC.md) before changing behavior: it says how
-everything is supposed to work.
+everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for it.
 
 ## Ground rules
 
@@ -19,6 +19,7 @@ everything is supposed to work.
 | File | Purpose |
 |---|---|
 | `Core.lua` | chat output, events, saved variables, lists of bags |
+| `Turn.lua` | decides which job may move items now, stops them all |
 | `Items.lua` | properties of an item, reading slots and tooltips |
 | `Names.lua` | finds items by name, remembers what is in the bank and guild bank |
 | `Layout.lua` | plans the sorted bags, without touching the game |
@@ -74,6 +75,9 @@ Everything is in `BagBrAInDB`:
   positions are the numbers the player sees. Do not read the two lists directly.
 - **Four moves at once.** Each move causes several bag events, and all other addons
   react to them. More moves at the same time froze the game.
+- **`Turn.lua`** is the only place that knows which jobs there are. A file that moves
+  items joins with `Turn.join` and asks `Turn.mine` before it starts something, never
+  while it already has its turn. Otherwise two jobs could wait for each other forever.
 - **`ns.acting`** is true while BagBrAIn itself moves something. Without it, the hooks
   in `History.lua` would record it as a choice of the player.
 - **The guild bank looks empty** until the server has sent the tab. Moving something

@@ -109,9 +109,8 @@ end
 function Split.command(text)
 	local n = text == "" and 1 or tonumber(text:match("^%d+$"))
 	if not n or n < 1 then return ns.print("/bb split [<number>] - split this number off the stack under the mouse, without a number 1") end
-	if ns.Sort.active() or Transfer.busy() or ns.Vendor.busy() or ns.Mail.busy() or ns.Visit.active() then
-		return ns.print("Not split: items are still being moved.")
-	end
+	local reason = ns.Turn.busy()
+	if reason then return ns.print("Not split: wait until %s.", reason) end
 	if CursorHasItem() or GetCursorInfo() or SpellIsTargeting() then
 		return ns.print("Not split: there is something on the cursor.")
 	end

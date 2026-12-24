@@ -174,6 +174,10 @@ the bank instead, and while the guild bank is open, [the open tab](#sorting-a-gu
 - Items that fit a special bag, for example herbs in a herb bag, go there first.
 - The order is: quality, type, subtype, item level, name.
 - During combat sorting pauses and continues afterwards.
+- Rules and mails go first. If you open the bank while your bags are being sorted, the
+  rules are carried out at once and the rest is sorted afterwards. If that takes longer,
+  the chat says what sorting is waiting for, for example your answer to the question
+  about the mails.
 - If an item cannot be moved, sorting stops after ten seconds and names it.
 
 ### Sorting a guild bank tab
@@ -196,7 +200,8 @@ splits off 1.
 It is most useful as a macro: create one with the text `/bb split` or `/bb split 5`, put
 it on your action bar, and press its key while the mouse is over a stack.
 
-Sorting merges the stacks again.
+Sorting merges the stacks again. While items are being moved or the question about the
+mails is open, nothing is split and the chat says why.
 
 ## Bank
 

@@ -27,11 +27,11 @@ local job
 
 function Transfer.busy() return job ~= nil end
 
--- Stops after the moves that are under way. Returns false if there are none.
-function Transfer.stop()
-	if job then job.stop = true end
-	return job ~= nil
-end
+ns.Turn.join({
+	active = Transfer.busy, holds = Transfer.busy,
+	stop = function() job.stop = true end, -- after the moves that are under way
+	over = function() return "the items have been moved" end,
+})
 
 -- places ---------------------------------------------------------------------
 -- All slots of these bags, special-purpose bags first.

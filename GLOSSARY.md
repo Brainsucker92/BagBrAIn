@@ -1,0 +1,34 @@
+# BagBrAIn
+
+An inventory addon for WoW 3.3.5a. These are the words for what it does with the
+player's items.
+
+## Language
+
+**Rule**:
+What the player wants done with an item or a group of items at a bank, guild bank,
+vendor or mailbox.
+_Avoid_: filter, setting
+
+**Visit**:
+The time a bank, guild bank, vendor or mailbox is open, in which the **Rules** for that
+place are carried out.
+_Avoid_: session, phase
+
+**Job**:
+Something BagBrAIn carries out that moves items: **Sorting** or a **Rule Job**.
+_Avoid_: task, process, operation
+
+**Sorting**:
+A **Job** that puts the bags, the bank or one guild bank tab in order.
+_Avoid_: cleanup, restacking
+
+**Rule Job**:
+A **Job** that carries out **Rules**: depositing, withdrawing, selling or mailing. For
+mail it begins with the question to the player, not with the answer.
+_Avoid_: transfer, automation
+
+**Turn**:
+The right of one **Job** to move items while the others wait. A **Rule Job** always gets
+it before **Sorting**.
+_Avoid_: lock, priority, queue

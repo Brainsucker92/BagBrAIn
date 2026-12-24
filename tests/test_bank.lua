@@ -31,7 +31,7 @@ local function bb(text)
 end
 local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
 local function link(id) return (select(2, GetItemInfo(id))) end
-local function busy() return ns.Visit.active() or ns.Transfer.busy() or ns.Vendor.busy() or ns.Mail.busy() or ns.Sort.active() or Sim.inFlight() > 0 end
+local function busy() return ns.Visit.active() or not Sim.popup and ns.Turn.busy() ~= nil or Sim.inFlight() > 0 end
 local function finish() assert(Sim.run(function() return not busy() end)) end
 local function row(bag, n)
 	local t = {}
@@ -80,7 +80,7 @@ bb("rule add bank quality>=0"); Sim.put(0, 1, 1, 5); Sim.put(0, 2, 2); Sim.put(0
 Sim.openBank(); Sim.run(ns.Transfer.busy); check("four at once", Sim.inFlight(), 4); bb("sort"); finish()
 check("herb bag", row(5, 1), "3x5"); check("bags empty", row(0, 5), "- - - - -"); check("sorted afterwards", row(-1, 4), "2x1 4x10 1x5 -"); check("clean", clean(), 0)
 
-setup() -- a sort that is under way is finished first; the cursor is left alone
+setup() -- a sort that is under way lets the rules go first; the cursor is left alone
 bb("bank deposit " .. link(1)); Sim.put(0, 5, 1, 5); Sim.put(0, 7, 2); bb("sort"); Sim.openBank(); finish(); check("both", row(0, 2) .. " " .. row(-1, 1), "2x1 - 1x5"); Sim.closeBank()
 Sim.put(0, 5, 1, 5); PickupContainerItem(0, 1); Sim.openBank(); check("waits", Sim.run(function() return not busy() end, 3), false); check("held", CursorHasItem(), 1); ClearCursor(); finish(); check("then goes on", row(-1, 1), "1x10")
 

@@ -39,6 +39,7 @@ with items no rule covers.
 - If the bags change while sorting (loot, trade), plan again.
 - Pause in combat and continue afterwards.
 - If nothing moves for 10 seconds, stop and name the item that is stuck.
+- Rules go before sorting, see "Turns".
 - A second click right after a finished sort reports that nothing is left to do.
 
 ### Client behaviour to rely on
@@ -63,6 +64,22 @@ with items no rule covers.
   does not fit completely is split first.
 - Plans again if others change the tab. Stops if a move is refused, another tab is
   opened or the guild bank is closed. Pauses in combat.
+
+## Turns
+
+The words are those of [GLOSSARY.md](../GLOSSARY.md).
+
+- Only one job moves items at a time. The others wait.
+- Rule jobs go before sorting, also when sorting began first. Sorting finishes only the
+  moves that are under way, waits and then plans again. So in the end everything is
+  sorted, including what the rules have moved.
+- The question about the mails is already part of the job: sorting waits until it is
+  answered and the mails are sent, because the mails are planned with the places of the
+  items. That includes the waits after a refused mail.
+- If sorting waits for more than a second, it says once what for.
+- `/bb stop` stops everything, also what is waiting. The question about the mails stays.
+- `/bb split` never waits, because it needs the mouse where it is now. It says what is
+  going on instead.
 
 ## Splitting (0.1)
 

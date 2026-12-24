@@ -31,7 +31,7 @@ local function bb(text)
 end
 local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
 local function link(id) return (select(2, GetItemInfo(id))) end
-local function busy() return ns.Visit.active() or ns.Transfer.busy() or ns.Vendor.busy() or ns.Mail.busy() or ns.Sort.active() or Sim.inFlight() > 0 end
+local function busy() return ns.Visit.active() or not Sim.popup and ns.Turn.busy() ~= nil or Sim.inFlight() > 0 end
 local function finish() assert(Sim.run(function() return not busy() end)) end
 local function row(bag, n)
 	local t = {}

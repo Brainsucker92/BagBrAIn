@@ -2,7 +2,7 @@
 local _, ns = ...
 local Sort = {}
 ns.Sort = Sort
-local Items, Layout = ns.Items, ns.Layout
+local Items, Layout, Turn = ns.Items, ns.Layout, ns.Turn
 local same = Layout.same
 
 local FALLBACK = 0.5 -- look again after this time even without an event
@@ -16,6 +16,7 @@ local LIMIT = 4
 -- job.pending: moves the server has not answered yet, each with the contents of
 -- both slots before (a, b) and after (afterA, afterB) the move.
 local job, dirty, wait = nil, false, 0
+local turn -- see Turn.lua
 local frame = CreateFrame("Frame")
 frame:Hide()
 
@@ -99,8 +100,9 @@ end
 
 local function step()
 	local now = GetTime()
-	-- Selling or a transfer is still changing the bags: look when that is over.
-	if #job.pending == 0 and (ns.Vendor.busy() or ns.Transfer.busy() or ns.Mail.busy()) then
+	-- Rules are changing the bags: look again when they are done.
+	local mine = Turn.mine(turn)
+	if #job.pending == 0 and not mine then
 		job.progress = now
 		return
 	end
@@ -110,6 +112,7 @@ local function step()
 		return
 	end
 	local busy = settle(content, locked)
+	if #job.pending == 0 and not mine then return end
 	local goal = Layout.goal(slots, content)
 	local moves, open = Layout.moves(slots, content, goal, busy)
 
@@ -138,6 +141,7 @@ local function step()
 		local link = move and move.a.info.link or job.rejected or blocked and content[blocked.from.id].info.link
 		return finish("Sorting stopped: %s cannot be moved.", link or "an item")
 	end
+	if not mine then return end -- only the moves under way are finished
 	for _, move in ipairs(moves) do
 		if #job.pending >= LIMIT then break end
 		execute(move, content)
@@ -171,8 +175,11 @@ function Sort.start()
 	step()
 end
 
-function Sort.stop()
-	if job then finish("Sorting stopped.") else ns.print("Not sorting.") end
-end
-
 function Sort.active() return job ~= nil end
+
+turn = Turn.join({
+	sorting = true, active = Sort.active,
+	holds = function() return job ~= nil and #job.pending > 0 end,
+	stop = function() finish("Sorting stopped.") end,
+	over = function() return job.bank and "the bank is sorted" or "the bags are sorted" end,
+})

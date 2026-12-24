@@ -5,6 +5,7 @@
 ## SavedVariables: BagBrAInDB
 
 Core.lua
+Turn.lua
 Items.lua
 Names.lua
 Layout.lua

@@ -285,16 +285,9 @@ local function mailCommand(text)
 	save("mail", { action = "mail", to = alts[1] or to, keep = parts.keep, count = parts.number }, parts)
 end
 
-local function stop()
-	local visit, transfer, mail = ns.Visit.stop(), ns.Transfer.stop(), ns.Mail.stop()
-	local guild = ns.GuildSort.active()
-	ns.GuildSort.stop()
-	if ns.Sort.active() or not (visit or transfer or mail or guild) then ns.Sort.stop() end
-end
-
 local commands = {
 	sort = function() ns.Sort.start() end,
-	stop = stop,
+	stop = function() if not ns.Turn.stop() then ns.print("Not sorting.") end end,
 	recommend = function(text) ns.Recommend.start(complete({ "guess" }, text) == "guess") end,
 	split = function(text) ns.Split.command(text) end,
 	bank = withNames(bankCommand, BANK_VERBS, { withdraw = "bank", stock = "bank", reserve = "bank" }),

@@ -12,6 +12,7 @@ local selling -- { items = {...}, sold = {...}, left = number, deadline = time }
 local visit = 0 -- stacks sold since the vendor window was opened
 
 function Vendor.busy() return selling ~= nil end
+ns.Turn.join({ active = Vendor.busy, holds = Vendor.busy, over = function() return "the items are sold" end })
 
 local function report()
 	local money = 0
