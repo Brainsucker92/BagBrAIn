@@ -8,17 +8,23 @@ local Items, Visit = ns.Items, ns.Visit
 local POSTAGE = 30 -- copper for each attachment
 local PAUSE = 0.3  -- between attaching and sending, and between two mails
 local TIMEOUT = 10
+-- The server takes only so many mails in a while and then refuses them. We do not
+-- know its limit, so the same mail is tried again after these seconds.
+local RETRY = { 10, 30, 60, 120 }
+local SLOWER = 3     -- pause between the mails after a refusal
+local ERROR_WAIT = 0.5 -- the error message may come after MAIL_FAILED
 local POPUP = "BAGBRAIN_MAIL"
 
 local prepared -- mails waiting for the player's answer: list of { to, stacks }
-local sending  -- { mails, state = "attach", "attached" or "sent", at = time }
+local sending  -- { mails, state = "attach", "attached", "sent" or "refused", at = time }
+local lastError -- the game's last error message while sending
 
 function Mail.busy() return sending ~= nil end
 
 local function stop(reason)
 	local state = sending.state
 	sending = nil
-	if state == "attached" then ClearSendMail() end -- only our own attachments
+	if state == "attached" or state == "refused" then ClearSendMail() end -- only our own attachments
 	if reason then ns.print("Mail stopped: %s", reason) end
 	Visit.settle("mail")
 end
@@ -135,12 +141,23 @@ local function step()
 			local subject = mail.attached[1].info.name
 			if #mail.attached > 1 then subject = ("%s +%d"):format(subject, #mail.attached - 1) end
 			sending.state, sending.deadline = "sent", now + TIMEOUT
-			ns.acting = true
+			ns.acting, lastError = true, nil
 			SendMail(mail.to, subject, "")
 			ns.acting = false
 		elseif now > sending.deadline then
 			stop("the items could not be attached")
 		end
+	elseif sending.state == "refused" then
+		-- Errors that another try cannot change.
+		for _, text in pairs({ ERR_MAIL_TARGET_NOT_FOUND, ERR_MAIL_TO_SELF, ERR_MAIL_REACHED_CAP, ERR_NOT_ENOUGH_MONEY,
+			ERR_PLAYER_WRONG_FACTION, ERR_MAIL_BOUND_ITEM, ERR_ITEM_MAX_COUNT }) do
+			if lastError == text then return stop("the server refused the mail to " .. mail.to) end
+		end
+		local tries = (sending.tries or 0) + 1
+		if not RETRY[tries] then return stop("the server still refuses the mail to " .. mail.to .. ". Try again later") end
+		ClearSendMail() -- attached again after the wait, from wherever it still is
+		sending.tries, sending.state, sending.at, sending.deadline = tries, "attach", now + RETRY[tries], nil
+		ns.print("The server refused the mail to %s. Trying again in %d seconds, leave the mailbox open.", mail.to, RETRY[tries])
 	elseif now > sending.deadline then
 		stop("no answer from the server about the mail to " .. mail.to .. ". Check whether it has arrived")
 	end
@@ -153,13 +170,18 @@ ns.on("MAIL_SEND_SUCCESS", function()
 	for _, stack in ipairs(mail.attached) do
 		ns.print("Mailed to %s: %s x%d", mail.to, stack.info.link, stack.count)
 	end
-	sending.state, sending.at, sending.deadline = "attach", GetTime() + PAUSE, nil
+	sending.tries, sending.slow = nil, sending.slow or sending.tries and SLOWER
+	sending.state, sending.at, sending.deadline = "attach", GetTime() + (sending.slow or PAUSE), nil
 end)
-ns.on("MAIL_FAILED", function()
-	if not sending or sending.state ~= "sent" then return end
-	local to = sending.mails[1].to
-	sending.state = "attached" -- the items are still attached, stop() takes them off
-	stop("the server refused the mail to " .. to)
+-- The mail has not left. The items are still attached.
+local function refused()
+	if sending and sending.state == "sent" then sending.state, sending.at = "refused", GetTime() + ERROR_WAIT end
+end
+ns.on("MAIL_FAILED", refused)
+ns.on("UI_ERROR_MESSAGE", function(text)
+	if not sending then return end
+	lastError = text
+	if text == ERR_MAIL_DATABASE_ERROR then refused() end
 end)
 
 Visit.register("mail", "MAIL_SHOW", "MAIL_CLOSED", function() return { propose } end, function()

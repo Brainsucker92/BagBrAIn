@@ -272,6 +272,9 @@ Sorting merges the stacks again.
   `/bb mail Bob [item] 3` sends 1 to Ann and 3 to Bob. They are served in this order.
   A new command without a number, or for the same recipient, replaces.
 - Up to 12 stacks go into one mail. The postage is 30 copper per stack.
+- Some servers take only so many mails in a while ("Internal mail database error").
+  BagBrAIn then waits and sends the same mail again, after 10, 30, 60 and 120
+  seconds. Leave the mailbox open. `/bb stop` ends it; what was not sent keeps its rule.
 - If you are writing a mail yourself, BagBrAIn leaves it alone.
 - Nothing is mailed to the character you are playing.
 - To mail a part of a stack, it is split first. This needs a free bag slot.

@@ -186,6 +186,9 @@ with items no rule covers.
 - Does not touch a mail the player is writing.
 - Skips soulbound and conjured items. Sends the next mail only after the server
   has confirmed the previous one. Never mails to the current character.
+- A refused mail has not left. Unless the reason cannot change (unknown recipient,
+  full mailbox, no money, ...), it is sent again after 10, 30, 60 and 120 seconds, and
+  the following mails go more slowly. The server's limit is not known.
 - After a missing answer it stops and does not send again.
 
 ## Learning (recording from 0.1, recommendations in 0.4)

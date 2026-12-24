@@ -23,6 +23,8 @@ function Sim.reset()
 	bags, queue, frames, cursor, sold, attached, originals = {}, {}, {}, nil, {}, {}, {}
 	UISpecialFrames, Sim.menu = {}, {}
 	Sim.countMoves, Sim.faction, Sim.player = nil
+	Sim.mailError, Sim.failTimes = nil
+	ERR_MAIL_TARGET_NOT_FOUND, ERR_MAIL_DATABASE_ERROR = "Cannot find mail recipient.", "Internal mail database error."
 	Sim.messages, Sim.equipped, Sim.sets, Sim.actions, Sim.sentMail = {}, {}, {}, {}, {}
 	Sim.guildOpen, Sim.guildTabs, Sim.guildTab, Sim.guildQueries = false, {}, 1, 0
 	Sim.popup, Sim.purse, Sim.mailMoney = nil, 100000, 0
@@ -429,7 +431,15 @@ function GetSendMailItem(i) local a = attachment(i); if a then return items[a.id
 function SendMail(to, subject)
 	local fails = Sim.mailFails
 	send({ answer = function()
-		if fails then return Sim.fire("MAIL_FAILED") end
+		if fails then
+			Sim.fire("MAIL_FAILED")
+			local text = Sim.mailError or ERR_MAIL_TARGET_NOT_FOUND
+			if Sim.failTimes then
+				Sim.failTimes = Sim.failTimes - 1
+				if Sim.failTimes == 0 then Sim.mailFails = nil end
+			end
+			return Sim.fire("UI_ERROR_MESSAGE", text)
+		end
 		local n = 0
 		for _, a in pairs(attached) do bags[a[1]][a[2]] = nil; n = n + 1 end
 		attached = {}

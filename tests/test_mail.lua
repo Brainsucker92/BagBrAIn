@@ -147,6 +147,19 @@ check("one rule waits", #ns.char.rules, 1); check("the one that got nothing", ns
 setup(); bb("mail Adabert " .. link(1) .. " 1 once"); bb("mail adabert " .. link(1) .. " 2 once"); check("same recipient replaces", #ns.char.rules, 1); check("new number", ns.char.rules[1].count, 2)
 setup(); three(); bb("mail Bob " .. link(1) .. " once"); check("all of them replaces", #ns.char.rules, 1)
 
+-- the server's limit: the same mail is tried again
+local function refuse(times)
+	setup(); bb("mail Bob " .. link(1) .. " 1 once"); Sim.put(0, 1, 1, 5)
+	Sim.mailFails, Sim.failTimes, Sim.mailError = true, times, ERR_MAIL_DATABASE_ERROR
+	Sim.openMail(); finish(); Sim.messages = {}; Sim.answer(true)
+end
+refuse(2); assert(Sim.run(function() return not ns.Mail.busy() end, 100))
+check("sent after waiting", #Sim.sentMail, 1); check("one item", GetItemCount(1), 4); check("done", #ns.char.rules, 0); check("told", said("Trying again in 30"), true)
+refuse(); assert(Sim.run(function() return not ns.Mail.busy() end, 400)); check("gives up", said("still refuses"), true)
+check("five tries", Sim.stats.requests, 6); check("nothing lost", GetItemCount(1), 5); check("rule stays", #ns.char.rules, 1); check("nothing attached", GetSendMailItemLink(1), nil)
+refuse(); assert(Sim.run(function() return said("Trying again") end, 20)); SlashCmdList.BAGBRAIN("stop"); check("stop while waiting", ns.Mail.busy(), false); check("kept", GetItemCount(1), 5)
+refuse(); assert(Sim.run(function() return said("Trying again") end, 20)); Sim.closeMail(); check("closed while waiting", ns.Mail.busy(), false); check("rule kept", #ns.char.rules, 1)
+
 -- two split portions in one mail
 setup(); bb("mail Adabert " .. link(1) .. " 1 once"); bb("mail Sellbert " .. link(1) .. " 2 once")
 bb("mail Adabert " .. link(4) .. " 2 once"); bb("mail Sellbert " .. link(4) .. " 3 once")
