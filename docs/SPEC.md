@@ -196,7 +196,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   are all carried out at the same visit, in the order given; a stack is split as often
   as needed. Otherwise the newest rule for an item replaces the previous one.
 - The other characters of the player on this realm and faction are offered as
-  recipients in the window, and `/bb mail` completes the beginning of their names.
+  recipients in the window. The beginning of their names is completed everywhere, also
+  in `/bb rule add mail`. If it fits several, nothing is saved.
 - Groups items by recipient, up to 12 attachments per mail.
 - The numbers are exact. If necessary one stack is split, after the player has
   agreed. This needs a free slot; without one the rest stays for the next visit.
@@ -282,8 +283,11 @@ the minimap). Tabs:
   items before the rule is added.
 - "Suggestions". A suggestion only fills the form.
 
-The window changes rules only through the slash commands. A "never" rule made in the
-window is moved to the front of its group. The window keeps its position.
+The window and the slash commands make rules in the same way: what one of them refuses,
+the other refuses as well, with the same reason. The window says "Rule saved." only if
+there is a new rule. Otherwise it says why there is none and keeps what was entered. A
+"never" rule made in the window goes to the front of its group. The window keeps its
+position.
 
 ## Publishing
 

@@ -10,6 +10,11 @@ What the player wants done with an item or a group of items at a bank, guild ban
 vendor or mailbox.
 _Avoid_: filter, setting
 
+**Request**:
+What the player asks for with a command or in the window. It becomes a **Rule**, or is
+refused with a reason.
+_Avoid_: command, form, order
+
 **Quota**:
 How many items a **Rule** still has to move. It goes down with every confirmed move, and
 also with a move whose outcome can no longer be seen.

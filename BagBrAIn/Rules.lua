@@ -25,14 +25,20 @@ ns.on("PLAYER_LOGIN", function()
 end)
 
 -- Returns all rules that apply to this character, in order. The position in this list
--- is the number the player sees. Each entry is { rule, list, index }, with the list the
--- rule is saved in and its place there.
+-- is the number the player sees. Each entry is { rule, list, index, account }, with the list
+-- the rule is saved in, its place there, and whether that is the list of the account.
 function Rules.all()
 	local all = {}
 	for _, list in ipairs({ ns.char.rules, ns.db.rules }) do
-		for index, rule in ipairs(list) do table.insert(all, { rule = rule, list = list, index = index }) end
+		for index, rule in ipairs(list) do table.insert(all, { rule = rule, list = list, index = index, account = list == ns.db.rules }) end
 	end
 	return all
+end
+
+-- Adds a rule behind the others of its group, or before them.
+function Rules.add(rule, account, first)
+	local rules = account and ns.db.rules or ns.char.rules
+	table.insert(rules, first and 1 or #rules + 1, rule)
 end
 
 -- matching ------------------------------------------------------------------

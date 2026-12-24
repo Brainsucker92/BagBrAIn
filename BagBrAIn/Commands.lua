@@ -1,11 +1,11 @@
 -- /bagbrain and /bb
 local _, ns = ...
-local Rules, History = ns.Rules, ns.History
+local Rules, Request, History = ns.Rules, ns.Request, ns.History
 
 -- Every subcommand can be abbreviated. Returns the first name that starts with the
 -- word, or nil. So the order of the names decides what "s" or "b" means.
 local COMMANDS = { "sort", "split", "stop", "bank", "button", "guild", "vendor", "mail", "rule", "recommend", "history" }
-local BANK_VERBS, GUILD_VERBS = { "deposit", "withdraw", "stock", "reserve" }, { "deposit", "withdraw" }
+local BANK_VERBS, GUILD_VERBS, VENDOR_VERBS = { "deposit", "withdraw", "stock", "reserve" }, { "deposit", "withdraw" }, { "sell" }
 local RULE_COMMANDS = { "list", "add", "remove", "move", "preview", "character", "account" }
 local function complete(names, word)
 	word = word:lower()
@@ -15,7 +15,7 @@ end
 
 -- The text of a rule for a list: "3. bank item=[Cloth] (account)"
 local function numbered(number, entry)
-	return ("%d. %s%s"):format(number, Rules.text(entry.rule), entry.list == ns.db.rules and " (account)" or "")
+	return ("%d. %s%s"):format(number, Rules.text(entry.rule), entry.account and " (account)" or "")
 end
 
 local function showMatches(number, entry, matched)
@@ -31,6 +31,18 @@ local function locate(rule)
 	for number, entry in ipairs(Rules.all()) do if entry.rule == rule then return number, entry end end
 end
 
+-- Says what has become of a request, also for the window.
+local function report(saved)
+	if saved.replaced then ns.print("Replaced: %s", Rules.text(saved.replaced)) end
+	local number, entry = locate(saved.rule)
+	if ns.Actions.of(saved.rule).out then
+		showMatches(number, entry, Rules.preview()[number])
+	else
+		ns.print("%s", numbered(number, entry)) -- what is in the bags does not matter here
+	end
+end
+ns.Commands = { report = report }
+
 local function ruleNumber(text)
 	local number = tonumber(text)
 	local entry = number and Rules.all()[number]
@@ -44,7 +56,7 @@ local function transfer(text, toAccount)
 	if text:lower() ~= "all" then
 		number, entry = ruleNumber(text)
 		if not number then return end
-		if (entry.list == ns.db.rules) == toAccount then
+		if entry.account == toAccount then
 			return ns.print("Rule %d already applies to %s.", number, toAccount and "the whole account" or "this character only")
 		end
 	end
@@ -63,9 +75,10 @@ local ruleCommands = {
 		local account = text:match("^%a+") and text:match("^%a+"):lower() == "account"
 		local rule, problem = Rules.parse(account and text:match("^%a+%s*(.*)$") or text)
 		if not rule then return ns.print("Rule not added: %s.", problem) end
-		table.insert(account and ns.db.rules or ns.char.rules, rule)
-		local number, entry = locate(rule)
-		showMatches(number, entry, Rules.preview()[number])
+		local saved
+		saved, problem = Request.add(rule, account)
+		if not saved then return ns.print("Rule not added: %s", problem) end
+		report(saved)
 	end,
 	remove = function(text)
 		local number, entry = ruleNumber(text)
@@ -172,8 +185,6 @@ local function withNames(command, verbs, places, exact)
 	end
 end
 
-local function hint() ns.print("Instead of <item link> you can write the name, or mo for the item under the mouse") end
-
 -- Splits "<item link> 20 tab 2 keep 5 always" into its parts, in any order. Returns nil
 -- if there is not exactly one link or something is left over.
 local function read(text)
@@ -190,99 +201,61 @@ local function read(text)
 	rest = rest:gsub(" always ", function() parts.once = nil return " " end, 1)
 	if parts.once then rest = rest:gsub(" once ", " ", 1) end -- allowed, but not needed
 	rest = rest:gsub(" (%d+) ", function(number) parts.number = tonumber(number) return " " end, 1)
-	if rest:find("%S") or parts.tab == 0 then return end
+	if rest:find("%S") then return end
 	return parts
 end
 
--- Whether the parts make sense for giving something away: a number is for one time only.
-local function isGiving(parts) return not parts.number or parts.number > 0 and parts.once and not parts.keep end
+local USAGE = {
+	vendor = {
+		"/bb vendor sell <item link> <number> - sell only this number, one time",
+		"/bb vendor sell <item link> [keep <number>] [always] - sell this item at the next vendor, all but this number",
+	},
+	bank = {
+		"/bb bank deposit <item link> [keep <number>] [always] - put this item in the bank, all but this number",
+		"/bb bank deposit <item link> <number> - put only this number in the bank, one time",
+		"/bb bank withdraw <item link> <number> - take this number out, one time",
+		"/bb bank stock <item link> <number> - always have this number in your bags: fetch what is missing, put away what is more",
+		"/bb bank reserve <item link> <number> - always have this number in the bank: deposit what is missing, take out what is more",
+	},
+	guild = {
+		"/bb guild deposit <item link> [tab <number>] [keep <number>] [always] - put this item in the guild bank",
+		"/bb guild deposit <item link> <number> [tab <number>] - put only this number in the guild bank, one time",
+		"/bb guild withdraw <item link> <number> [tab <number>] - take this number out, one time",
+		"/bb guild withdraw <item link> <number> [tab <number>] always - always carry this number: fetch what is missing",
+		"Without a tab: deposit uses the open one, or the first; withdraw searches all",
+	},
+	mail = {
+		"/bb mail <name> <item link> <number> - mail only this number, one time",
+		"/bb mail <name> <item link> [keep <number>] [always] - mail this item at the next mailbox, after asking",
+	},
+}
 
-local function save(kind, rule, parts)
-	rule.once = parts.once
-	local removed = Rules.setForItem(rule, parts.id, parts.account)
-	if removed then ns.print("Replaced: %s", Rules.text(removed)) end
-	local number, entry = locate(rule)
-	if not ns.Actions.of(rule).out then
-		ns.print("%s", numbered(number, entry)) -- what is in the bags does not matter here
-	else
-		showMatches(number, entry, Rules.preview()[number])
+-- Saves the request. If that is not possible, shows how the commands of this place are
+-- written, and why. what: see Request.lua, parts: from read, nil if the text could not be read.
+local function request(place, what, parts, to)
+	local saved, problem
+	if what and parts then
+		saved, problem = Request.save({ what = what, id = parts.id, amount = parts.number, keep = parts.keep, tab = parts.tab,
+			to = to, always = not parts.once, account = parts.account })
 	end
-	ns.Visit.again(kind)
+	if saved then return report(saved) end
+	ns.print("Instead of <item link> you can write the name, or mo for the item under the mouse")
+	for _, line in ipairs(USAGE[place]) do ns.print("%s", line) end
+	if problem then ns.print("Not saved: %s", problem) end -- last, so that it is not overlooked
 end
 
--- How many to withdraw, or nil. Without a number one piece, if the item does not stack.
-local function withdrawNumber(parts)
-	if parts.keep then return end
-	if parts.number then return parts.number > 0 and parts.number or nil end
-	return ns.Names.stack(parts.id) == 1 and 1 or nil
-end
-
-local function vendorCommand(text)
-	local verb, rest = text:match("^(%S*)%s*(.*)$")
-	local parts = read(rest)
-	if complete({ "sell" }, verb) ~= "sell" or not parts or parts.tab or not isGiving(parts) then
-		hint()
-		ns.print("/bb vendor sell <item link> <number> - sell only this number, one time")
-		return ns.print("/bb vendor sell <item link> [keep <number>] [always] - sell this item at the next vendor, all but this number")
-	end
-	save("vendor", { action = "sell", keep = parts.keep, count = parts.number }, parts)
-end
-
-local function bankCommand(text)
-	local verb, rest = text:match("^(%S*)%s*(.*)$")
-	local parts = read(rest)
-	verb = complete(BANK_VERBS, verb)
-	if parts and not parts.tab and verb == "deposit" and isGiving(parts) then
-		save("bank", { action = "bank", keep = parts.keep, count = parts.number }, parts)
-	elseif parts and not parts.tab and verb == "withdraw" and withdrawNumber(parts) then
-		local n = withdrawNumber(parts)
-		save("bank", parts.once and { action = "take", count = n } or { action = "keep", keep = n }, parts)
-	elseif parts and not parts.tab and (verb == "stock" or verb == "reserve") and not parts.keep and (parts.number or 0) > 0 then
-		parts.once = nil -- a constant number makes sense only at every visit
-		save("bank", { action = verb == "stock" and "keep" or "reserve", keep = parts.number }, parts)
-	else
-		hint()
-		ns.print("/bb bank deposit <item link> [keep <number>] [always] - put this item in the bank, all but this number")
-		ns.print("/bb bank deposit <item link> <number> - put only this number in the bank, one time")
-		ns.print("/bb bank withdraw <item link> <number> - take this number out, one time")
-		ns.print("/bb bank stock <item link> <number> - always have this number in your bags: fetch what is missing, put away what is more")
-		ns.print("/bb bank reserve <item link> <number> - always have this number in the bank: deposit what is missing, take out what is more")
-	end
-end
-
-local function guildCommand(text)
-	local verb, rest = text:match("^(%S*)%s*(.*)$")
-	local parts = read(rest)
-	verb = complete(GUILD_VERBS, verb)
-	-- where to deposit; a withdrawal without a tab searches all of them
-	local tab = parts and parts.tab or ns.guildOpen and GetCurrentGuildBankTab() or 1
-	if parts and verb == "deposit" and isGiving(parts) then
-		save("guild", { action = "guild", tab = tab, keep = parts.keep, count = parts.number }, parts)
-	elseif parts and verb == "withdraw" and withdrawNumber(parts) then
-		local n = withdrawNumber(parts)
-		save("guild", { action = "fetch", tab = parts.tab, count = parts.once and n or nil, keep = not parts.once and n or nil }, parts)
-	else
-		hint()
-		ns.print("/bb guild deposit <item link> [tab <number>] [keep <number>] [always] - put this item in the guild bank")
-		ns.print("/bb guild deposit <item link> <number> [tab <number>] - put only this number in the guild bank, one time")
-		ns.print("/bb guild withdraw <item link> <number> [tab <number>] - take this number out, one time")
-		ns.print("/bb guild withdraw <item link> <number> [tab <number>] always - always carry this number: fetch what is missing")
-		ns.print("Without a tab: deposit uses the open one, or the first; withdraw searches all")
+-- For "bank", "guild" and "vendor": the first word says what to do there.
+local function placeCommand(place, verbs)
+	return function(text)
+		local verb, rest = text:match("^(%S*)%s*(.*)$")
+		verb = complete(verbs, verb)
+		request(place, verb and place .. " " .. verb, read(rest))
 	end
 end
 
 local function mailCommand(text)
 	local to, rest = text:match("^([^%s%d|=<>~]+)%s*(.*)$")
-	local parts = to and read(rest)
-	if not parts or parts.tab or not isGiving(parts) then
-		hint()
-		ns.print("/bb mail <name> <item link> <number> - mail only this number, one time")
-		return ns.print("/bb mail <name> <item link> [keep <number>] [always] - mail this item at the next mailbox, after asking")
-	end
-	-- The beginning of the name of one of your characters is enough.
-	local alts = ns.Names.matching(to)
-	if #alts > 1 then return ns.print("Which one do you mean: %s?", table.concat(alts, ", ")) end
-	save("mail", { action = "mail", to = alts[1] or to, keep = parts.keep, count = parts.number }, parts)
+	request("mail", "mail", to and read(rest), to)
 end
 
 local commands = {
@@ -290,9 +263,9 @@ local commands = {
 	stop = function() if not ns.Turn.stop() then ns.print("Not sorting.") end end,
 	recommend = function(text) ns.Recommend.start(complete({ "guess" }, text) == "guess") end,
 	split = function(text) ns.Split.command(text) end,
-	bank = withNames(bankCommand, BANK_VERBS, { withdraw = "bank", stock = "bank", reserve = "bank" }),
-	guild = withNames(guildCommand, GUILD_VERBS, { withdraw = "guild" }),
-	vendor = withNames(vendorCommand, { "sell" }, nil, true), -- selling needs the full name
+	bank = withNames(placeCommand("bank", BANK_VERBS), BANK_VERBS, { withdraw = "bank", stock = "bank", reserve = "bank" }),
+	guild = withNames(placeCommand("guild", GUILD_VERBS), GUILD_VERBS, { withdraw = "guild" }),
+	vendor = withNames(placeCommand("vendor", VENDOR_VERBS), VENDOR_VERBS, nil, true), -- selling needs the full name
 	mail = withNames(mailCommand),
 	button = function() ns.toggleButton() end,
 	rule = function(text)

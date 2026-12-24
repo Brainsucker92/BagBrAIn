@@ -25,6 +25,7 @@ Guild.lua
 GuildSort.lua
 Mail.lua
 Split.lua
+Request.lua
 Button.lua
 UI.lua
 GroupUI.lua

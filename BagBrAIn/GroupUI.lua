@@ -1,5 +1,5 @@
 -- The tab for rules for groups of items. It shows what the rule would match while it
--- is being put together, and adds it with /bb rule add.
+-- is being put together.
 local _, ns = ...
 local UI, Rules = ns.UI, ns.Rules
 
@@ -44,7 +44,7 @@ end
 
 local function text(name) return (boxes[name]:GetText():gsub('"', ""):match("^%s*(.-)%s*$")) end
 
--- Returns the words after "rule add", or nil and what is missing.
+-- Returns the words for Rules.parse, or nil and what is missing.
 local function compose()
 	local action = actionOf(menus.action.value)
 	local words = { action[1] }
@@ -112,9 +112,12 @@ end
 
 local function add()
 	local words, problem = compose()
-	if words then problem = select(2, Rules.parse(words)) end
-	if not words or problem then return UI.say(problem) end
-	UI.addRule(words, account:GetChecked(), menus.action.value == "never")
+	local rule, saved
+	if words then rule, problem = Rules.parse(words) end
+	-- "never" only helps before all others that match
+	if rule then saved, problem = ns.Request.add(rule, account:GetChecked(), rule.action == "never") end
+	if not saved then return UI.say(problem) end
+	ns.Commands.report(saved)
 	UI.say("Rule saved. It is in the list on the Rules tab.")
 	account:SetChecked(false)
 	changed = true

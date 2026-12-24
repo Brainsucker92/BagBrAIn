@@ -31,7 +31,8 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `History.lua` | records what the player does by hand |
 | `Brain.lua` | the model that learns from those records, without touching the game |
 | `Recommend.lua` | `/bb recommend` |
-| `UI.lua` | the window; acts through the slash commands |
+| `Request.lua` | makes a rule out of what the player asks for, or says why not |
+| `UI.lua` | the window |
 | `GroupUI.lua` | its tab for rules for groups, with the preview |
 | `Visit.lua` | starts the rules when a window opens, removes finished rules |
 | `Vendor.lua` | selling |
@@ -49,15 +50,27 @@ mail popup.
 
 ### From a command to a move
 
-1. `Commands.lua` turns `/bb bank deposit [item] 5` into a rule and saves it.
+1. `Commands.lua` reads `/bb bank deposit [item] 5` and hands it to `Request.save`, which
+   checks it and saves the rule.
 2. When the bank opens, `Visit.lua` runs the phases that `Bank.lua` has registered.
 3. `Quota.surplus` and `Quota.missing` turn the rules into tasks: which item, how many.
 4. `Transfer.lua` carries out the tasks, waits for the server after each move and reports
    it to `Quota.moved`.
 5. `Visit.settle` removes the one-time rules for which `Quota.done` is true.
 
-The window (`UI.lua`) builds the same command text and hands it to the handler of
-`/bb`, so there is one way into the rules. A new action needs a command first.
+The window uses `Request.lua` as well, so there is one way into the rules: checks belong
+there, not into `Commands.lua` or `UI.lua`. `Request.lua` prints nothing and returns the
+rule or the reason why there is none.
+
+### Adding an action
+
+1. An entry in `Actions.lua`: where it happens, what can be given, how many items go in
+   or out, what it refuses. The rules, the numbers and the tab for groups follow from it.
+2. An entry in `Request.kinds`, if there is a command for a single item. The form in the
+   window follows from it. The command itself needs its word and help in `Commands.lua`.
+3. Only for a new place: a file that registers its phases with `Visit.lua`.
+
+`tests/test_actions.lua` checks every entry by itself.
 
 ### Saved data
 

@@ -1,36 +1,24 @@
--- The window (/bb): the rules, a form for new ones and the recommendations. It does
--- everything through the same commands as typed ones, so both behave alike.
+-- The window (/bb): the rules, a form for new ones and the recommendations. New rules go
+-- through Request.lua like those from commands, so both allow the same. The buttons in the
+-- list use the commands.
 local _, ns = ...
 local UI = {}
 ns.UI = UI
-local Rules = ns.Rules
+local Rules, Request = ns.Rules, ns.Request
 
 local ROWS, ROW, WIDTH = 10, 22, 560
 local COLUMNS = 2 -- of the list of items
 
 local function command(...) SlashCmdList.BAGBRAIN(table.concat({ ... }, " ")) end
 
--- value, label, the command, the fields it uses and the one it needs
-local ACTIONS = {
-	{ "deposit", "Put into the bank", "bank deposit", amount = true, keep = true, always = true },
-	{ "withdraw", "Take out of the bank", "bank withdraw", amount = true, always = true },
-	{ "stock", "Stock in bags", "bank stock", amount = true, needs = "amount" },
-	{ "reserve", "Reserve in bank", "bank reserve", amount = true, needs = "amount" },
-	{ "gdeposit", "Put into guild bank", "guild deposit", amount = true, keep = true, tab = true, always = true },
-	{ "gwithdraw", "Take from guild bank", "guild withdraw", amount = true, tab = true, always = true },
-	{ "sell", "Sell to vendor", "vendor sell", amount = true, keep = true, always = true },
-	{ "mail", "Mail to", "mail", amount = true, keep = true, always = true, to = true, needs = "to" },
-	{ "never", "Never touch" }, -- a rule added with "rule add", not a command of its own
-}
-local function actionOf(value)
-	for _, action in ipairs(ACTIONS) do if action[1] == value then return action end end
-end
+local ACTIONS = {} -- value and label for the menu
+for _, kind in ipairs(Request.kinds) do table.insert(ACTIONS, { kind.what, kind.label }) end
 
 local window, form, status, suggestPane
 local panes, tabs = {}, {} -- name -> frame; name, title and build function of each tab
 local rows, suggestRows, fields = {}, {}, {}
 local item          -- { id, link } in the form
-local selected = "deposit"
+local selected = "bank deposit"
 local suggestions = {}
 local listArea, pickArea, pickButton -- below the form: the rules, or the items to choose from
 local picks = {}
@@ -177,8 +165,8 @@ local function setShown(widget, shown)
 end
 
 local function showFields()
-	local action = actionOf(selected)
-	for name, widget in pairs(fields) do setShown(widget, name == "account" or action[name]) end
+	local used = Request.kind(selected).fields
+	for name, widget in pairs(fields) do setShown(widget, name == "account" or used[name]) end
 end
 
 local function setItem(id, link)
@@ -190,7 +178,7 @@ end
 
 -- the items to choose from ---------------------------------------------------
 local SOURCES = { { "bags", "In my bags" }, { "bank", "In the bank" }, { "guild", "In the guild bank" } }
-local SOURCE_OF = { withdraw = "bank", gwithdraw = "guild" } -- action -> where its items are
+local SOURCE_OF = { ["bank withdraw"] = "bank", ["guild withdraw"] = "guild" } -- action -> where its items are
 
 local function updatePicker()
 	local place, find = pickArea.source.value, BagBrAInPickFind:GetText():lower()
@@ -251,48 +239,17 @@ local function receive()
 	say()
 end
 
--- Adds a rule with "rule add". A "never" rule only helps before all others that match,
--- so it is moved to the front of its group.
-function UI.addRule(words, account, first)
-	command("rule add", account and "account" or "", words)
-	if first then
-		local own, all = #ns.char.rules, #Rules.all()
-		if account and all > own + 1 then command("rule move", all, own + 1)
-		elseif not account and own > 1 then command("rule move", own, 1) end
-	end
-end
-
 function UI.add()
-	local action = actionOf(selected)
-	if not item then return say("Drag an item onto the slot or choose one first.") end
-	local function value(name) return action[name] and fields[name]:GetText():match("^%s*(.-)%s*$") or "" end
-	local amount, keep, tab, to = value("amount"), value("keep"), value("tab"), value("to")
-	if action.needs == "amount" and amount == "" then return say("Enter the number.") end
-	if action.needs == "to" and (to == "" or to:find("[%s%d|=<>~]")) then return say("Enter the name of the recipient.") end
-	if amount ~= "" and keep ~= "" then return say("Fill in either the number or the number to keep.") end
-	local always = action.always and fields.always:GetChecked()
-	if amount ~= "" and always and (selected == "deposit" or selected == "gdeposit" or selected == "sell" or selected == "mail") then
-		return say("A number is for one time only. Use 'keep' together with 'always'.")
-	end
-	if selected == "withdraw" or selected == "gwithdraw" then
-		if amount == "" and ns.Names.stack(item.id) ~= 1 then return say("Enter the number.") end
-	end
-	if selected == "never" then
-		UI.addRule("never item=" .. item.link, fields.account:GetChecked(), true)
-		say("Rule saved.")
-		setItem()
-		fields.account:SetChecked(false)
-		return UI.refresh()
-	end
-	local words = { action[3] }
-	if to ~= "" then table.insert(words, to) end
-	table.insert(words, item.link)
-	if amount ~= "" then table.insert(words, amount) end
-	if keep ~= "" then table.insert(words, "keep " .. keep) end
-	if tab ~= "" then table.insert(words, "tab " .. tab) end
-	if always then table.insert(words, "always") end
-	if fields.account:GetChecked() then table.insert(words, "account") end
-	command(unpack(words))
+	local used = Request.kind(selected).fields
+	local function text(name) return used[name] and fields[name]:GetText():match("^%s*(.-)%s*$") or nil end
+	local saved, problem = Request.save({
+		what = selected, id = item and item.id, to = text("to"),
+		amount = tonumber(text("amount") or ""), keep = tonumber(text("keep") or ""), tab = tonumber(text("tab") or ""),
+		always = used.always and fields.always:GetChecked() and true or false,
+		account = fields.account:GetChecked() and true or false,
+	})
+	if not saved then return say(problem) end -- what was entered stays
+	ns.Commands.report(saved)
 	say("Rule saved.")
 	setItem()
 	for _, name in ipairs({ "amount", "keep", "tab" }) do fields[name]:SetText("") end
@@ -353,7 +310,7 @@ local function collect()
 	local find = BagBrAInFind:GetText():lower()
 	wipe(shown)
 	for number, entry in ipairs(Rules.all()) do
-		local text = Rules.text(entry.rule) .. (entry.list == ns.db.rules and " (account)" or "")
+		local text = Rules.text(entry.rule) .. (entry.account and " (account)" or "")
 		if find == "" or text:lower():find(find, 1, true) then
 			table.insert(shown, { number = number, entry = entry, text = number .. ". " .. text })
 		end
@@ -369,7 +326,7 @@ local function updateRules()
 		if found then
 			local id = itemOf(found.entry.rule)
 			row.number = found.number
-			row.account = found.entry.list == ns.db.rules
+			row.account = found.entry.account
 			row.scope:SetText(row.account and "all" or "me")
 			row.link = id and (select(2, GetItemInfo(id)) or ns.Names.link(id))
 			row.icon:SetTexture(id and GetItemIcon(id) or nil)
@@ -481,7 +438,7 @@ local function buildList(parent)
 end
 
 -- recommendations ------------------------------------------------------------
-local ACTION_FOR = { bank = "deposit", sell = "sell", mail = "mail" }
+local ACTION_FOR = { bank = "bank deposit", sell = "vendor sell", mail = "mail" }
 
 local function updateSuggestions()
 	for i, row in ipairs(suggestRows) do

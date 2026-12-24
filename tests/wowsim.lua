@@ -4,7 +4,7 @@
 -- and the guild bank.
 -- Not simulated yet: receiving mail, trade.
 local Sim = { now = 0, latency = 0.1, merchantOpen = false, bankOpen = false, money = 0 }
-local items, bags, queue, frames, cursor = {}, {}, {}, {}, nil
+local items, bags, queue, frames, labels, cursor = {}, {}, {}, {}, {}, nil
 local sold, attached, originals = {}, {}, {}
 Sim.stats = { requests = 0, rejected = 0, busy = 0 }
 
@@ -21,6 +21,7 @@ function Sim.get(bag, slot) local i = bags[bag][slot]; if i then return i.id, i.
 function Sim.reset()
 	for name, original in pairs(originals) do _G[name] = original end
 	bags, queue, frames, cursor, sold, attached, originals = {}, {}, {}, nil, {}, {}, {}
+	labels = {}
 	UISpecialFrames, Sim.menu = {}, {}
 	Sim.countMoves, Sim.faction, Sim.player = nil
 	Sim.mailError, Sim.failTimes = nil
@@ -244,6 +245,11 @@ local function widget(f)
 	return f
 end
 function Sim.frames() return frames end
+-- Whether the player can read this somewhere, also in a window that is not open.
+function Sim.shows(wanted)
+	for _, text in ipairs(labels) do if type(text.text) == "string" and text.text:find(wanted, 1, true) then return true end end
+	return false
+end
 Minimap = { GetCenter = function() return 100, 100 end, GetEffectiveScale = function() return 1 end }
 function GetCursorPosition() return Sim.mouseX or 0, Sim.mouseY or 0 end
 -- clicks a widget the way the player would
@@ -278,8 +284,8 @@ function CreateFrame(kind, name, parent, template)
 	function f:IsShown() return self.shown and 1 or nil end
 	widget(f)
 	f.parent = parent
-	f.CreateFontString = function() return widget({}) end
-	f.CreateTexture = f.CreateFontString
+	f.CreateTexture = function() return widget({}) end
+	f.CreateFontString = function() local text = widget({}); labels[#labels + 1] = text; return text end
 	function f:GetPoint() return "TOPLEFT", nil, "TOPLEFT", 5, -5 end
 	if kind == "GameTooltip" then tooltip(f, name) end
 	if name then _G[name] = f end
