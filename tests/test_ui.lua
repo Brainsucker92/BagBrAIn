@@ -170,4 +170,29 @@ ns.UI.select("gwithdraw"); BagBrAInSlot.scripts.OnClick(BagBrAInSlot)
 check("guild", choices()[1].entry.name, "Ore"); check("guild count", choices()[1].entry.count, 9)
 ns.UI.select("sell"); check("back to bags", BagBrAInSource.value, "bags"); check("bag items", #choices(), 2)
 
+-- your other characters as recipients
+local function chars()
+	setup()
+	local db = ns.db.chars
+	db["Sellbert-Realm"] = {}; db["Adabert-Realm"] = { faction = "Horde" }; db["Allybert-Realm"] = { faction = "Alliance" }; db["Selma-Other"] = {}
+end
+local function offered()
+	local list, names = BagBrAInToAlts, {}
+	if not list:IsShown() then return "" end
+	for _, row in ipairs(list.rows) do if row:IsShown() then names[#names + 1] = row.name end end
+	return table.concat(names, " ")
+end
+chars(); ns.UI.select("mail"); local to = BagBrAInTo
+to:SetFocus(); check("all alts, no other realm or faction", offered(), "Adabert Sellbert")
+to:SetText("se"); check("narrowed", offered(), "Sellbert")
+to.scripts.OnTabPressed(to); check("tab takes it", to:GetText(), "Sellbert"); check("list gone", offered(), "")
+to:SetText(""); to:SetFocus(); Sim.click(BagBrAInToAlts.rows[1]); check("click takes it", to:GetText(), "Adabert")
+to:SetText("Friend"); to:SetFocus(); check("others can be typed", offered(), "")
+-- in commands the beginning of a name is enough
+chars(); drag(0, 1); local item = BagBrAInSlot.link
+SlashCmdList.BAGBRAIN("mail sell " .. item .. " 1"); check("completed", rule().to, "Sellbert")
+ns.db.chars["Selfmade-Realm"] = {}; ns.char.rules = {}
+SlashCmdList.BAGBRAIN("mail sel " .. item .. " 1"); check("ambiguous: nothing", #ns.char.rules, 0)
+SlashCmdList.BAGBRAIN("mail Friend " .. item .. " 1"); check("others unchanged", rule().to, "Friend")
+
 print(passed .. " checks passed")

@@ -12,7 +12,32 @@ local SLOTS = 98  -- per guild bank tab
 -- ns.char.names.bank and .guild[tab]: item ID -> { name, stack size, number there }
 ns.on("PLAYER_LOGIN", function()
 	ns.char.names = ns.char.names or { bank = {}, guild = {} }
+	ns.char.faction = UnitFactionGroup("player")
 end)
+
+-- your other characters ------------------------------------------------------
+-- Those on this realm that can be mailed to: they have logged in with BagBrAIn and
+-- are not of the other faction, as far as that is known. Sorted by name.
+function Names.alts()
+	local alts, me, realm, faction = {}, UnitName("player"), GetRealmName(), UnitFactionGroup("player")
+	for key, char in pairs(ns.db.chars) do
+		local name, where = key:match("^([^-]+)%-(.+)$")
+		if where == realm and name ~= me and (not char.faction or char.faction == faction) then table.insert(alts, name) end
+	end
+	table.sort(alts)
+	return alts
+end
+
+-- The alts whose name starts with the text. An exact name is the only result.
+function Names.matching(text)
+	local found = {}
+	text = text:lower()
+	for _, name in ipairs(Names.alts()) do
+		if name:lower() == text then return { name } end
+		if name:lower():sub(1, #text) == text then table.insert(found, name) end
+	end
+	return found
+end
 
 -- remembering ----------------------------------------------------------------
 local bankAt, guildAt -- when to look

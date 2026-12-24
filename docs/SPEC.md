@@ -175,6 +175,8 @@ with items no rule covers.
 - Exact numbers of one item for different recipients do not replace each other. They
   are all carried out at the same visit, in the order given; a stack is split as often
   as needed. Otherwise the newest rule for an item replaces the previous one.
+- The other characters of the player on this realm and faction are offered as
+  recipients in the window, and `/bb mail` completes the beginning of their names.
 - Groups items by recipient, up to 12 attachments per mail.
 - The numbers are exact. If necessary one stack is split, after the player has
   agreed. This needs a free slot; without one the rest stays for the next visit.

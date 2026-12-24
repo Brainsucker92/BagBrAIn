@@ -174,6 +174,7 @@ function time() return math.floor(Sim.date + Sim.now) end
 function UnitName() return Sim.player or "Tester" end -- Sim.player: to play another character
 function GetRealmName() return "Realm" end
 function UnitLevel() return 80 end
+function UnitFactionGroup() return Sim.faction or "Horde" end
 function UnitClass() return "Mage", "MAGE" end
 NUM_BAG_SLOTS, NUM_BANKBAGSLOTS, BANK_CONTAINER, ATTACHMENTS_MAX_SEND = 4, 7, -1, 12
 ITEM_SOULBOUND, ITEM_ACCOUNTBOUND, ITEM_BIND_TO_ACCOUNT = "Soulbound", "Account Bound", "Binds to account"
@@ -225,7 +226,7 @@ local function widget(f)
 	for _, method in ipairs({ "SetWidth", "SetHeight", "SetMovable", "SetClampedToScreen", "RegisterForDrag",
 		"RegisterForClicks", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetPoint", "SetAllPoints",
 		"SetFrameStrata", "SetToplevel", "SetBackdrop", "EnableMouse", "SetAutoFocus", "SetNumeric", "SetJustifyH",
-		"SetTexture", "SetFrameLevel", "SetHighlightTexture", "LockHighlight", "UnlockHighlight", "SetValue" }) do f[method] = function() end end
+		"SetTexture", "SetBackdropColor", "SetFrameLevel", "SetHighlightTexture", "LockHighlight", "UnlockHighlight", "SetValue" }) do f[method] = function() end end
 	function f:SetText(text)
 		self.text = tostring(text or "")
 		if self.scripts and self.scripts.OnTextChanged then self.scripts.OnTextChanged(self) end
@@ -257,6 +258,13 @@ function CreateFrame(kind, name, parent, template)
 	function f:RegisterEvent(e) self.events[e] = true end
 	function f:UnregisterEvent(e) self.events[e] = nil end
 	function f:SetScript(s, fn) self.scripts[s] = fn end
+	function f:HookScript(s, fn)
+		local old = self.scripts[s]
+		self.scripts[s] = old and function(...) old(...); fn(...) end or fn
+	end
+	function f:GetName() return name end
+	function f:SetFocus() if self.scripts.OnEditFocusGained then self.scripts.OnEditFocusGained(self) end end
+	function f:ClearFocus() if self.scripts.OnEditFocusLost then self.scripts.OnEditFocusLost(self) end end
 	function f:GetScript(s) return self.scripts[s] end
 	function f:Show() self.shown = true end
 	function f:Hide() self.shown = false end

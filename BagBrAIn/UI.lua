@@ -67,6 +67,61 @@ local function box(name, parent, title, width, x, y, numeric)
 	return e
 end
 
+-- Below the box your other characters are offered, narrowed down by what is typed.
+-- Tab takes the first one. Call this after the scripts of the box have been set.
+local function suggestAlts(edit)
+	local list = CreateFrame("Frame", edit:GetName() .. "Alts", edit)
+	list:SetPoint("TOPLEFT", edit, "BOTTOMLEFT", -8, 0)
+	list:SetWidth(150)
+	list:SetFrameStrata("TOOLTIP")
+	list:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+		tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+	list:SetBackdropColor(0, 0, 0, 1)
+	list:EnableMouse(true)
+	list:Hide()
+	list.rows = {}
+	local found = {}
+
+	local function take(name)
+		edit:SetText(name)
+		list:Hide()
+		edit:ClearFocus()
+	end
+	local function row(i)
+		local b = CreateFrame("Button", nil, list)
+		b:SetWidth(138)
+		b:SetHeight(16)
+		b:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -6 - (i - 1) * 16)
+		b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+		b.text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		b.text:SetPoint("LEFT", b, "LEFT", 0, 0)
+		b:SetScript("OnClick", function() take(b.name) end)
+		list.rows[i] = b
+		return b
+	end
+	local function update()
+		local text = edit:GetText()
+		found = ns.Names.matching(text)
+		if #found == 1 and found[1] == text then found = {} end -- already complete
+		for i, name in ipairs(found) do
+			local b = list.rows[i] or row(i)
+			b.name = name
+			b.text:SetText(name)
+			b:Show()
+		end
+		for i = #found + 1, #list.rows do list.rows[i]:Hide() end
+		list:SetHeight(#found * 16 + 12)
+		if #found > 0 then list:Show() else list:Hide() end
+	end
+	local focused
+	edit:HookScript("OnEditFocusGained", function() focused = true; update() end)
+	edit:HookScript("OnTextChanged", function() if focused then update() end end)
+	edit:HookScript("OnEditFocusLost", function() focused = false; list:Hide() end)
+	edit:HookScript("OnHide", function() list:Hide() end)
+	edit:SetScript("OnTabPressed", function() if list:IsShown() and found[1] then take(found[1]) end end)
+	edit:SetScript("OnEnterPressed", function() edit:ClearFocus() end)
+end
+
 local function check(name, parent, text, x, y)
 	local c = CreateFrame("CheckButton", "BagBrAIn" .. name, parent, "UICheckButtonTemplate")
 	c:SetWidth(24)
@@ -279,6 +334,7 @@ local function buildForm(parent)
 	fields.keep = box("Keep", parent, "Keep", 50, 266, -50, true)
 	fields.tab = box("Tab", parent, "Tab", 30, 332, -50, true)
 	fields.to = box("To", parent, "Recipient", 140, 378, -50)
+	suggestAlts(fields.to)
 	fields.always = check("Always", parent, "at every visit", 4, -78)
 	fields.account = check("Account", parent, "for all characters", 130, -78)
 	button(parent, "Add rule", 90, 434, -80, function() UI.add() end)
@@ -476,6 +532,7 @@ local function buildSuggestions(parent)
 	end
 end
 
+UI.suggestAlts = suggestAlts
 UI.label, UI.button, UI.box, UI.checkbox, UI.dropdown, UI.row, UI.setShown = label, button, box, check, dropdown, buildRow, setShown
 
 -- the window -----------------------------------------------------------------

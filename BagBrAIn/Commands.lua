@@ -279,7 +279,10 @@ local function mailCommand(text)
 		ns.print("/bb mail <name> <item link> <number> - mail only this number, one time")
 		return ns.print("/bb mail <name> <item link> [keep <number>] [always] - mail this item at the next mailbox, after asking")
 	end
-	save("mail", { action = "mail", to = to, keep = parts.keep, count = parts.number }, parts)
+	-- The beginning of the name of one of your characters is enough.
+	local alts = ns.Names.matching(to)
+	if #alts > 1 then return ns.print("Which one do you mean: %s?", table.concat(alts, ", ")) end
+	save("mail", { action = "mail", to = alts[1] or to, keep = parts.keep, count = parts.number }, parts)
 end
 
 local function stop()

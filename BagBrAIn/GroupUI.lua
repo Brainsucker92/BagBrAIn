@@ -142,6 +142,7 @@ local function build(parent)
 	box("keep", "Keep", "Keep", 50, 256, -18, true)
 	box("tab", "Tab", "Tab", 30, 322, -18, true)
 	box("to", "To", "Recipient", 140, 374, -18)
+	UI.suggestAlts(boxes.to)
 
 	menu("type", "Type", "Type", 140, 0, -60, types, "", function() menus.subtype.set("") end)
 	menu("subtype", "Subtype", "Subtype", 170, 190, -60, subtypes, "")
