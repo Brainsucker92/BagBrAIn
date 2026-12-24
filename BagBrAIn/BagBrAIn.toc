@@ -18,6 +18,7 @@ Vendor.lua
 Transfer.lua
 Bank.lua
 Guild.lua
+GuildSort.lua
 Mail.lua
 Split.lua
 Button.lua

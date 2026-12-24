@@ -22,6 +22,7 @@ function Sim.reset()
 	for name, original in pairs(originals) do _G[name] = original end
 	bags, queue, frames, cursor, sold, attached, originals = {}, {}, {}, nil, {}, {}, {}
 	UISpecialFrames, Sim.menu = {}, {}
+	Sim.countMoves, Sim.faction, Sim.player = nil
 	Sim.messages, Sim.equipped, Sim.sets, Sim.actions, Sim.sentMail = {}, {}, {}, {}, {}
 	Sim.guildOpen, Sim.guildTabs, Sim.guildTab, Sim.guildQueries = false, {}, 1, 0
 	Sim.popup, Sim.purse, Sim.mailMoney = nil, 100000, 0
@@ -99,6 +100,13 @@ end
 function Sim.guildRefuses(r, x, y)
 	local into, out = r.to[1] > GUILD, r.from[1] > GUILD
 	if not into and not out then return false end
+	-- Within one tab nothing is withdrawn, and items can change places. Only a split
+	-- stack has to fit completely. Sim.countMoves: a server that counts these moves.
+	if into and out and r.to[1] == r.from[1] then
+		local own = Sim.guildTabs[r.from[1] - GUILD]
+		if Sim.countMoves and own.remaining > 0 then own.remaining = own.remaining - 1 end
+		return (r.count and y and (y.id ~= x.id or y.count + r.count > (items[x.id].stack or 1))) and true or false
+	end
 	local tab = Sim.guildTabs[(into and r.to[1] or r.from[1]) - GUILD]
 	local count = r.count or x.count
 	if y and (y.id ~= x.id or y.count + count > (items[x.id].stack or 1)) then return true end
@@ -405,7 +413,7 @@ function StaticPopup_Hide(which) if Sim.popup and Sim.popup.which == which then 
 function Sim.answer(yes)
 	local dialog = StaticPopupDialogs[assert(Sim.popup, "no popup").which]
 	Sim.popup = nil
-	if yes then dialog.OnAccept() else dialog.OnCancel() end
+	if yes then dialog.OnAccept() elseif dialog.OnCancel then dialog.OnCancel() end
 end
 local function attachment(i) local a = attached[i]; return a and bags[a[1]][a[2]] end
 function GetSendMailItemLink(i) local a = attachment(i); return a and linkOf(a.id, a.extra) end

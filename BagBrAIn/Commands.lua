@@ -284,7 +284,9 @@ end
 
 local function stop()
 	local visit, transfer, mail = ns.Visit.stop(), ns.Transfer.stop(), ns.Mail.stop()
-	if ns.Sort.active() or not (visit or transfer or mail) then ns.Sort.stop() end
+	local guild = ns.GuildSort.active()
+	ns.GuildSort.stop()
+	if ns.Sort.active() or not (visit or transfer or mail or guild) then ns.Sort.stop() end
 end
 
 local commands = {
@@ -324,7 +326,7 @@ SlashCmdList.BAGBRAIN = function(text)
 	if command then return command(rest) end
 	if name == "" then return ns.UI.toggle() end
 	ns.print("/bb - open or close the window")
-	ns.print("/bb sort - sort the bags, or the bank while it is open")
+	ns.print("/bb sort - sort the bags, or the open bank or guild bank tab")
 	ns.print("/bb split [<number>] - split this number off the stack under the mouse, without a number 1")
 	ns.print("/bb stop - stop sorting or moving items")
 	ns.print("/bb bank, /bb guild, /bb vendor, /bb mail - what happens with an item when you get there")

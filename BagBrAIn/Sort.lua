@@ -161,8 +161,9 @@ ns.on("BANKFRAME_CLOSED", function()
 	if job and job.bank then finish("Sorting stopped: the bank was closed.") end
 end)
 
--- Sorts the bank while it is open, otherwise the bags.
+-- Sorts the bank or the open guild bank tab while one of them is open, otherwise the bags.
 function Sort.start()
+	if ns.guildOpen then return ns.GuildSort.ask() end
 	if job then return ns.print("Still sorting.") end
 	job = { bank = ns.bankOpen, bags = ns.bankOpen and ns.BANK or ns.BAGS, pending = {}, progress = GetTime(), count = 0 }
 	dirty, wait = false, 0

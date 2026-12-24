@@ -23,7 +23,7 @@ your bag windows.
   remove your rules. A button at the minimap opens it.
 - **Suggestions:** learns from what you do with items by hand and proposes what to do
   with those in your bags. It never acts by itself.
-- **Sorting** for bags and bank: merges stacks, fills special bags such as herb
+- **Sorting** for bags, bank and guild bank tabs: merges stacks, fills special bags such as herb
   bags first, and pauses during combat.
 - **Bank and guild bank:** deposit and withdraw exact numbers, or keep a constant
   number in your bags or in the bank.

@@ -33,6 +33,7 @@ everything is supposed to work.
 | `Vendor.lua` | selling |
 | `Transfer.lua` | moves items between bags and bank or guild bank |
 | `Bank.lua`, `Guild.lua` | what is to be moved there |
+| `GuildSort.lua` | sorts a guild bank tab, with the plan of `Layout.lua` |
 | `Mail.lua` | preparing, confirming and sending mail |
 | `Split.lua` | splitting stacks, also for `Vendor.lua` and `Mail.lua` |
 | `Button.lua` | the minimap button |

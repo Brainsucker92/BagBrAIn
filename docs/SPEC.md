@@ -52,6 +52,18 @@ with items no rule covers.
 - `GetContainerItemInfo` returns texture, count, locked, quality, ... in that
   order. Different items can share a texture; compare item links instead.
 
+## Guild bank sorting
+
+- With the guild bank open, `/bb sort` sorts the open tab, in the same order as the bags.
+- The tab is shared, so it asks before moving anything.
+- Only moves within the tab. They are expected not to count against the daily withdrawal
+  limit. If the server counts one, sorting stops.
+- Needs the permission to deposit in the tab and to withdraw from it.
+- One move at a time, the next one only after the slots show the result. A stack that
+  does not fit completely is split first.
+- Plans again if others change the tab. Stops if a move is refused, another tab is
+  opened or the guild bank is closed. Pauses in combat.
+
 ## Splitting (0.1)
 
 - `/bb split [<number>]`: splits this number, or 1, off the stack under the mouse, in
@@ -274,6 +286,8 @@ window is moved to the front of its group. The window keeps its position.
   the hooks (`BagBrAIn/History.lua` relies on it).
 - Whether the tooltip shows how an item is bound and what the class cannot use
   (red text) in the client's language.
+- Guild bank sorting: whether moves within a tab swap and merge as expected, and do
+  not count against the withdrawal limit.
 - Guild bank: whether the open tab is updated by itself after each move, and
   whether GUILDBANKBAGSLOTS_CHANGED comes after every query, also for empty tabs.
 - Guild bank: whether `GetCursorInfo` reports a picked up item at once, in the same

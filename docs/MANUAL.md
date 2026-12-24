@@ -80,7 +80,7 @@ Drag it to move it; it stays where you put it.
 | Minimap button | What happens |
 |---|---|
 | left click | opens or closes the window |
-| right click | sorts the bags, or the bank while it is open |
+| right click | sorts the bags, or the open bank or guild bank tab |
 | drag | moves the button around the minimap |
 
 `/bb button` hides the button or shows it again.
@@ -137,7 +137,7 @@ first letters.
 |---|---|---|
 | `/bb` | | opens or closes the window |
 | `/bb help` | | lists the commands |
-| `/bb sort` | `/bb s` | sorts the bags, or the bank while it is open |
+| `/bb sort` | `/bb s` | sorts the bags, or the open bank or guild bank tab |
 | `/bb split 5` | `/bb sp 5` | splits 5 off the stack under the mouse, without a number 1 |
 | `/bb stop` | `/bb st` | stops sorting or moving items |
 | `/bb bank deposit [item]` | `/bb b d` | puts the item in the bank |
@@ -168,13 +168,24 @@ The options can be shortened as well: `k` for `keep`, `t` for `tab`, `a` for
 ## Sorting
 
 `/bb sort` or a right click on the minimap button sorts your bags. While the bank is open, it sorts
-the bank instead.
+the bank instead, and while the guild bank is open, [the open tab](#sorting-a-guild-bank-tab).
 
 - Partial stacks are merged.
 - Items that fit a special bag, for example herbs in a herb bag, go there first.
 - The order is: quality, type, subtype, item level, name.
 - During combat sorting pauses and continues afterwards.
 - If an item cannot be moved, sorting stops after ten seconds and names it.
+
+### Sorting a guild bank tab
+
+Open the tab and type `/bb sort`. Because the tab is shared with your guild, BagBrAIn
+asks first; sorting cannot be undone.
+
+- Only the open tab is sorted. Items never move between tabs.
+- You need the permission to deposit in the tab and to withdraw from it.
+- It moves one stack at a time, so a full tab takes a while. `/bb stop` ends it.
+- Moving within a tab should not use up your daily withdrawals. If your server counts
+  it anyway, BagBrAIn stops after the first move and says so.
 
 ## Splitting a stack
 
