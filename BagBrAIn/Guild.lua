@@ -4,17 +4,11 @@
 -- The guild bank is shared and withdrawals are limited per day. So there is only
 -- one move at a time, and each moves as much as possible.
 local _, ns = ...
-local Items, Rules, Transfer, Visit = ns.Items, ns.Rules, ns.Transfer, ns.Visit
+local Slots, Rules, Transfer, Visit = ns.Slots, ns.Rules, ns.Transfer, ns.Visit
 
-local SLOTS = 98   -- per tab
-local TABS = 6     -- at most
-local SETTLE = 0.3 -- after the tab has arrived
-local TIMEOUT = 5
+local TABS = 6 -- at most
 
-local arrived = false
-ns.on("GUILDBANKBAGSLOTS_CHANGED", function() arrived = true end)
-
-local function bags() return Transfer.bagPlaces(ns.BAGS) end
+local function bags() return Slots.bags(ns.BAGS) end
 local function isDeposit(tab) return function(rule) return rule.action == "guild" and (rule.tab or 1) == tab end end
 -- A fetch rule without a tab takes from any tab.
 local function isFetch(rule, tab) return rule.action == "fetch" and (rule.tab == nil or rule.tab == tab) end
@@ -34,11 +28,7 @@ end
 
 local function start(verb, tab, tasks)
 	if #tasks == 0 then return end
-	local function slots()
-		local places = {}
-		for slot = 1, SLOTS do places[slot] = { tab = tab, slot = slot, family = 0 } end
-		return places
-	end
+	local function slots() return Slots.tab(tab) end
 	local deposit = verb == "deposit"
 	Transfer.start({
 		verb = verb, kind = "guild", where = "tab " .. tab, limit = 1, fill = false, tasks = tasks,
@@ -52,11 +42,9 @@ end
 -- visit has found, see conclude.
 local function missing(tab, search)
 	local stacks, worn = {}, Rules.worn()
-	for slot = 1, SLOTS do
-		local link = GetGuildBankItemLink(tab, slot)
-		local info = link and Items.info(link)
+	for _, slot in ipairs(Slots.tab(tab)) do
+		local info, count = Slots.read(slot)
 		if info then
-			local _, count = GetGuildBankItemInfo(tab, slot)
 			local _, rule = Rules.find(info, nil, nil, worn)
 			table.insert(stacks, { info = info, count = count, rule = rule })
 		end
@@ -68,11 +56,6 @@ local function missing(tab, search)
 	for _, task in ipairs(tasks) do table.insert(search.tasks, task) end
 	search.read[tab] = true
 	return tasks
-end
-
-local function isEmpty(tab)
-	for slot = 1, SLOTS do if GetGuildBankItemLink(tab, slot) then return false end end
-	return true
 end
 
 -- Whether this tab has to be opened at all.
@@ -87,16 +70,9 @@ local function needed(tab)
 	return #Visit.surplus(isDeposit(tab)) > 0
 end
 
--- A tab that has not arrived from the server looks empty, and an item put into an
--- "empty" slot could push another one out. So nothing is done before the server
--- has answered, and a tab that looks empty is asked for twice.
 -- named: a rule asks for this very tab, otherwise it is only searched.
 local function visitTab(tab, named, search)
-	local state, asked, tries = "new", 0, 0
-	local function ask()
-		arrived, asked, tries = false, GetTime(), tries + 1
-		QueryGuildBankTab(tab)
-	end
+	local state, load = "new", nil
 	return function()
 		if state == "new" then
 			if not needed(tab) then return end
@@ -106,16 +82,16 @@ local function visitTab(tab, named, search)
 			end
 			if not named and not select(3, GetGuildBankTabInfo(tab)) then return end
 			if GetCurrentGuildBankTab() ~= tab then SetCurrentGuildBankTab(tab) end
-			ask()
-			state = "asked"
+			state, load = "asked", Slots.load(tab)
 		elseif GetCurrentGuildBankTab() ~= tab then
 			if state == "asked" then ns.print("Stopped: another tab was opened") end
 			Visit.stop()
 			return
 		elseif state == "asked" then
-			if arrived and GetTime() - asked >= SETTLE then
-				if isEmpty(tab) and tries < 2 then ask() else state = "ready" end
-			elseif GetTime() - asked > TIMEOUT then
+			local loaded = load()
+			if loaded then
+				state = "ready"
+			elseif loaded == false then
 				ns.print("Nothing moved: tab %d of the guild bank cannot be read.", tab)
 				search.incomplete = true
 				return

@@ -3,7 +3,7 @@
 local _, ns = ...
 local Split = {}
 ns.Split = Split
-local Items, Transfer = ns.Items, ns.Transfer
+local Items, Slots = ns.Items, ns.Slots
 
 local ON_ITS_WAY = 2 -- an empty target slot does not show that an item is coming
 
@@ -32,12 +32,11 @@ end
 -- A free slot, if possible in the same bag, otherwise special-purpose bags first.
 local function freeSlot(info, bag, bags)
 	local found
-	for _, place in ipairs(Transfer.bagPlaces(bags)) do
-		local taken = last and last.bag == place.bag and last.slot == place.slot and GetTime() - last.time < ON_ITS_WAY
-		if not taken and not GetContainerItemLink(place.bag, place.slot)
-			and (place.family == 0 or bit.band(info.family, place.family) ~= 0) then
-			if place.bag == bag then return place end
-			found = found or place
+	for _, free in ipairs(Slots.bags(bags)) do
+		local taken = last and last.bag == free.bag and last.slot == free.slot and GetTime() - last.time < ON_ITS_WAY
+		if not taken and Slots.read(free) == nil and Slots.fits(free, info) then
+			if free.bag == bag then return free end
+			found = found or free
 		end
 	end
 	return found
@@ -47,19 +46,7 @@ end
 -- target { bag, slot }, or nil if there is no free slot or the game refuses.
 function Split.off(info, bag, slot, n, bags)
 	local target = freeSlot(info, bag, bags)
-	if not target then return end
-	ns.acting = true
-	SplitContainerItem(bag, slot, n)
-	local started = CursorHasItem()
-	if started then
-		PickupContainerItem(target.bag, target.slot)
-		if CursorHasItem() then
-			ClearCursor()
-			started = false
-		end
-	end
-	ns.acting = false
-	if not started then return end
+	if not target or not Slots.move({ bag = bag, slot = slot }, target, n) then return end
 	last = { bag = target.bag, slot = target.slot, time = GetTime() }
 	return target
 end
@@ -111,7 +98,7 @@ function Split.command(text)
 	if not n or n < 1 then return ns.print("/bb split [<number>] - split this number off the stack under the mouse, without a number 1") end
 	local reason = ns.Turn.busy()
 	if reason then return ns.print("Not split: wait until %s.", reason) end
-	if CursorHasItem() or GetCursorInfo() or SpellIsTargeting() then
+	if Slots.cursorBusy() then
 		return ns.print("Not split: there is something on the cursor.")
 	end
 	local bag, slot = hovered()

@@ -4,20 +4,18 @@
 local _, ns = ...
 local Transfer = {}
 ns.Transfer = Transfer
-local Items = ns.Items
+local Slots = ns.Slots
 
 local ASK = 2      -- remind the server if there is no answer after this time
 local TIMEOUT = 6  -- then give up
 
--- A place is { bag, slot, family } or { tab, slot, family }, tab for the guild bank.
---
 -- job, as passed to Transfer.start:
 --   verb       "deposit" or "withdraw"
---   from, to   functions that return the lists of places
+--   from, to   functions that return the lists of slots, see Slots.lua
 --   kind       "bank" or "guild"
 --   where      name of the bank for messages
 --   tasks      list of { info, want, rule, allow }: want is a number or math.huge,
---              allow(info, place) returns whether this stack may go
+--              allow(info, slot) returns whether this stack may go
 --   limit      how many moves at the same time, at most one per task
 --   fill       true: fill existing stacks first; false: as few moves as possible
 --   forbidden  optional, returns why nothing (more) can be moved
@@ -33,48 +31,12 @@ ns.Turn.join({
 	over = function() return "the items have been moved" end,
 })
 
--- places ---------------------------------------------------------------------
--- All slots of these bags, special-purpose bags first.
-function Transfer.bagPlaces(bags)
-	local places, normal = {}, {}
-	for _, bag in ipairs(bags) do
-		local _, family = GetContainerNumFreeSlots(bag)
-		family = family or 0
-		for slot = 1, GetContainerNumSlots(bag) or 0 do
-			table.insert(family ~= 0 and places or normal, { bag = bag, slot = slot, family = family })
-		end
-	end
-	for _, place in ipairs(normal) do table.insert(places, place) end
-	return places
-end
-
-local function read(place)
-	if place.bag then return Items.read(place.bag, place.slot) end
-	local link = GetGuildBankItemLink(place.tab, place.slot)
-	if not link then return end
-	local _, count, locked = GetGuildBankItemInfo(place.tab, place.slot)
-	return Items.info(link) or false, count, locked and true or false, link
-end
-
-local function isLocked(place)
-	if place.bag then return (select(3, GetContainerItemInfo(place.bag, place.slot))) end
-	return (select(3, GetGuildBankItemInfo(place.tab, place.slot)))
-end
-
-local function pickup(place, count)
-	if place.bag then
-		if count then SplitContainerItem(place.bag, place.slot, count) else PickupContainerItem(place.bag, place.slot) end
-	else
-		if count then SplitGuildBankItem(place.tab, place.slot, count) else PickupGuildBankItem(place.tab, place.slot) end
-	end
-end
-
 -- An empty slot shows no lock while an item is on its way to it.
-local function inUse(place)
+local function inUse(slot)
 	for _, task in ipairs(job.tasks) do
 		local move = task.move
 		for _, used in ipairs(move and { move.from, move.to } or {}) do
-			if used.bag == place.bag and used.tab == place.tab and used.slot == place.slot then return true end
+			if used.id == slot.id then return true end
 		end
 	end
 	return false
@@ -83,17 +45,17 @@ end
 -- planning -------------------------------------------------------------------
 -- The stack to take next: one of exactly the wanted size, otherwise the largest.
 -- Without one, returns nil and, if known, why.
-local function findSource(task, places)
+local function findSource(task, slots)
 	local best, bestCount, reason
-	for _, place in ipairs(places) do
-		local info, count, locked = read(place)
-		if info and info.key == task.info.key and not inUse(place) then
-			if task.allow and not task.allow(info, place) then
+	for _, slot in ipairs(slots) do
+		local info, count, locked = Slots.read(slot)
+		if info and info.key == task.info.key and not inUse(slot) then
+			if task.allow and not task.allow(info, slot) then
 				-- another rule applies to this stack, or it is protected
 			elseif locked then
 				reason = "it is locked"
 			elseif not best or bestCount ~= task.want and (count == task.want or count > bestCount) then
-				best, bestCount = place, count
+				best, bestCount = slot, count
 			end
 		end
 	end
@@ -103,20 +65,20 @@ end
 
 -- Where count items go, and how many of them fit. A withdrawal leaves one normal
 -- bag slot free, because splitting a stack needs one.
-local function findTarget(info, places, count)
+local function findTarget(info, slots, count)
 	local empty, partial, room
 	local free = 0 -- normal slots
-	for _, place in ipairs(places) do
-		local other, otherCount, locked = read(place)
-		if inUse(place) then
+	for _, slot in ipairs(slots) do
+		local other, otherCount, locked = Slots.read(slot)
+		if inUse(slot) then
 			-- something is on its way to or from here
 		elseif other == nil then
-			if place.family == 0 then free = free + 1 end
-			if not empty and (place.family == 0 or bit.band(info.family, place.family) ~= 0) then empty = place end
+			if slot.family == 0 then free = free + 1 end
+			if not empty and Slots.fits(slot, info) then empty = slot end
 		elseif other and other.key == info.key and not locked and otherCount < info.stack then
 			local space = info.stack - otherCount
-			if space >= count then return place, count end
-			if not room or space > room then partial, room = place, space end
+			if space >= count then return slot, count end
+			if not room or space > room then partial, room = slot, space end
 		end
 	end
 	if empty and empty.family == 0 and free < 2 and job.verb == "withdraw" then empty = nil end
@@ -154,36 +116,26 @@ local function nextMove(task, pending)
 	if not from then
 		return close(task, count)
 	end
-	local info = read(from)
+	local info = Slots.read(from)
 	local to, n = findTarget(info, job.to(), math.min(count, task.want))
 	if not to then
 		if pending > 0 then return end -- a slot can still become free or filled
 		return close(task, deposit and job.where .. " is full" or "your bags are full (one slot is kept free)")
 	end
 
-	local _, toCount = read(to)
-	ns.acting = true
-	-- Not CursorHasItem: it is nil for what comes from the guild bank.
-	pickup(from, n < count and n or nil)
-	local started = GetCursorInfo() ~= nil
-	if started then
-		pickup(to)
-		started = GetCursorInfo() == nil
-	end
-	if not started then ClearCursor() end
-	ns.acting = false
-	if not started then return close(task, "the item cannot be moved") end
+	local _, toCount = Slots.read(to)
+	if not Slots.move(from, to, n < count and n or nil) then return close(task, "the item cannot be moved") end
 	task.move = { from = from, to = to, n = n, fromCount = count, toCount = toCount or 0, time = GetTime() }
 	return true
 end
 
 -- In bags and bank only we change something, so there the result has to be exact.
 -- In the guild bank somebody else can be faster; any change is enough.
-local function answered(task, place, before, after)
-	local info, count = read(place)
-	if info == false or isLocked(place) then return false end
+local function answered(task, slot, before, after)
+	local info, count, locked = Slots.read(slot)
+	if info == false or locked then return false end
 	count = info and info.key == task.info.key and count or 0
-	if place.bag then return count == after end
+	if slot.bag then return count == after end
 	return count ~= before
 end
 
@@ -214,7 +166,7 @@ local function step()
 		if task.move then pending = pending + 1 end
 	end
 	local reason = job.stop and "as you asked" or job.forbidden and job.forbidden()
-		or (CursorHasItem() or GetCursorInfo() or SpellIsTargeting()) and "there is something on the cursor"
+		or Slots.cursorBusy() and "there is something on the cursor"
 	for _, task in ipairs(job.tasks) do
 		if not reason and not task.done and not task.move and pending < job.limit and nextMove(task, pending) then
 			pending = pending + 1

@@ -89,14 +89,17 @@ end
 -- Attaches what is still where it was when the player agreed.
 local function attach(mail)
 	mail.attached = {}
-	ns.acting = true
 	for _, stack in ipairs(mail.stacks) do
 		local info, count, locked = Items.read(stack.bag, stack.slot)
 		if info and info.key == stack.info.key and count == stack.count and not locked then
-			PickupContainerItem(stack.bag, stack.slot)
-			if CursorHasItem() then ClickSendMailItemButton(#mail.attached + 1) end
-			if CursorHasItem() then
-				ClearCursor()
+			local left
+			ns.act(function()
+				PickupContainerItem(stack.bag, stack.slot)
+				if CursorHasItem() then ClickSendMailItemButton(#mail.attached + 1) end
+				left = CursorHasItem()
+				if left then ClearCursor() end
+			end)
+			if left then
 				ns.print("Cannot be mailed: %s", stack.info.link)
 			else
 				table.insert(mail.attached, stack)
@@ -105,7 +108,6 @@ local function attach(mail)
 			ns.print("Not mailed, it has been moved or changed: %s", stack.info.link)
 		end
 	end
-	ns.acting = false
 end
 
 local function complete(mail)
@@ -126,7 +128,7 @@ local function step()
 	local mail = sending.mails[1]
 	if not mail then return stop() end
 	if sending.state == "attach" then
-		if CursorHasItem() or GetCursorInfo() or SpellIsTargeting() then return end
+		if ns.Slots.cursorBusy() then return end
 		if ownMail() then -- or the previous mail is not cleared yet
 			sending.deadline = sending.deadline or now + 2
 			if now > sending.deadline then stop("you are writing a mail yourself") end
@@ -141,9 +143,8 @@ local function step()
 			local subject = mail.attached[1].info.name
 			if #mail.attached > 1 then subject = ("%s +%d"):format(subject, #mail.attached - 1) end
 			sending.state, sending.deadline = "sent", now + TIMEOUT
-			ns.acting, lastError = true, nil
-			SendMail(mail.to, subject, "")
-			ns.acting = false
+			lastError = nil
+			ns.act(function() SendMail(mail.to, subject, "") end)
 		elseif now > sending.deadline then
 			stop("the items could not be attached")
 		end

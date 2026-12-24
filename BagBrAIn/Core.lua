@@ -4,6 +4,12 @@ local addonName, ns = ...
 -- True while BagBrAIn itself moves something, so that the history
 -- hooks do not mistake it for something the player did.
 ns.acting = false
+function ns.act(action)
+	ns.acting = true
+	local ok, problem = pcall(action)
+	ns.acting = false -- also after an error, otherwise nothing would be recorded any more
+	if not ok then error(problem, 0) end
+end
 
 function ns.print(text, ...)
 	if select("#", ...) > 0 then text = text:format(...) end

@@ -5,8 +5,8 @@ local Items, Rules, Transfer, Visit = ns.Items, ns.Rules, ns.Transfer, ns.Visit
 
 local LIMIT = 4 -- moves at the same time; see Sort.lua for why not more
 
-local function bags() return Transfer.bagPlaces(ns.BAGS) end
-local function bank() return Transfer.bagPlaces(ns.BANK) end
+local function bags() return ns.Slots.bags(ns.BAGS) end
+local function bank() return ns.Slots.bags(ns.BANK) end
 
 local function start(verb, tasks)
 	if #tasks == 0 then return end

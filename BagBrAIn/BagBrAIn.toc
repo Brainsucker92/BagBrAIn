@@ -7,6 +7,7 @@
 Core.lua
 Turn.lua
 Items.lua
+Slots.lua
 Names.lua
 Layout.lua
 Sort.lua

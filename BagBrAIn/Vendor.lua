@@ -39,9 +39,7 @@ local function sell(items, left)
 		end
 	end
 	selling = { items = items, sold = {}, left = left, deadline = GetTime() + TIMEOUT }
-	ns.acting = true
-	for _, item in ipairs(items) do UseContainerItem(item.bag, item.slot) end
-	ns.acting = false
+	ns.act(function() for _, item in ipairs(items) do UseContainerItem(item.bag, item.slot) end end)
 end
 
 local function phases()

@@ -3,11 +3,10 @@
 local _, ns = ...
 local Names = {}
 ns.Names = Names
-local Items = ns.Items
+local Items, Slots = ns.Items, ns.Slots
 
 local WAIT = 0.5  -- changes often come in groups
 local SHOWN = 10  -- at most so many suggestions
-local SLOTS = 98  -- per guild bank tab
 
 -- ns.char.names.bank and .guild[tab]: item ID -> { name, stack size, number there }
 ns.on("PLAYER_LOGIN", function()
@@ -65,10 +64,9 @@ end
 
 local function readGuild()
 	local tab, found = GetCurrentGuildBankTab(), {}
-	for slot = 1, SLOTS do
-		local link = GetGuildBankItemLink(tab, slot)
-		local info = link and Items.info(link)
-		if info then note(found, info.id, info.name, info.stack, select(2, GetGuildBankItemInfo(tab, slot)) or 1) end
+	for _, slot in ipairs(Slots.tab(tab)) do
+		local info, count = Slots.read(slot)
+		if info then note(found, info.id, info.name, info.stack, count) end
 	end
 	if next(found) then ns.char.names.guild[tab] = found end
 end

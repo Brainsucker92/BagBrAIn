@@ -6,16 +6,14 @@
 local _, ns = ...
 local GuildSort = {}
 ns.GuildSort = GuildSort
-local Items, Layout, Turn = ns.Items, ns.Layout, ns.Turn
+local Slots, Layout, Turn = ns.Slots, ns.Layout, ns.Turn
 local same = Layout.same
 
-local SLOTS = 98
-local SETTLE = 0.3 -- after the tab has arrived
 local PAUSE = 0.2  -- between looking at the tab
 local REMIND = 1   -- ask for the tab again if a move does not show
 local TIMEOUT = 5
 
-local job, arrived = nil, false
+local job -- { tab, load, ready, move, count, progress }
 local turn -- see Turn.lua
 local frame = CreateFrame("Frame")
 frame:Hide()
@@ -36,46 +34,14 @@ end
 
 local function remaining(tab) return select(6, GetGuildBankTabInfo(tab)) end
 
--- Returns slots and contents, or nil while the client lacks data about an item.
-local function scan(tab)
-	local slots, content, locked = {}, {}, false
-	for slot = 1, SLOTS do
-		slots[slot] = { id = slot, bag = tab, slot = slot, family = 0 }
-		local link = GetGuildBankItemLink(tab, slot)
-		if link then
-			local info = Items.info(link)
-			if not info then return end
-			local _, count, isLocked = GetGuildBankItemInfo(tab, slot)
-			content[slot] = { info = info, count = count }
-			locked = locked or isLocked and true
-		end
-	end
-	return slots, content, locked
-end
-
 local function execute(move, content)
-	local tab, from, to = job.tab, move.from.slot, move.to.slot
-	local a, b = content[from], content[to]
-	ns.acting = true
+	local a, b = content[move.from.id], content[move.to.id]
 	-- A stack that does not fit completely is split, so that the rest stays.
-	if b and a.info.key == b.info.key and b.count < b.info.stack and a.count > b.info.stack - b.count then
-		SplitGuildBankItem(tab, from, b.info.stack - b.count)
-	else
-		PickupGuildBankItem(tab, from)
-	end
-	local started = GetCursorInfo() ~= nil
-	if started then
-		PickupGuildBankItem(tab, to)
-		if GetCursorInfo() then
-			ClearCursor()
-			started = false
-		end
-	end
-	ns.acting = false
-	if not started then return end
+	local room = b and a.info.key == b.info.key and b.count < b.info.stack and b.info.stack - b.count
+	if not Slots.move(move.from, move.to, room and a.count > room and room or nil) then return end
 	move.a, move.b = a, b
 	move.afterA, move.afterB = Layout.result(move, content)
-	move.at, move.asked, move.remaining = GetTime(), GetTime(), remaining(tab)
+	move.at, move.asked, move.remaining = GetTime(), GetTime(), remaining(job.tab)
 	job.move = move
 end
 
@@ -84,16 +50,14 @@ local function step()
 	if GetCurrentGuildBankTab() ~= tab then return finish("Sorting stopped: another tab was opened.") end
 
 	if not job.ready then
-		if arrived and now - job.asked >= SETTLE then
-			job.ready, job.progress = true, now
-		elseif now - job.asked > TIMEOUT then
-			finish("Sorting stopped: tab %d of the guild bank cannot be read.", tab)
-		end
+		job.ready, job.progress = job.load(), now
+		if job.ready == false then finish("Sorting stopped: tab %d of the guild bank cannot be read.", tab) end
 		return
 	end
 
-	local slots, content, locked = scan(tab)
-	if not slots then
+	local slots = Slots.tab(tab)
+	local content, locked = Slots.content(slots)
+	if not content then
 		if now - job.progress > TIMEOUT then finish("Sorting stopped: the game has no data for an item yet.") end
 		return
 	end
@@ -101,7 +65,7 @@ local function step()
 	local move = job.move
 	if move then
 		local from, to = content[move.from.id], content[move.to.id]
-		if not locked and same(from, move.afterA) and same(to, move.afterB) then
+		if not next(locked) and same(from, move.afterA) and same(to, move.afterB) then
 			job.move, job.count, job.progress = nil, job.count + 1, now
 			local left = remaining(tab)
 			if left >= 0 and left < move.remaining then
@@ -132,7 +96,7 @@ local function step()
 	end
 
 	-- as for the bags: never act while the player is busy
-	if ns.inCombat or InCombatLockdown() or CursorHasItem() or GetCursorInfo() or SpellIsTargeting() then
+	if ns.inCombat or InCombatLockdown() or Slots.cursorBusy() then
 		job.progress = now
 		return
 	end
@@ -149,7 +113,6 @@ frame:SetScript("OnUpdate", function(_, elapsed)
 	end
 end)
 
-ns.on("GUILDBANKBAGSLOTS_CHANGED", function() arrived = true end)
 ns.on("GUILDBANKFRAME_CLOSED", function()
 	StaticPopup_Hide("BAGBRAIN_SORT_GUILD")
 	if job then finish("Sorting stopped: the guild bank was closed.") end
@@ -160,8 +123,7 @@ local function start(tab)
 	if not ns.guildOpen or GetCurrentGuildBankTab() ~= tab then
 		return ns.print("Not sorted: open tab %d of the guild bank again.", tab)
 	end
-	job, arrived, since = { tab = tab, asked = GetTime(), count = 0 }, false, 0
-	QueryGuildBankTab(tab)
+	job, since = { tab = tab, load = Slots.load(tab), count = 0 }, 0
 	frame:Show()
 end
 

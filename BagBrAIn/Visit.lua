@@ -43,7 +43,7 @@ local turn = Turn.join({
 CreateFrame("Frame"):SetScript("OnUpdate", function()
 	if not queue or GetTime() < queue.at then return end
 	if not Turn.mine(turn) then return end
-	if CursorHasItem() or GetCursorInfo() or SpellIsTargeting() then return end
+	if ns.Slots.cursorBusy() then return end
 	local phase = queue.phases[1]
 	if not phase then queue = nil return end
 	local current = queue

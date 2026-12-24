@@ -21,6 +21,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Core.lua` | chat output, events, saved variables, lists of bags |
 | `Turn.lua` | decides which job may move items now, stops them all |
 | `Items.lua` | properties of an item, reading slots and tooltips |
+| `Slots.lua` | reads and moves the slots of bags, bank and guild bank in the same way |
 | `Names.lua` | finds items by name, remembers what is in the bank and guild bank |
 | `Layout.lua` | plans the sorted bags, without touching the game |
 | `Sort.lua` | carries out that plan |
@@ -78,12 +79,12 @@ Everything is in `BagBrAInDB`:
 - **`Turn.lua`** is the only place that knows which jobs there are. A file that moves
   items joins with `Turn.join` and asks `Turn.mine` before it starts something, never
   while it already has its turn. Otherwise two jobs could wait for each other forever.
-- **`ns.acting`** is true while BagBrAIn itself moves something. Without it, the hooks
-  in `History.lua` would record it as a choice of the player.
+- **`ns.act`** has to be around everything that moves items for BagBrAIn. Without it, the
+  hooks in `History.lua` would record it as a choice of the player. `Slots.move` does it.
 - **The guild bank looks empty** until the server has sent the tab. Moving something
-  before that could swap items.
-- **`CursorHasItem` is nil** for items picked up in the guild bank. Check
-  `GetCursorInfo` where such an item can be on the cursor.
+  before that could swap items. `Slots.load` waits for it.
+- **`CursorHasItem` is nil** for items picked up in the guild bank. Use
+  `Slots.cursorBusy`.
 
 ## Tests
 

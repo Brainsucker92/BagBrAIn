@@ -2,7 +2,7 @@
 local _, ns = ...
 local Sort = {}
 ns.Sort = Sort
-local Items, Layout, Turn = ns.Items, ns.Layout, ns.Turn
+local Slots, Layout, Turn = ns.Slots, ns.Layout, ns.Turn
 local same = Layout.same
 
 local FALLBACK = 0.5 -- look again after this time even without an event
@@ -24,22 +24,6 @@ local function finish(text, ...)
 	job = nil
 	frame:Hide()
 	ns.print(text, ...)
-end
-
-local function scan(bags)
-	local slots, content, locked = {}, {}, {}
-	for _, bag in ipairs(bags) do
-		local _, family = GetContainerNumFreeSlots(bag)
-		for slot = 1, GetContainerNumSlots(bag) or 0 do
-			local id = (bag + 2) * 100 + slot
-			table.insert(slots, { id = id, bag = bag, slot = slot, family = family or 0 })
-			local info, count, isLocked, link = Items.read(bag, slot)
-			if info == false then return nil, link end
-			if info then content[id] = { info = info, count = count } end
-			locked[id] = isLocked or nil
-		end
-	end
-	return slots, content, locked
 end
 
 -- Removes answered moves from the list. For the others, content is changed to
@@ -80,22 +64,10 @@ local function settle(content, locked)
 end
 
 local function execute(move, content)
-	ns.acting = true
-	PickupContainerItem(move.from.bag, move.from.slot)
-	local started = CursorHasItem()
-	if started then
-		PickupContainerItem(move.to.bag, move.to.slot)
-		if CursorHasItem() then
-			ClearCursor()
-			started = false
-		end
-	end
-	ns.acting = false
-	if started then
-		move.a, move.b = content[move.from.id], content[move.to.id]
-		move.afterA, move.afterB = Layout.result(move, content)
-		table.insert(job.pending, move)
-	end
+	if not Slots.move(move.from, move.to) then return end
+	move.a, move.b = content[move.from.id], content[move.to.id]
+	move.afterA, move.afterB = Layout.result(move, content)
+	table.insert(job.pending, move)
 end
 
 local function step()
@@ -106,9 +78,10 @@ local function step()
 		job.progress = now
 		return
 	end
-	local slots, content, locked = scan(job.bags)
-	if not slots then
-		if now - job.progress > STUCK then finish("Sorting stopped: the game has no data for %s yet.", content) end
+	local slots = Slots.bags(job.bags)
+	local content, locked = Slots.content(slots)
+	if not content then
+		if now - job.progress > STUCK then finish("Sorting stopped: the game has no data for %s yet.", locked) end
 		return
 	end
 	local busy = settle(content, locked)
@@ -122,10 +95,9 @@ local function step()
 		return finish("%s sorted (%d moves).", name, job.count)
 	end
 
-	-- Waiting for the player is not being stuck. An item or spell on the cursor
-	-- would be used on the slot we click, so never act while there is one.
+	-- Waiting for the player is not being stuck.
 	local combat = ns.inCombat or InCombatLockdown()
-	if combat or CursorHasItem() or GetCursorInfo() or SpellIsTargeting() then
+	if combat or Slots.cursorBusy() then
 		if combat and not job.paused then
 			job.paused = true
 			ns.print("Sorting pauses until the fight is over.")
