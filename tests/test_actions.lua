@@ -1,14 +1,10 @@
 -- Actions.lua: every action has to fit what the other files make of it.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check = Test.check
 Sim.reset(); BagBrAInDB = nil
 Sim.defineItem(1, { name = "Cloth", stack = 20, price = 5 }); Sim.setBag(0, 4)
-local ns = Sim.load("BagBrAIn", "BagBrAIn")
+local ns = Test.load()
 local Actions, Rules, Request = ns.Actions, ns.Rules, ns.Request
 local function parse(text) -- the rule, or nil and why not
 	local request, problem = Request.read(text)
@@ -37,4 +33,4 @@ end
 check("keep with a number is stock", Actions.of(parse("keep 5 item=1")).name, "stock"); check("saved as before", parse("stock 5 item=1").action, "keep")
 check("all of them are named", select(2, parse("xyz item=1")), "The action must be never, keep, stock, reserve, bank, guild, fetch, sell or mail.")
 
-print(passed .. " checks passed")
+Test.done()

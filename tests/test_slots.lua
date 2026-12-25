@@ -1,11 +1,7 @@
 -- Slots.lua: bags and guild bank through the same functions.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check = Test.check
 local ns, Slots
 local HERB = 32
 local function setup()
@@ -16,7 +12,7 @@ local function setup()
 	Sim.defineItem(3, { name = "Herb", stack = 20, family = HERB })
 	Sim.setBag(0, 4); Sim.setBag(1, 2, HERB); Sim.setBag(-1, 28)
 	Sim.setGuildTab(1, { canDeposit = true, remaining = -1 }); Sim.setGuildTab(2, { canDeposit = true, remaining = -1 })
-	ns = Sim.load("BagBrAIn", "BagBrAIn"); Slots = ns.Slots
+	ns = Test.load(); Slots = ns.Slots
 	Sim.guildTab = 1
 end
 local function load(tab)
@@ -63,4 +59,4 @@ setup(); Sim.openGuildBank(); Sim.put(101, 1, 1); Sim.guildQueries = 0; check("f
 Sim.guildTab = 2; Sim.guildQueries = 0; check("empty tab", load(2), true); check("two queries", Sim.guildQueries, 2)
 Sim.guildTabs[1].silent = true; Sim.guildTab = 1; check("no answer", load(1), false)
 
-print(passed .. " checks passed")
+Test.done()

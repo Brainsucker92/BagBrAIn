@@ -1,11 +1,7 @@
 -- /bb recommend, see "Recommending" in docs/SPEC.md.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, said = Test.check, Test.said
 local ns
 local function setup()
 	Sim.reset()
@@ -17,7 +13,7 @@ local function setup()
 	Sim.defineItem(4, { name = "Letter", quest = true, price = 1 })
 	Sim.defineItem(5, { name = "Rock", quality = 0 })
 	Sim.setBag(0, 16)
-	ns = Sim.load("BagBrAIn", "BagBrAIn"); Sim.hover()
+	ns = Test.load(); Sim.hover()
 end
 local function f(more)
 	local t = { v = 1, quality = 1, type = "Trade Goods", subtype = "Cloth", equip = "", bind = "none", level = 1,
@@ -39,7 +35,6 @@ local function recommend(word)
 	assert(Sim.run(function() return not ns.Recommend.active() end, 30), "did not finish")
 	return table.concat(Sim.messages, "\n")
 end
-local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
 
 setup() -- nothing recorded: nothing to say
 Sim.put(0, 1, 1); recommend(); check("nothing", said("No recommendations"), true)
@@ -214,4 +209,4 @@ SlashCmdList.BAGBRAIN("rec"); check("busy", said("Still thinking"), true); asser
 setup() -- r is still rule
 Sim.messages = {}; SlashCmdList.BAGBRAIN("r l"); check("r = rule", said("There are no rules"), true)
 
-print(passed .. " checks passed")
+Test.done()

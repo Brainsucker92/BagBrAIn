@@ -1,11 +1,7 @@
 -- Sorting a guild bank tab, see "Guild bank sorting" in docs/SPEC.md. Bags 101, 102 are tabs.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, said, row = Test.check, Test.said, Test.row
 local ns
 local function setup()
 	Sim.reset()
@@ -16,17 +12,11 @@ local function setup()
 	Sim.defineItem(3, { name = "Apple", stack = 5, type = "Food" })
 	Sim.setBag(0, 12)
 	Sim.setGuildTab(1, { canDeposit = true, remaining = -1 }); Sim.setGuildTab(2, { canDeposit = true, remaining = 5 })
-	ns = Sim.load("BagBrAIn", "BagBrAIn")
+	ns = Test.load()
 end
-local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
 local function open(tab) Sim.guildTab = tab or 1; Sim.openGuildBank(); QueryGuildBankTab(Sim.guildTab); Sim.run(function() return Sim.inFlight() == 0 end) end
 local function wait() assert(Sim.run(function() return not ns.GuildSort.active() and Sim.inFlight() == 0 end), "did not finish") end
 local function sort(tab) open(tab); Sim.messages = {}; SlashCmdList.BAGBRAIN("sort"); if Sim.popup then Sim.answer(true) end; wait() end
-local function row(bag, n)
-	local t = {}
-	for slot = 1, n do local id, count = Sim.get(bag, slot); t[slot] = id and id .. "x" .. count or "-" end
-	return table.concat(t, " ")
-end
 local function mess(tab)
 	Sim.put(100 + tab, 3, 1, 15); Sim.put(100 + tab, 10, 2); Sim.put(100 + tab, 40, 1, 12); Sim.put(100 + tab, 98, 3, 2); Sim.put(100 + tab, 50, 3, 1)
 end
@@ -55,4 +45,4 @@ setup(); Sim.onRequest = function() return true end; mess(1); sort(); Sim.onRequ
 
 setup(); Sim.put(0, 2, 1, 3); Sim.put(0, 5, 2); SlashCmdList.BAGBRAIN("sort"); Sim.run(function() return not ns.Sort.active() end); check("bags still sort", row(0, 2), "2x1 1x3")
 
-print(passed .. " checks passed")
+Test.done()

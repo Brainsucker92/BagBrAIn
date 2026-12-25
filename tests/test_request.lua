@@ -1,23 +1,17 @@
 -- Request.lua: the same request gives the same rule or the same refusal, from a command and
 -- from the window.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, said, link = Test.check, Test.said, Test.link
 local ns, Request
 local function setup()
 	Sim.reset(); BagBrAInDB = nil
 	Sim.defineItem(1, { name = "Cloth", stack = 20, price = 1 }); Sim.defineItem(2, { name = "Sword", price = 9 })
 	Sim.setBag(0, 12); Sim.setBag(-1, 28); Sim.put(0, 1, 1, 5)
-	ns = Sim.load("BagBrAIn", "BagBrAIn"); Request = ns.Request
+	ns = Test.load(); Request = ns.Request
 	BagBrAInDB.chars["Sellbert-" .. GetRealmName()] = {}; BagBrAInDB.chars["Selma-" .. GetRealmName()] = {}
 	Sim.messages = {}
 end
-local function link(id) return (select(2, GetItemInfo(id))) end
-local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
 local function text(saved) return saved and ns.Rules.text(saved.rule):gsub(" ?item=.*|r", "") or nil end
 
 -- what becomes of it
@@ -75,7 +69,7 @@ check("item: open tab", Request.rule({ what = "guild deposit", id = 1 }).tab, 2)
 Sim.defineItem(3, { name = "Fel Cloth", stack = 20 }); Sim.defineItem(4, { name = "Fel Bar", stack = 20 })
 for words, want in pairs({ ["bank stock fel 5"] = 3, ["bank reserve fel 5"] = 3, ["bank deposit fel"] = 3, ["bank withdraw fel 5"] = 4 }) do
 	setup(); Sim.defineItem(3, { name = "Fel Cloth", stack = 20 }); Sim.defineItem(4, { name = "Fel Bar", stack = 20 })
-	Sim.put(0, 2, 3); Sim.put(-1, 1, 4); local stop = Sim.now + 3; Sim.openBank(); Sim.run(function() return Sim.now >= stop end); Sim.closeBank()
+	Sim.put(0, 2, 3); Sim.put(-1, 1, 4); Sim.openBank(); Test.wait(3); Sim.closeBank()
 	SlashCmdList.BAGBRAIN(words); check(words, ns.char.rules[1].conditions[1][3], want)
 end
 
@@ -85,4 +79,4 @@ for words, why in pairs({ ["bank withdraw " .. link(1)] = "Enter the number", ["
 	setup(); SlashCmdList.BAGBRAIN(words); check(words, Sim.messages[#Sim.messages]:find(why, 1, true) ~= nil, true); check("not saved", #ns.char.rules, 0)
 end
 
-print(passed .. " checks passed")
+Test.done()

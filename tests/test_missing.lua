@@ -1,15 +1,10 @@
 -- After an update, /reload does not find new files. Then BagBrAIn says so and does nothing.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, wait = Test.check, Test.wait
 local files = {}
 for line in io.lines("BagBrAIn/BagBrAIn.toc") do local file = line:match("^(%w+%.lua)"); if file then files[#files + 1] = file end end
 local function said(text) local n = 0; for _, m in ipairs(Sim.messages) do if m:find(text, 1, true) then n = n + 1 end end return n end
-local function wait(seconds) local stop = Sim.now + seconds; Sim.run(function() return Sim.now >= stop end) end
 local cloth = { action = "bank", conditions = { { "item", "=", 1 } } }
 local function load(missing)
 	Sim.reset(); Sim.messages = {}; SlashCmdList.BAGBRAIN = nil
@@ -17,7 +12,7 @@ local function load(missing)
 	Sim.defineItem(1, { name = "Cloth", stack = 20, price = 1 })
 	Sim.setBag(0, 12); Sim.setBag(-1, 28); Sim.setGuildTab(1, { canDeposit = true, remaining = -1 })
 	Sim.put(0, 3, 1, 5); Sim.put(0, 5, 1, 5)
-	return Sim.load("BagBrAIn", "BagBrAIn", missing)
+	return Test.load(missing)
 end
 -- the player goes on playing
 local function play()
@@ -45,4 +40,4 @@ check("all are named", said("Missing: Slots.lua, Actions.lua, Quota.lua, Request
 -- nothing missing: works as always
 load(); check("silent", #Sim.messages, 0); Sim.openBank(); wait(3); check("deposits", said("Deposited"), 1)
 
-print(passed .. " checks passed")
+Test.done()

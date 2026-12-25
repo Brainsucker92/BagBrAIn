@@ -1,11 +1,7 @@
 -- Sorting, see "Sorting (0.1)" in docs/SPEC.md.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, row = Test.check, Test.row
 local ns
 local HERB, GEM, ORE = 32, 512, 1024
 local function setup(db)
@@ -19,14 +15,9 @@ local function setup(db)
 	Sim.defineItem(5, { name = "Junk", quality = 0 })
 	Sim.setBag(0, 16)
 end
-local function start() ns = Sim.load("BagBrAIn", "BagBrAIn"); SlashCmdList.BAGBRAIN("sort") end
+local function start() ns = Test.load(); SlashCmdList.BAGBRAIN("sort") end
 local function finish(timeout) return Sim.run(function() return not ns.Sort.active() end, timeout) end
 local function sort() start(); assert(finish(), "sorting did not end"); check("nothing in flight", Sim.inFlight(), 0) end
-local function row(bag, n)
-	local t = {}
-	for slot = 1, n do local id, count = Sim.get(bag, slot); t[slot] = id and id .. "x" .. count or "-" end
-	return table.concat(t, " ")
-end
 local function said(text) return Sim.lastMessage:find(text, 1, true) ~= nil end
 
 setup() -- order, merging, no gaps
@@ -37,7 +28,7 @@ SlashCmdList.BAGBRAIN("sort"); check("second click", said("nothing left to do"),
 check("idle", ns.Sort.active(), false)
 
 setup() -- the button does the same
-Sim.put(0, 3, 1); ns = Sim.load("BagBrAIn", "BagBrAIn"); BagBrAInButton:GetScript("OnClick")(BagBrAInButton, "RightButton"); finish()
+Sim.put(0, 3, 1); ns = Test.load(); BagBrAInButton:GetScript("OnClick")(BagBrAInButton, "RightButton"); finish()
 check("button", Sim.get(0, 1), 1)
 
 setup() -- special-purpose bags first, but not for a bag of that kind
@@ -81,7 +72,7 @@ check("at most four at once", most, 4); check("all eight swaps", Sim.stats.reque
 setup() -- bank while it is open, bags untouched; closing it stops
 Sim.setBag(-1, 28); Sim.setBag(5, 8)
 Sim.put(-1, 4, 2, 5); Sim.put(5, 3, 1); Sim.put(0, 7, 1)
-ns = Sim.load("BagBrAIn", "BagBrAIn"); Sim.openBank(); SlashCmdList.BAGBRAIN("sort"); finish()
+ns = Test.load(); Sim.openBank(); SlashCmdList.BAGBRAIN("sort"); finish()
 check("bank", row(-1, 3), "1x1 2x5 -"); check("bags untouched", Sim.get(0, 7), 1); check("bank report", said("Bank sorted"), true)
 Sim.put(-1, 9, 1); SlashCmdList.BAGBRAIN("sort"); Sim.closeBank()
 check("bank closed", said("the bank was closed"), true); check("stopped", ns.Sort.active(), false)
@@ -98,7 +89,7 @@ check("waits", finish(30), false); check("still nothing", Sim.stats.requests, 0)
 Sim.setCombat(false); finish(); check("continued", row(0, 4), "1x1 2x3 5x1 -")
 
 setup() -- the player's cursor is left alone
-Sim.put(0, 3, 1); Sim.put(0, 6, 5); ns = Sim.load("BagBrAIn", "BagBrAIn"); PickupContainerItem(0, 6); SlashCmdList.BAGBRAIN("sort")
+Sim.put(0, 3, 1); Sim.put(0, 6, 5); ns = Test.load(); PickupContainerItem(0, 6); SlashCmdList.BAGBRAIN("sort")
 check("waits for cursor", finish(15), false); check("still held", CursorHasItem(), 1)
 ClearCursor(); finish(); check("after cursor", row(0, 3), "1x1 5x1 -")
 Sim.put(0, 8, 1); Sim.targeting = true; requests = Sim.stats.requests; SlashCmdList.BAGBRAIN("sort"); Sim.step()
@@ -173,6 +164,6 @@ for round = 1, 400 do
 			if not Sim.get(bag, slot) then gap = true elseif gap then error("round " .. round .. ": gap") end
 		end
 	end
-	passed = passed + 1
+	Test.pass()
 end
-print(passed .. " checks passed")
+Test.done()

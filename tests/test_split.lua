@@ -1,11 +1,7 @@
 -- Splitting the stack under the mouse, see "Splitting" in docs/SPEC.md.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, said, bb, row = Test.check, Test.said, Test.bb, Test.row
 local ns
 local HERB = 32
 local function setup()
@@ -15,17 +11,10 @@ local function setup()
 	Sim.defineItem(2, { name = "Sword" })
 	Sim.defineItem(3, { name = "Herb", stack = 20, family = HERB })
 	Sim.setBag(0, 4); Sim.setBag(1, 4); Sim.setBag(2, 2, HERB); Sim.setBag(-1, 4); Sim.setBag(5, 2)
-	ns = Sim.load("BagBrAIn", "BagBrAIn")
+	ns = Test.load()
 	Sim.hover()
 end
-local function bb(text) Sim.messages = {}; SlashCmdList.BAGBRAIN(text) end
-local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
 local function wait() assert(Sim.run(function() return Sim.inFlight() == 0 end)) end
-local function row(bag, n)
-	local t = {}
-	for slot = 1, n do local id, count = Sim.get(bag, slot); t[slot] = id and id .. "x" .. count or "-" end
-	return table.concat(t, " ")
-end
 
 setup() -- same bag first
 Sim.put(1, 2, 1, 20); Sim.hover(1, 2); bb("split 5"); wait()
@@ -63,4 +52,4 @@ Sim.hover(0, 3); refuses("empty slot", "split 1", "move the mouse")
 Sim.hover(0, 1, nil, 2); refuses("another frame", "split 2", "move the mouse")
 Sim.hover(0, 1); PickupContainerItem(0, 2); bb("split 2"); check("cursor in use", said("on the cursor"), true); check("still held", CursorHasItem(), 1)
 
-print(passed .. " checks passed")
+Test.done()

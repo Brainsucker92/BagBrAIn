@@ -1,13 +1,9 @@
 -- Items given by name, see "Rules" in docs/SPEC.md.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, said, bb, wait = Test.check, Test.said, Test.bb, Test.wait
 local ns
-local function load() ns = Sim.load("BagBrAIn", "BagBrAIn"); Sim.hover() end
+local function load() ns = Test.load(); Sim.hover() end
 local function setup()
 	Sim.reset()
 	BagBrAInDB = nil
@@ -18,9 +14,6 @@ local function setup()
 	Sim.setGuildTab(1, { canDeposit = true, remaining = -1 }); Sim.setGuildTab(2, { canDeposit = true, remaining = -1 })
 	load()
 end
-local function bb(text) Sim.messages = {}; SlashCmdList.BAGBRAIN(text) end
-local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
-local function wait(seconds) local stop = Sim.now + seconds; Sim.run(function() return Sim.now >= stop end) end
 local function visit() Sim.messages = {}; Sim.openBank(); wait(3); Sim.closeBank() end
 local function visitGuild(tab) Sim.guildTab = tab or 1; Sim.openGuildBank(); QueryGuildBankTab(Sim.guildTab); wait(3); Sim.closeGuildBank() end
 -- The rule as "action number id ..."
@@ -76,4 +69,4 @@ setup() -- many matches: not more than ten lines
 for id = 20, 35 do Sim.defineItem(id, { name = "Gem " .. id }); Sim.put(-1, id - 19, id) end; visit()
 gives("b w gem", "none"); check("ten and a rest", #Sim.messages, 12); check("rest", said("and 6 more"), true)
 
-print(passed .. " checks passed")
+Test.done()

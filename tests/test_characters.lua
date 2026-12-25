@@ -1,11 +1,7 @@
 -- Rules of a character and of the account, see "Rules" in docs/SPEC.md.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, said, link, bb, wait = Test.check, Test.said, Test.link, Test.bb, Test.wait
 local ns
 -- Logs in: empty bags and bank, the saved data stays.
 local function play(name)
@@ -13,13 +9,9 @@ local function play(name)
 	Sim.player = name
 	for id, itemName in ipairs({ "Cloth", "Fel Iron Bar", "Sword" }) do Sim.defineItem(id, { name = itemName, stack = id == 3 and 1 or 20, price = 1 }) end
 	Sim.setBag(0, 12); Sim.setBag(-1, 28); Sim.setGuildTab(1, { canDeposit = true, remaining = -1 })
-	ns = Sim.load("BagBrAIn", "BagBrAIn"); Sim.hover()
+	ns = Test.load(); Sim.hover()
 end
 local function new(db) BagBrAInDB = db; play("Kate") end
-local function bb(text) Sim.messages = {}; SlashCmdList.BAGBRAIN(text) end
-local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
-local function link(id) return (select(2, GetItemInfo(id))) end
-local function wait(seconds) local stop = Sim.now + seconds; Sim.run(function() return Sim.now >= stop end) end
 local function visit() Sim.openBank(); wait(3); Sim.closeBank() end
 local function banked(id) return (Sim.totals()[id] or 0) - GetItemCount(id) end
 -- All rules as text: "bank:1 bank:2*", * for account rules
@@ -88,4 +80,4 @@ for text, want in pairs({ ["b s fel iron bar 20 account"] = "keep:2*", ["b s fel
 end
 bb("b d fel iron bar a"); check("a is always", ns.char.rules[1].once, nil)
 
-print(passed .. " checks passed")
+Test.done()

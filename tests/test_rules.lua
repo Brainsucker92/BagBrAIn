@@ -1,13 +1,9 @@
 -- Rules, vendor and the recording of the player's choices, see docs/SPEC.md.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, said, link, bb, settle = Test.check, Test.said, Test.link, Test.always, Test.wait
 local ns, history
-local function load() ns = Sim.load("BagBrAIn", "BagBrAIn"); history = ns.char.history end
+local function load() ns = Test.load(); history = ns.char.history end
 local function setup(db)
 	Sim.reset()
 	Sim.latency = 0.1
@@ -22,15 +18,6 @@ local function setup(db)
 	Sim.setBag(0, 16)
 	load()
 end
--- The rules in these tests are permanent unless the text says once.
-local function bb(text)
-	Sim.messages = {}
-	local place = text:match("^bank ") or text:match("^guild ") or text:match("^vendor ") or text:match("^mail ")
-	SlashCmdList.BAGBRAIN(place and not text:find(" once$") and text .. " always" or text)
-end
-local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
-local function settle(seconds) local stop = Sim.now + (seconds or 1); Sim.run(function() return Sim.now >= stop end) end
-local function link(id) return (select(2, GetItemInfo(id))) end
 local function last() return history[#history] or {} end
 
 -- rules ---------------------------------------------------------------------
@@ -180,4 +167,4 @@ db = BagBrAInDB; setup(db); check("stays off", ns.char.recording, false)
 setup() -- sell once, also if the window is closed before the answer
 sell(1, "once"); Sim.put(0, 1, 1, 5); Sim.openMerchant(); Sim.run(ns.Vendor.busy); Sim.closeMerchant(); settle(6); check("sold once", Sim.money, 25); check("sell rule gone", #ns.char.rules, 0)
 
-print(passed .. " checks passed")
+Test.done()

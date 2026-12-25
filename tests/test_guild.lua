@@ -1,43 +1,10 @@
 -- Guild bank, see "Guild bank" in docs/SPEC.md. Bags 101 and 102 are its tabs.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, said, link, bb, row, busy, finish = Test.check, Test.said, Test.link, Test.always, Test.row, Test.busy, Test.finish
 local ns, history
-local HERB = 32
-local function setup(db)
-	Sim.reset()
-	Sim.latency = 0.1
-	BagBrAInDB = db
-	Sim.defineItem(1, { name = "Cloth", stack = 20, type = "Trade", price = 1 })
-	Sim.defineItem(2, { name = "Sword", quality = 3, type = "Weapon", price = 9 })
-	Sim.defineItem(3, { name = "Herb", stack = 20, family = HERB, type = "Trade" })
-	Sim.defineItem(4, { name = "Potion", stack = 20, type = "Potion", price = 1 })
-	Sim.defineItem(5, { name = "Letter", quest = true, type = "Trade", price = 1 })
-	Sim.defineItem(6, { name = "Bound", type = "Trade", bind = ITEM_SOULBOUND, price = 1 })
-	Sim.defineItem(6948, { name = "Hearthstone", type = "Trade", bind = ITEM_SOULBOUND, price = 1 })
-	Sim.setBag(0, 12); Sim.setBag(-1, 28); Sim.setBag(5, 4, HERB)
-	Sim.setGuildTab(1, { canDeposit = true, remaining = -1 }); Sim.setGuildTab(2, { canDeposit = true, remaining = 2 })
-	ns = Sim.load("BagBrAIn", "BagBrAIn"); history = ns.char.history
-end
--- The rules in these tests are permanent unless the text says once.
-local function bb(text)
-	Sim.messages = {}
-	local place = text:match("^bank ") or text:match("^guild ") or text:match("^vendor ") or text:match("^mail ")
-	SlashCmdList.BAGBRAIN(place and not text:find(" once$") and text .. " always" or text)
-end
-local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
-local function link(id) return (select(2, GetItemInfo(id))) end
-local function busy() return ns.Visit.active() or not Sim.popup and ns.Turn.busy() ~= nil or Sim.inFlight() > 0 end
-local function finish() assert(Sim.run(function() return not busy() end)) end
-local function row(bag, n)
-	local t = {}
-	for slot = 1, n do local id, count = Sim.get(bag, slot); t[slot] = id and id .. "x" .. count or "-" end
-	return table.concat(t, " ")
-end
+local HERB = Test.HERB
+local function setup(db) ns = Test.places(db); history = ns.char.history end
 local function clean() return Sim.stats.rejected + Sim.stats.busy end
 local function visit() Sim.messages = {}; Sim.openGuildBank(); finish(); Sim.closeGuildBank() end
 
@@ -117,7 +84,7 @@ for round = 1, 200 do
 	for i = 1, 4 do if before[i] ~= after[i] then error("round " .. round .. ": item " .. i .. " changed") end end
 	if clean() > 0 then error("round " .. round .. ": rejected or busy") end
 	if not said("full") and (GetItemCount(1) ~= math.min(cloth, keep) or GetItemCount(3) ~= math.max(herbs, math.min(number, before[3]))) then error("round " .. round .. ": wrong result") end
-	passed = passed + 1
+	Test.pass()
 end
 setup() -- once
 bb("guild deposit " .. link(1) .. " tab 2 once"); Sim.put(0, 1, 1, 5); visit(); check("once: there", row(102, 1), "1x5"); check("once: removed", #ns.char.rules, 0)
@@ -205,4 +172,4 @@ Sim.defineItem(9, { name = "Mo mouseover" }); SlashCmdList.BAGBRAIN("b d " .. li
 for _, text in ipairs({ "b d", "v s", "v s 3", "m Kate", "m mo", "b mo", "b d mo mo", "b d mo " .. L, "b d mo cloth", "b w" }) do setup(); hover(1); SlashCmdList.BAGBRAIN(text); check("not a command: " .. text, #ns.char.rules, 0) end
 Sim.hover()
 
-print(passed .. " checks passed")
+Test.done()

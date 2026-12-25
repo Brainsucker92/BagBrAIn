@@ -1,11 +1,7 @@
 -- Which job may move items when several want to, see "Turns" in docs/SPEC.md.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, said, link, row, wait = Test.check, Test.said, Test.link, Test.row, Test.wait
 local ns
 local function setup()
 	Sim.reset()
@@ -17,19 +13,11 @@ local function setup()
 	Sim.defineItem(4, { name = "Potion", stack = 20, type = "Potion", price = 1 })
 	Sim.setBag(0, 12); Sim.setBag(-1, 28)
 	Sim.setGuildTab(1, { canDeposit = true, remaining = -1 })
-	ns = Sim.load("BagBrAIn", "BagBrAIn")
+	ns = Test.load()
 end
 local function bb(text) SlashCmdList.BAGBRAIN(text) end
-local function link(id) return (select(2, GetItemInfo(id))) end
-local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
 local function times(text) local n = 0; for _, m in ipairs(Sim.messages) do if m:find(text, 1, true) then n = n + 1 end end return n end
-local function wait(seconds) local stop = Sim.now + seconds; Sim.run(function() return Sim.now >= stop end, seconds + 1) end
 local function untilSaid(text, seconds) return Sim.run(function() return said(text) end, seconds) end
-local function row(bag, n)
-	local t = {}
-	for slot = 1, n do local id, count = Sim.get(bag, slot); t[slot] = id and id .. "x" .. count or "-" end
-	return table.concat(t, " ")
-end
 
 -- sorting and mail must not wait for each other -------------------------------
 local function twoMails()
@@ -98,4 +86,4 @@ check("gives up", untilSaid("Sorting stopped", 30), true); check("then the rules
 -- splitting by hand -----------------------------------------------------------
 twoMails(); wait(0.5); Sim.hover(0, 3); bb("split 2"); check("would break the mail", said("Not split: wait until you have answered"), true); check("whole", select(2, Sim.get(0, 3)), 5)
 
-print(passed .. " checks passed")
+Test.done()

@@ -1,11 +1,7 @@
 -- Checks that the simulator behaves like the client, see docs/SPEC.md.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check = Test.check
 local function settle() assert(Sim.run(function() return Sim.inFlight() == 0 end)) end
 local function setup()
 	Sim.reset()
@@ -76,4 +72,4 @@ setup() -- tooltip
 Sim.defineItem(5, { name = "Letter", quest = true, red = true }); Sim.put(0, 1, 5)
 local tip = CreateFrame("GameTooltip", "TestTip"); tip:SetOwner(UIParent); tip:ClearLines(); tip:SetBagItem(0, 1)
 check("tooltip lines", tip:NumLines(), 3); check("tooltip bind", TestTipTextLeft2:GetText(), ITEM_BIND_QUEST)
-print(passed .. " checks passed")
+Test.done()

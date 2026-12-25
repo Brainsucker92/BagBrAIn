@@ -1,11 +1,7 @@
 -- The window: it has to lead to the same rules as the commands.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, pass = Test.check, Test.wait
 local ns
 local function setup()
 	Sim.reset()
@@ -14,7 +10,7 @@ local function setup()
 	Sim.defineItem(2, { name = "Sword", price = 100 })
 	Sim.setBag(0, 16)
 	Sim.put(0, 1, 1, 5)
-	ns = Sim.load("BagBrAIn", "BagBrAIn"); Sim.hover()
+	ns = Test.load(); Sim.hover()
 	SlashCmdList.BAGBRAIN("")
 end
 local function drag(bag, slot) PickupContainerItem(bag, slot); BagBrAInSlot.scripts.OnReceiveDrag(BagBrAInSlot) end
@@ -103,7 +99,6 @@ ns.UI.add(); check("then adds", rule().to, "Kate")
 -- the tab looks by itself, and says why there is nothing
 local function status() for _, text in ipairs({ "No recommendations for 1 item: 1 new.", "No recommendations for 2 items: 2 new.", "Thinking...", "1 recommendation for 1 item." }) do if Sim.shows(text) then return text end end end
 local function wait() assert(Sim.run(function() return not ns.Recommend.active() end, 60)) end
-local function pass(seconds) local stop = Sim.now + seconds; Sim.run(function() return Sim.now >= stop end) end
 local looks
 local function open(history) -- opens the tab and counts how often it looks at the bags
 	setup(); looks = 0
@@ -245,7 +240,7 @@ Sim.defineItem(4, { name = "Apple", stack = 20 }); Sim.defineItem(5, { name = "O
 Sim.setBag(-1, 28); Sim.put(-1, 1, 4, 7); Sim.put(-1, 2, 4, 3)
 Sim.setGuildTab(1, { canDeposit = true, remaining = -1 }); Sim.put(101, 1, 5, 9)
 Sim.put(0, 2, 2)
-local function wait() local stop = Sim.now + 3; Sim.run(function() return Sim.now >= stop end) end
+local function wait() Test.wait(3) end
 BagBrAInSlot.scripts.OnClick(BagBrAInSlot)
 check("empty slot opens the list", #choices(), 2); check("sorted", choices()[1].entry.name, "Cloth"); check("count", choices()[1].entry.count, 5)
 type_("PickFind", "swo"); check("search", #choices(), 1); type_("PickFind", "")
@@ -284,4 +279,4 @@ ns.db.chars["Selfmade-Realm"] = {}; ns.char.rules = {}
 SlashCmdList.BAGBRAIN("mail sel " .. item .. " 1"); check("ambiguous: nothing", #ns.char.rules, 0)
 SlashCmdList.BAGBRAIN("mail Friend " .. item .. " 1"); check("others unchanged", rule().to, "Friend")
 
-print(passed .. " checks passed")
+Test.done()

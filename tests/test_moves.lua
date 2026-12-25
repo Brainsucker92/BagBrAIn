@@ -1,25 +1,18 @@
 -- Moves.lua: what becomes of a move means the same at every place, see "Outcome" in
 -- GLOSSARY.md and principle 3 in docs/SPEC.md.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, said, link, wait = Test.check, Test.said, Test.link, Test.wait
 local ns
 local LATE = 12 -- longer than any job waits
 local function setup()
 	Sim.reset(); BagBrAInDB = nil; Sim.latency = 0.1
 	Sim.defineItem(1, { name = "Cloth", stack = 20, price = 5 }); Sim.defineItem(2, { name = "Sword", price = 9 })
 	Sim.setBag(0, 16); Sim.setBag(-1, 28); Sim.setGuildTab(1, { canDeposit = true, remaining = -1 })
-	ns = Sim.load("BagBrAIn", "BagBrAIn"); Sim.hover()
+	ns = Test.load(); Sim.hover()
 	Sim.messages = {}
 end
-local function wait(seconds) local stop = Sim.now + seconds; Sim.run(function() return Sim.now >= stop end, seconds + 1) end
-local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
 local function carried(id) local n = 0; for slot = 1, 16 do local i, count = Sim.get(0, slot); if i == id then n = n + count end end return n end
-local function link(id) return (select(2, GetItemInfo(id))) end
 
 -- outcomes -------------------------------------------------------------------
 -- before() is called right before the first move is sent.
@@ -122,4 +115,4 @@ local function shared(place, bag)
 end
 check("guild bank: any change", shared("guild", 101), "confirmed"); check("bank: only the exact one", shared("bank", -1), nil)
 
-print(passed .. " checks passed")
+Test.done()

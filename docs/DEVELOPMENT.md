@@ -142,7 +142,11 @@ locks and the delay of the server. It models our understanding of the client. If
 game behaves differently, correct the simulator first, so that a test fails, and then
 the addon.
 
-Widgets are only stubs there: `tests/test_ui.lua` checks what the window does, not how
+`tests/helper.lua` has what the tests share: `check`, a fresh game for the tests of the
+places, commands, messages, and `finish`, which waits until a visit is over. Every test
+file ends with `Test.done()`.
+
+Widgets are only stubs in the simulator: `tests/test_ui.lua` checks what the window does, not how
 it looks. A widget method that the addon starts to use has to be added to the stubs.
 
 Passing tests do not replace trying it in the game. The end of the

@@ -1,11 +1,7 @@
 -- Quota.lua: what the rules still have to move, without opening a window.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check, said, wait = Test.check, Test.said, Test.wait
 local ns, Quota
 local function setup()
 	Sim.reset()
@@ -14,7 +10,7 @@ local function setup()
 	Sim.defineItem(1, { name = "Cloth", stack = 20, price = 1 })
 	Sim.defineItem(2, { name = "Sword", price = 9 })
 	Sim.setBag(0, 12); Sim.setBag(-1, 28)
-	ns = Sim.load("BagBrAIn", "BagBrAIn"); Quota = ns.Quota
+	ns = Test.load(); Quota = ns.Quota
 	Sim.messages = {}
 end
 local function rule(fields)
@@ -23,7 +19,6 @@ local function rule(fields)
 	return fields
 end
 local function is(wanted) return function(other) return other == wanted end end
-local function said(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
 local function sizes(stacks) local t = {}; for i, s in ipairs(stacks) do t[i] = s.n .. "/" .. s.count end return table.concat(t, " ") end
 
 -- from the bags, by item and by stack
@@ -63,7 +58,6 @@ check("no second question", Sim.popup, nil); check("one mail", #Sim.sentMail, 1)
 
 -- the same for the bank: not deposited a second time if the answer comes too late ...
 local function banked() return (Sim.get(-1, 1) and select(2, Sim.get(-1, 1)) or 0) end
-local function wait(seconds) local stop = Sim.now + seconds; Sim.run(function() return Sim.now >= stop end, seconds + 1) end
 setup(); SlashCmdList.BAGBRAIN("bank deposit " .. select(2, GetItemInfo(1)) .. " 5"); Sim.put(0, 1, 1, 20); Sim.latency = 30
 Sim.openBank(); assert(Sim.run(function() return said("did not confirm") end, 20)); wait(1); check("rule is gone", #ns.char.rules, 0); check("honest", said("has not confirmed"), true)
 wait(30); Sim.closeBank(); Sim.latency = 0.1; Sim.openBank(); wait(3); check("only five", banked(), 5)
@@ -72,4 +66,4 @@ setup(); SlashCmdList.BAGBRAIN("bank deposit " .. select(2, GetItemInfo(1)) .. "
 Sim.openBank(); assert(Sim.run(function() return said("did not confirm") end, 20)); wait(1); check("refused: rule stays", ns.char.rules[1].count, 5)
 Sim.onRequest = nil; Sim.closeBank(); Sim.openBank(); wait(3); check("done at the next visit", banked(), 5); check("now removed", #ns.char.rules, 0)
 
-print(passed .. " checks passed")
+Test.done()

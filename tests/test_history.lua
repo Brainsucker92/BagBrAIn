@@ -1,17 +1,13 @@
 -- History.record: what has been done with an item, by this character or by all. How the
 -- entries get there is checked in test_rules.lua.
 package.path = "tests/?.lua;" .. package.path
-local Sim = require("wowsim")
-local passed = 0
-local function check(name, got, want)
-	if got ~= want then error(name .. ": got " .. tostring(got) .. ", expected " .. tostring(want), 2) end
-	passed = passed + 1
-end
+local Sim, Test = require("wowsim"), require("helper")
+local check = Test.check
 local ns, History
 local function setup()
 	Sim.reset(); BagBrAInDB = nil
 	Sim.defineItem(1, { name = "Ink", family = 16 }); Sim.defineItem(2, { name = "Quiver", family = 1 }); Sim.setBag(0, 4)
-	ns = Sim.load("BagBrAIn", "BagBrAIn"); History = ns.History
+	ns = Test.load(); History = ns.History
 	ns.db.chars["Bob-Realm"] = { history = {}, rejected = {} }; ns.db.chars["New-Realm"] = {} -- the last one has just been made
 end
 local function entry(char, time, id, label, to, features) table.insert(char.history, { id = id, label = label, to = to, time = time, count = 1, f = features or { v = 1, equip = "" } }) end
@@ -53,4 +49,4 @@ setup(); entry(ns.char, 0, 1, "bank"); ns.char.carried[1] = 5; check("on", (Hist
 History.setRecording(false); check("off", (History.recording()), false); check("no longer carried", next(ns.char.carried), nil); check("entry kept", select(2, History.recording()), 1)
 state = History.state(); History.clear(); check("cleared", select(2, History.recording()), 0); check("changed as well", History.state() == state, false)
 
-print(passed .. " checks passed")
+Test.done()
