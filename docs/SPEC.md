@@ -133,8 +133,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 - The target always has to be given, so that a forgotten link never moves or sells
   something.
 - The names of what is in the bank and the guild bank are saved for each character at
-  every visit, so that they can be used while it is closed. A tab that looks empty
-  erases nothing. Withdrawing looks there first, everything else first in the bags.
+  every visit, so that they can be used while it is closed. That includes every tab a rule
+  goes through, and the last change before closing. A tab that looks empty erases nothing. Withdrawing looks there first, everything else first in the bags.
 - Rules added with `/bb rule add` are permanent.
 - Subcommands and the words keep, tab, always and account can be abbreviated to their first
   letters (`/bb b w` = `/bb bank withdraw`). `s` is sort, `sp` split, `st` stop,

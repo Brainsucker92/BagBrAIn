@@ -117,7 +117,7 @@ local function conclude(search)
 				Quota.atMost(rule, left[rule] or 0)
 			elseif rule.once and (not rule.tab or search.read[rule.tab]) and rule.conditions[1][1] == "item" then
 				local id = rule.conditions[1][3]
-				ns.print("%s is not in %s", select(2, GetItemInfo(id)) or ns.Names.link(id) or id,
+				ns.print("%s is not in %s", ns.Names.link(id) or id,
 					rule.tab and "tab " .. rule.tab .. " of the guild bank" or "the guild bank")
 			end
 		end

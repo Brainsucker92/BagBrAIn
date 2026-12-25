@@ -20,6 +20,11 @@ How many items a **Rule** still has to move. It goes down with every confirmed *
 and also with one whose **Outcome** is unseen.
 _Avoid_: budget, remaining, count
 
+**Contents**:
+What is in the bags, the bank and the guild bank. For bank and guild bank it is what
+BagBrAIn has last seen there, because they can be seen only while they are open.
+_Avoid_: cache, snapshot, inventory
+
 **Visit**:
 The time a bank, guild bank, vendor or mailbox is open, in which the **Rules** for that
 place are carried out.

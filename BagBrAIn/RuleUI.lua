@@ -204,7 +204,7 @@ function updateRules()
 			row.rule = found.entry.rule
 			row.account = found.entry.account
 			row.scope:SetText(row.account and "all" or "me")
-			row.link = id and (select(2, GetItemInfo(id)) or ns.Names.link(id))
+			row.link = id and ns.Names.link(id)
 			row.icon:SetTexture(id and GetItemIcon(id) or nil)
 			row.text:SetText(found.text)
 			row:Show()

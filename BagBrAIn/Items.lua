@@ -81,12 +81,16 @@ function Items.read(bag, slot)
 	return Items.info(link) or false, count or 1, locked and true or false, link
 end
 
--- Calls visit(bag, slot, info, count, locked) for every item the client knows.
+-- Calls visit(bag, slot, info, count, locked) for every item the client knows. Returns
+-- whether these are all.
 function Items.each(bags, visit)
+	local all = true
 	for _, bag in ipairs(bags) do
 		for slot = 1, GetContainerNumSlots(bag) or 0 do
 			local info, count, locked = Items.read(bag, slot)
 			if info then visit(bag, slot, info, count, locked) end
+			if info == false then all = false end
 		end
 	end
+	return all
 end

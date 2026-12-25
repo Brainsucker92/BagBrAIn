@@ -251,7 +251,7 @@ function Rules.text(rule)
 	for _, condition in ipairs(rule.conditions) do
 		local field, op, value = unpack(condition)
 		if field == "quality" then value = QUALITY_NAMES[value] or value end
-		if field == "item" then value = select(2, GetItemInfo(value)) or ns.Names.link(value) or value end
+		if field == "item" then value = ns.Names.link(value) or value end
 		if field == "price" then value = GetCoinTextureString(value) end
 		if type(value) == "string" and field ~= "item" and field ~= "price" and value:find(" ") then value = '"' .. value .. '"' end
 		table.insert(parts, field .. op .. value)

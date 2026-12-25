@@ -22,7 +22,8 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Turn.lua` | decides which job may move items now, stops them all |
 | `Items.lua` | properties of an item, reading slots and tooltips |
 | `Slots.lua` | reads and moves the slots of bags, bank and guild bank in the same way |
-| `Names.lua` | finds items by name, remembers what is in the bank and guild bank |
+| `Contents.lua` | what is in the bags, the bank and the guild bank, also while these are closed |
+| `Names.lua` | finds items and the player's other characters by name |
 | `Layout.lua` | plans the sorted bags, without touching the game |
 | `Sort.lua` | carries out that plan |
 | `Actions.lua` | what each action of a rule means |
@@ -112,6 +113,9 @@ Everything is in `BagBrAInDB`:
   turns a number the player has typed into a rule.
 - **Four moves at once.** Each move causes several bag events, and all other addons
   react to them. More moves at the same time froze the game.
+- **What is in the bank or guild bank** is looked at only by `Contents.lua`, which keeps up
+  with every change while they are open. Whoever needs it later asks `Contents.of` or
+  `Contents.deposited`.
 - **The recorded entries** are read only in `History.lua`. `History.record` tells how often
   something was done, by one character or all, and hides which entries are too old and
   which belong together.

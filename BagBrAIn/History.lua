@@ -5,7 +5,7 @@
 local _, ns = ...
 local History = {}
 ns.History = History
-local Items = ns.Items
+local Items, Contents = ns.Items, ns.Contents
 
 local LIMIT = 2000
 local FEATURES = 1            -- increase when the stored features change
@@ -286,55 +286,38 @@ end)
 ns.on("MAIL_FAILED", function() mail = nil end)
 
 -- bank ----------------------------------------------------------------------
--- Only the difference between opening and closing the bank counts, so an item
--- that is taken out again is not recorded.
-local function count(bags)
-	local counts, infos = {}, {}
-	Items.each(bags, function(_, _, info, n)
-		counts[info.id] = (counts[info.id] or 0) + n
-		infos[info.id] = info
-	end)
-	return { counts = counts, infos = infos }
-end
-
-local atOpen, latest, stale
+-- Only what is in the bank at the end counts, so an item that is taken out again is not
+-- recorded.
+local atBank = false
 local byRule = {} -- item ID -> how many BagBrAIn has deposited by rule, less those withdrawn
 function History.bankedByRule(id, n) byRule[id] = (byRule[id] or 0) + n end
-local function countBoth() return { bags = count(ns.BAGS), bank = count(ns.BANK) } end
-ns.on("BANKFRAME_OPENED", function() atOpen = countBoth(); wipe(byRule); latest, stale = atOpen, false end)
-local function bankChanged() stale = true end
-ns.on("BAG_UPDATE", bankChanged)
-ns.on("PLAYERBANKSLOTS_CHANGED", bankChanged)
+ns.on("BANKFRAME_OPENED", function() atBank = true; wipe(byRule) end)
 ns.on("BANKFRAME_CLOSED", function()
-	if not atOpen then return end -- the event can come twice
-	for id, now in pairs(latest.bank.counts) do
-		local deposited = now - (atOpen.bank.counts[id] or 0)
-		local taken = (atOpen.bags.counts[id] or 0) - (latest.bags.counts[id] or 0)
-		local n = math.min(deposited, taken) - (byRule[id] or 0)
-		if n > 0 then add(id, "bank", n, describe(latest.bank.infos[id])) end
+	if not atBank then return end -- the event can come twice
+	atBank = false
+	for id, item in pairs(Contents.deposited()) do
+		local n = item.count - (byRule[id] or 0)
+		if n > 0 then add(id, "bank", n, describe(item.info)) end
 	end
-	atOpen, latest = nil, nil
 end)
 
 -- carrying ------------------------------------------------------------------
 local function checkCarried()
-	local carried, present = ns.char.carried, count(ns.BAGS)
-	if not next(present.counts) then return end -- bags not loaded yet
-	for id in pairs(carried) do if not present.counts[id] then carried[id] = nil end end
-	for id, n in pairs(present.counts) do
+	local carried, present = ns.char.carried, Contents.of("bags")
+	if not next(present) then return end -- bags not loaded yet
+	for id in pairs(carried) do if not present[id] then carried[id] = nil end end
+	for id, item in pairs(present) do
 		if not carried[id] then
 			carried[id] = time()
 		elseif carried[id] ~= true and time() - carried[id] >= LONG then
 			carried[id] = true
-			add(id, "keep", n, describe(present.infos[id]))
+			add(id, "keep", item.count, describe(item.info))
 		end
 	end
 end
 
 local elapsedSum = 0
 CreateFrame("Frame"):SetScript("OnUpdate", function(_, elapsed)
-	-- The bank cannot be read any more once it is closed, so keep up with it.
-	if stale and atOpen then latest, stale = countBoth(), false end
 	elapsedSum = elapsedSum + elapsed
 	if elapsedSum >= SCAN then
 		elapsedSum = 0
