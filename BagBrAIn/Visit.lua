@@ -55,10 +55,10 @@ end)
 -- What could not be moved, e.g. because the bank is full, stays for the next visit.
 function Visit.settle(kind)
 	local all = Rules.all()
-	for i = #all, 1, -1 do -- backwards, so that the other places in the list stay right
+	for i = #all, 1, -1 do -- the last one first: the rules before it still hide items from it
 		local rule = all[i].rule
 		if rule.once and ns.Actions.of(rule).place == kind and Quota.done(rule) then
-			table.remove(all[i].list, all[i].index)
+			Rules.remove(rule)
 			ns.print(rule.unseen and "Rule removed, although the server has not confirmed everything: %s" or "Done, rule removed: %s", Rules.text(rule))
 		end
 	end

@@ -24,21 +24,79 @@ ns.on("PLAYER_LOGIN", function()
 	end
 end)
 
+-- the list -------------------------------------------------------------------
+-- Only this file changes the two lists. The others get the rules themselves and give them
+-- back, not their numbers: a number is right only until a rule is added or removed, and a
+-- one-time rule can be done at any moment.
+local function groupOf(account) return account and ns.db.rules or ns.char.rules end
+
+-- Returns the list the rule is saved in and its place there, or nil if it is gone.
+local function placeOf(rule)
+	for _, list in ipairs({ ns.char.rules, ns.db.rules }) do
+		for index, other in ipairs(list) do if other == rule then return list, index end end
+	end
+end
+
 -- Returns all rules that apply to this character, in order. The position in this list
--- is the number the player sees. Each entry is { rule, list, index, account }, with the list
--- the rule is saved in, its place there, and whether that is the list of the account.
+-- is the number the player sees. Each entry is { rule, account }, with account true if the
+-- rule applies to all characters.
 function Rules.all()
 	local all = {}
-	for _, list in ipairs({ ns.char.rules, ns.db.rules }) do
-		for index, rule in ipairs(list) do table.insert(all, { rule = rule, list = list, index = index, account = list == ns.db.rules }) end
-	end
+	for _, rule in ipairs(ns.char.rules) do table.insert(all, { rule = rule, account = false }) end
+	for _, rule in ipairs(ns.db.rules) do table.insert(all, { rule = rule, account = true }) end
 	return all
 end
 
--- Adds a rule behind the others of its group, or before them.
+-- Returns the number of this rule now and its entry from Rules.all, or nil if it is gone.
+function Rules.number(rule)
+	for number, entry in ipairs(Rules.all()) do if entry.rule == rule then return number, entry end end
+end
+
+-- The number a new rule would get: behind the others of its group, or before them.
+function Rules.nextNumber(account, first)
+	return (account and #ns.char.rules or 0) + (first and 1 or #groupOf(account) + 1)
+end
+
+-- Adds a rule there.
 function Rules.add(rule, account, first)
-	local rules = account and ns.db.rules or ns.char.rules
-	table.insert(rules, first and 1 or #rules + 1, rule)
+	local list = groupOf(account)
+	table.insert(list, first and 1 or #list + 1, rule)
+end
+
+-- Returns whether the rule was still there.
+function Rules.remove(rule)
+	local list, index = placeOf(rule)
+	if list then table.remove(list, index) end
+	return list ~= nil
+end
+
+-- Moves a rule to the place where the other one is now. Returns false if that is not
+-- possible, because one of them is gone or they are not in the same group.
+function Rules.move(rule, other)
+	local list, index = placeOf(rule)
+	local otherList, target = placeOf(other)
+	if not list or list ~= otherList then return false end
+	table.insert(list, target, table.remove(list, index))
+	return true
+end
+
+-- Moves a rule from the account to this character or back, to the end of the list there, or
+-- all of them without a rule. Returns the moved rules and those left out because they mail
+-- to this character and could never be carried out here.
+function Rules.transfer(rule, toAccount)
+	local from, to = groupOf(not toAccount), groupOf(toAccount)
+	local moved, left, me = {}, {}, UnitName("player"):lower()
+	for _, other in ipairs(from) do
+		if not rule or other == rule then
+			local toMe = not rule and not toAccount and other.to and other.to:lower() == me
+			table.insert(toMe and left or moved, other)
+		end
+	end
+	for _, other in ipairs(moved) do
+		Rules.remove(other)
+		table.insert(to, other)
+	end
+	return moved, left
 end
 
 -- matching ------------------------------------------------------------------
@@ -122,17 +180,16 @@ end
 local function counted(rule) return rule.to and rule.once and rule.count ~= nil end
 
 -- All rules that act on this item: the first match, and if that one sends an exact
--- number, the following ones that do so as well. Returns the rules and their numbers.
+-- number, the following ones that do so as well.
 function Rules.sharing(info, bag, slot)
-	local rules, numbers = {}, {}
-	for number, entry in ipairs(Rules.all()) do
+	local rules = {}
+	for _, entry in ipairs(Rules.all()) do
 		if matches(entry.rule, info, bag, slot) then
 			if #rules > 0 and not (counted(rules[1]) and counted(entry.rule)) then break end
 			table.insert(rules, entry.rule)
-			table.insert(numbers, number)
 		end
 	end
-	return rules, numbers
+	return rules
 end
 
 -- text to rule --------------------------------------------------------------
@@ -241,7 +298,7 @@ end
 -- served in the order they were given.
 function Rules.setForItem(rule, id, account)
 	local removed
-	local rules = account and ns.db.rules or ns.char.rules
+	local rules = groupOf(account)
 	local position = 1
 	for i = #rules, 1, -1 do
 		local old = rules[i]
@@ -259,26 +316,6 @@ function Rules.setForItem(rule, id, account)
 	return removed
 end
 
--- Moves rules from the account to this character or back, to the end of the list there.
--- number is nil for all. Returns the moved rules and those left out because they mail
--- to this character and could never be carried out here.
-function Rules.transfer(number, toAccount)
-	local from, to = ns.db.rules, ns.char.rules
-	if toAccount then from, to = to, from end
-	local moved, left, me = {}, {}, UnitName("player"):lower()
-	for position, entry in ipairs(Rules.all()) do
-		if entry.list == from and (not number or position == number) then
-			local toMe = not number and not toAccount and entry.rule.to and entry.rule.to:lower() == me
-			table.insert(toMe and left or moved, entry.rule)
-		end
-	end
-	for _, rule in ipairs(moved) do
-		for i = #from, 1, -1 do if from[i] == rule then table.remove(from, i) end end
-		table.insert(to, rule)
-	end
-	return moved, left
-end
-
 -- preview -------------------------------------------------------------------
 -- The items in the bags that a rule not yet added would match. Each entry is
 -- { info, count, rule, protected }, with the number of an existing rule that matches.
@@ -293,15 +330,14 @@ function Rules.matching(rule)
 	return result
 end
 
--- Returns rule number -> list of { info, count, protected }, without acting.
+-- Returns rule -> list of { info, count, protected }, without acting.
 function Rules.preview()
 	local result, worn = {}, Rules.worn()
 	Items.each(ns.BAGS, function(bag, slot, info, count)
 		local _, _, protected = Rules.find(info, bag, slot, worn)
-		local _, numbers = Rules.sharing(info, bag, slot)
-		for _, number in ipairs(numbers) do
-			result[number] = result[number] or {}
-			table.insert(result[number], { info = info, count = count, protected = protected })
+		for _, rule in ipairs(Rules.sharing(info, bag, slot)) do
+			result[rule] = result[rule] or {}
+			table.insert(result[rule], { info = info, count = count, protected = protected })
 		end
 	end)
 	return result

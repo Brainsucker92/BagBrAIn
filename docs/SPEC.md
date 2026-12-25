@@ -353,7 +353,8 @@ the minimap). Tabs:
 
 - "Rules": form with an item drop slot and a list to choose the item from (bags, bank
   or guild bank as last seen, with counts; withdrawing shows where the item is); the list of rules with search, move, remove,
-  a switch between character and account, and a tooltip with what a rule matches.
+  a switch between character and account, and a tooltip with what a rule matches. A row acts
+  only on the rule it shows. If that one has just been done and removed, nothing happens.
 - "Group rule": conditions from dropdowns and fields, with a preview of the matching
   items before the rule is added.
 - "Suggestions": the list, and the summary below it. A suggestion only fills the form.

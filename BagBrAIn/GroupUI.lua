@@ -86,14 +86,13 @@ local function preview()
 	if not rule then header:SetText(problem)
 	elseif #found > ROWS then header:SetText(("Matches in your bags now: %d, showing %d"):format(#found, ROWS))
 	else header:SetText("Matches in your bags now: " .. #found) end
-	-- the new rule goes behind the rules of its group, so in front of the account's
-	local last = account:GetChecked() and #Rules.all() or #ns.char.rules
+	local number = rule and Rules.nextNumber(account:GetChecked(), rule.action == "never")
 	for i, row in ipairs(rows) do
 		local match = found[i]
 		if match then
 			local note = ""
 			if match.protected then note = " - protected: " .. match.protected
-			elseif match.rule and match.rule <= last and rule.action ~= "never" then note = " - rule " .. match.rule .. " goes first" end
+			elseif match.rule and match.rule < number then note = " - rule " .. match.rule .. " goes first" end
 			row.link = match.info.link
 			row.icon:SetTexture(GetItemIcon(match.info.id))
 			row.text:SetText(match.info.link .. " x" .. match.count .. note)

@@ -1,6 +1,6 @@
 -- The window (/bb): the rules, a form for new ones and the recommendations. New rules go
 -- through Request.lua like those from commands, so both allow the same. The buttons in the
--- list use the commands.
+-- list do the same as the commands, but with the rule of their row instead of its number.
 local _, ns = ...
 local UI = {}
 ns.UI = UI
@@ -8,8 +8,6 @@ local Rules, Request = ns.Rules, ns.Request
 
 local ROWS, ROW, WIDTH = 10, 22, 560
 local COLUMNS = 2 -- of the list of items
-
-local function command(...) SlashCmdList.BAGBRAIN(table.concat({ ... }, " ")) end
 
 local ACTIONS = {} -- value and label for the menu
 for _, kind in ipairs(Request.kinds) do table.insert(ACTIONS, { kind.what, kind.label }) end
@@ -300,7 +298,7 @@ end
 
 
 -- the list of rules ----------------------------------------------------------
-local shown = {} -- { number, entry } that pass the search, in order
+local shown = {} -- { entry, text } that pass the search, in order
 
 local function itemOf(rule)
 	for _, condition in ipairs(rule.conditions) do if condition[1] == "item" then return condition[3] end end
@@ -312,7 +310,7 @@ local function collect()
 	for number, entry in ipairs(Rules.all()) do
 		local text = Rules.text(entry.rule) .. (entry.account and " (account)" or "")
 		if find == "" or text:lower():find(find, 1, true) then
-			table.insert(shown, { number = number, entry = entry, text = number .. ". " .. text })
+			table.insert(shown, { entry = entry, text = number .. ". " .. text })
 		end
 	end
 end
@@ -325,7 +323,7 @@ local function updateRules()
 		local found = shown[i + offset]
 		if found then
 			local id = itemOf(found.entry.rule)
-			row.number = found.number
+			row.rule = found.entry.rule
 			row.account = found.entry.account
 			row.scope:SetText(row.account and "all" or "me")
 			row.link = id and (select(2, GetItemInfo(id)) or ns.Names.link(id))
@@ -359,9 +357,10 @@ end
 -- What the rule matches right now.
 local function ruleTooltip(self)
 	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-	GameTooltip:SetText("Rule " .. self.number)
-	local found = Rules.preview()[self.number]
-	if not found then GameTooltip:AddLine("Matches nothing in your bags", 1, 1, 1) end
+	local number = Rules.number(self.rule)
+	GameTooltip:SetText(number and "Rule " .. number or "This rule is not there any more")
+	local found = Rules.preview()[self.rule]
+	if number and not found then GameTooltip:AddLine("Matches nothing in your bags", 1, 1, 1) end
 	for i, match in ipairs(found or {}) do
 		if i > 15 then GameTooltip:AddLine(("and %d more"):format(#found - 15), 1, 1, 1) break end
 		GameTooltip:AddLine(match.info.link .. " x" .. match.count .. (match.protected and " - protected" or ""), 1, 1, 1)
@@ -420,7 +419,7 @@ local function buildList(parent)
 		local row = buildRow(parent, i, -148)
 		row:SetScript("OnEnter", ruleTooltip)
 		row.scope = button(row, "", 36, WIDTH - 178, 0, function()
-			command(row.account and "rule character" or "rule account", row.number)
+			ns.Commands.transfer(row.rule, not row.account)
 			UI.refresh()
 		end)
 		row.scope:SetScript("OnEnter", function(self)
@@ -430,9 +429,9 @@ local function buildList(parent)
 			GameTooltip:Show()
 		end)
 		row.scope:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		row.up = button(row, "^", 22, WIDTH - 140, 0, function() command("rule move", row.number, row.number - 1) UI.refresh() end)
-		row.down = button(row, "v", 22, WIDTH - 118, 0, function() command("rule move", row.number, row.number + 1) UI.refresh() end)
-		row.remove = button(row, "X", 22, WIDTH - 90, 0, function() command("rule remove", row.number) UI.refresh() end)
+		row.up = button(row, "^", 22, WIDTH - 140, 0, function() ns.Commands.shift(row.rule, -1) UI.refresh() end)
+		row.down = button(row, "v", 22, WIDTH - 118, 0, function() ns.Commands.shift(row.rule, 1) UI.refresh() end)
+		row.remove = button(row, "X", 22, WIDTH - 90, 0, function() ns.Commands.remove(row.rule) UI.refresh() end)
 		rows[i] = row
 	end
 end

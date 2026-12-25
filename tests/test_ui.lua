@@ -62,9 +62,32 @@ local function rows()
 	return found
 end
 check("two rows", #rows(), 2)
-type_("Find", "bbb"); check("search", #rows(), 1); check("keeps its number", rows()[1].number, 2)
+type_("Find", "bbb"); check("search", #rows(), 1); check("keeps its number", rows()[1].text:GetText():find("^2%. ") ~= nil, true)
 Sim.click(rows()[1].up); check("moved", ns.char.rules[1].conditions[1][3], "bbb")
 Sim.click(rows()[1].remove); check("removed", #ns.char.rules, 1); check("row gone", #rows(), 0)
+
+-- a row belongs to its rule, also if the numbers have changed since it was drawn
+local function names() -- the rules of this character, then * and those of the account
+	local t = {}
+	for _, list in ipairs({ ns.char.rules, ns.db.rules }) do for _, r in ipairs(list) do t[#t + 1] = r.conditions[1][3] end; t[#t + 1] = "*" end
+	return table.concat(t, " ", 1, #t - 1)
+end
+local function drawn() -- three rows, then the first rule is done before they are drawn again
+	setup(); Sim.messages = {}
+	for _, name in ipairs({ "aaa", "bbb", "ccc" }) do SlashCmdList.BAGBRAIN("r a bank name=" .. name) end
+	ns.UI.refresh(); local list = rows(); table.remove(ns.char.rules, 1); Sim.messages = {}
+	return list
+end
+local function told(text) return table.concat(Sim.messages, "\n"):find(text, 1, true) ~= nil end
+Sim.click(drawn()[2].remove); check("removes the rule it shows", names(), "ccc *"); check("and says which", told("name=bbb"), true)
+Sim.click(drawn()[3].up); check("moves the rule it shows", names(), "ccc bbb *"); Sim.click(drawn()[2].down); check("down as well", names(), "ccc bbb *")
+Sim.click(drawn()[2].scope); check("switches the rule it shows", names(), "ccc * bbb")
+for _, name in ipairs({ "remove", "up", "down", "scope" }) do
+	Sim.click(drawn()[1][name]); check(name .. " of a rule that is gone", names(), "bbb ccc *"); check(name .. " says so", told("not there any more"), true)
+end
+local list = drawn(); Sim.put(0, 2, 2); ns.char.rules[1].conditions[1][3] = "sword"; list[2].scripts.OnEnter(list[2])
+check("tooltip of the rule it shows", GameTooltip.lines[2]:find("Sword") ~= nil, true)
+list[1].scripts.OnEnter(list[1]); check("tooltip of a rule that is gone", #GameTooltip.lines, 1)
 
 -- suggestions
 setup()
@@ -201,6 +224,8 @@ end
 group(); SlashCmdList.BAGBRAIN("r a account bank name=silk"); pick(BagBrAInGroupAction, "Keep in bags"); type_("GroupName", "silk")
 preview(); check("account rule comes later", notes():find("goes first"), nil)
 BagBrAInGroupAccount:SetChecked(true); Sim.click(BagBrAInGroupAccount); preview(); check("account rule goes first", notes():find("goes first") ~= nil, true)
+group(); SlashCmdList.BAGBRAIN("r a bank name=silk"); type_("GroupName", "silk"); preview(); check("never goes before it", notes():find("goes first"), nil)
+BagBrAInGroupAccount:SetChecked(true); Sim.click(BagBrAInGroupAccount); preview(); check("but not for the account", notes():find("rule 1 goes first") ~= nil, true)
 
 -- choosing the item from a list
 local function choices()

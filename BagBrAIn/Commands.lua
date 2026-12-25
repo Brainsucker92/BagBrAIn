@@ -26,43 +26,69 @@ local function showMatches(number, entry, matched)
 	if not matched then ns.print("    matches nothing in your bags") end
 end
 
--- Returns the number of this rule and its entry from Rules.all.
-local function locate(rule)
-	for number, entry in ipairs(Rules.all()) do if entry.rule == rule then return number, entry end end
-end
-
 -- Says what has become of a request, also for the window.
 local function report(saved)
 	if saved.replaced then ns.print("Replaced: %s", Rules.text(saved.replaced)) end
-	local number, entry = locate(saved.rule)
+	local number, entry = Rules.number(saved.rule)
 	if ns.Actions.of(saved.rule).out then
-		showMatches(number, entry, Rules.preview()[number])
+		showMatches(number, entry, Rules.preview()[saved.rule])
 	else
 		ns.print("%s", numbered(number, entry)) -- what is in the bags does not matter here
 	end
 end
-ns.Commands = { report = report }
 
+-- The player knows a rule by its number. Everything after this uses the rule itself.
 local function ruleNumber(text)
 	local number = tonumber(text)
 	local entry = number and Rules.all()[number]
-	if entry then return number, entry end
+	if entry then return entry.rule end
 	ns.print("There is no rule %s.", text == "" and "without a number" or text)
 end
 
--- /bb rule character <number or all>, /bb rule account <number or all>
-local function transfer(text, toAccount)
-	local number, entry
-	if text:lower() ~= "all" then
-		number, entry = ruleNumber(text)
-		if not number then return end
+-- What can be done with a rule, also for the window. Between drawing a row there and the
+-- click the rule can have been carried out and removed.
+local function remove(rule)
+	if not Rules.remove(rule) then return ns.print("This rule is not there any more: %s", Rules.text(rule)) end
+	ns.print("Removed: %s", Rules.text(rule))
+end
+
+-- target: the number it should get
+local function move(rule, target)
+	local other = ruleNumber(target)
+	if not other then return end
+	if not Rules.move(rule, other) then
+		return ns.print("Not moved: the rules of this character always come before those of the account.")
+	end
+	ns.print("Now number %d: %s", Rules.number(rule), Rules.text(rule))
+end
+
+-- One place up (-1) or down (1).
+local function shift(rule, by)
+	local number = Rules.number(rule)
+	if not number then return ns.print("This rule is not there any more: %s", Rules.text(rule)) end
+	move(rule, tostring(number + by))
+end
+
+-- rule: nil for all
+local function transfer(rule, toAccount)
+	if rule then
+		local number, entry = Rules.number(rule)
+		if not number then return ns.print("This rule is not there any more: %s", Rules.text(rule)) end
 		if entry.account == toAccount then
 			return ns.print("Rule %d already applies to %s.", number, toAccount and "the whole account" or "this character only")
 		end
 	end
-	local moved, left = Rules.transfer(number, toAccount)
+	local moved, left = Rules.transfer(rule, toAccount)
 	ns.print("Moved %d, now for %s.", #moved, toAccount and "the whole account" or "this character only")
-	for _, rule in ipairs(left) do ns.print("Left for the account, because it mails to this character: %s", Rules.text(rule)) end
+	for _, other in ipairs(left) do ns.print("Left for the account, because it mails to this character: %s", Rules.text(other)) end
+end
+ns.Commands = { report = report, remove = remove, shift = shift, transfer = transfer }
+
+-- /bb rule character <number or all>, /bb rule account <number or all>
+local function transferCommand(text, toAccount)
+	local all = text:lower() == "all"
+	local rule = not all and ruleNumber(text) or nil
+	if all or rule then transfer(rule, toAccount) end
 end
 
 local ruleCommands = {
@@ -81,28 +107,21 @@ local ruleCommands = {
 		report(saved)
 	end,
 	remove = function(text)
-		local number, entry = ruleNumber(text)
-		if number then ns.print("Removed: %s", Rules.text(table.remove(entry.list, entry.index))) end
+		local rule = ruleNumber(text)
+		if rule then remove(rule) end
 	end,
 	move = function(text)
 		local from, to = text:match("^(%S+)%s+(%S+)$")
-		local number, entry = ruleNumber(from or text)
-		if not number then return end
-		local target, other = ruleNumber(to or "")
-		if not target then return end
-		if entry.list ~= other.list then
-			return ns.print("Not moved: the rules of this character always come before those of the account.")
-		end
-		table.insert(entry.list, other.index, table.remove(entry.list, entry.index))
-		ns.print("Now number %d: %s", target, Rules.text(entry.rule))
+		local rule = ruleNumber(from or text)
+		if rule then move(rule, to or "") end
 	end,
 	preview = function()
 		local all, result = Rules.all(), Rules.preview()
-		for i, entry in ipairs(all) do showMatches(i, entry, result[i]) end
+		for i, entry in ipairs(all) do showMatches(i, entry, result[entry.rule]) end
 		if #all == 0 then ns.print("There are no rules.") end
 	end,
-	character = function(text) transfer(text, false) end,
-	account = function(text) transfer(text, true) end,
+	character = function(text) transferCommand(text, false) end,
+	account = function(text) transferCommand(text, true) end,
 }
 
 local function ruleHelp()

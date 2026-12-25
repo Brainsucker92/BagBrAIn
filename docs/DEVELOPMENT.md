@@ -93,7 +93,12 @@ Everything is in `BagBrAInDB`:
   something with its own name into `ns`. That is how `Core.lua` notices that it is
   missing, or that it was used before it was loaded. `tests/test_missing.lua` checks it.
 - **`Rules.all()`** gives the rules of the character and the account in one list. Its
-  positions are the numbers the player sees. Do not read the two lists directly.
+  positions are the numbers the player sees. Only `Rules.lua` reads and changes the two
+  lists themselves.
+- **Keep the rule, not its number.** A one-time rule can be done and removed at any moment,
+  and all numbers after it change. `Rules.remove`, `move` and `transfer` take the rule and
+  say whether it was still there; `Rules.number` tells its number now. Only `Commands.lua`
+  turns a number the player has typed into a rule.
 - **Four moves at once.** Each move causes several bag events, and all other addons
   react to them. More moves at the same time froze the game.
 - **`Turn.lua`** is the only place that knows which jobs there are. A file that moves

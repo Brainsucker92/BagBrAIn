@@ -25,7 +25,7 @@ local function banked(id) return (Sim.totals()[id] or 0) - GetItemCount(id) end
 -- All rules as text: "bank:1 bank:2*", * for account rules
 local function rules()
 	local t = {}
-	for i, entry in ipairs(ns.Rules.all()) do t[i] = entry.rule.action .. ":" .. entry.rule.conditions[1][3] .. (entry.list == ns.db.rules and "*" or "") end
+	for i, entry in ipairs(ns.Rules.all()) do t[i] = entry.rule.action .. ":" .. entry.rule.conditions[1][3] .. (entry.account and "*" or "") end
 	return table.concat(t, " ")
 end
 
@@ -63,6 +63,17 @@ Sim.put(0, 1, 3); Sim.put(0, 2, 2); bb("r p"); check("preview", said("3. never i
 bb("r character 3"); check("to the character", rules(), "never:1 bank:3 never:2 bank:1*"); bb("r c 1"); check("already", said("already applies to this character only"), true)
 bb("r ac 1"); check("to the account", rules(), "bank:3 never:2 bank:1* never:1*"); bb("r account all"); check("all", rules(), "bank:1* never:1* bank:3* never:2*")
 bb("r c all"); check("and back", rules(), "bank:1 never:1 bank:3 never:2"); bb("r c"); check("needs a number", said("without a number"), true); bb("r c 9"); check("wrong number", said("no rule 9"), true)
+
+-- the list itself: the others hold the rule, its number may change
+new()
+local Rules = ns.Rules
+local function add(id, account, first) local rule = { action = "bank", conditions = { { "item", "=", id } } }; Rules.add(rule, account, first); return rule end
+check("next number", Rules.nextNumber(false) .. Rules.nextNumber(true), "11"); local one, two = add(1), add(2); local all1, all2 = add(1, true), add(2, true)
+check("next numbers", Rules.nextNumber(false) .. Rules.nextNumber(true) .. Rules.nextNumber(false, true) .. Rules.nextNumber(true, true), "3513")
+check("number", (Rules.number(all1)), 3); check("entry", select(2, Rules.number(all1)).account, true); local first = add(3, true, true); check("in front of its group", rules(), "bank:1 bank:2 bank:3* bank:1* bank:2*"); check("number has changed", (Rules.number(all1)), 4)
+check("removed", Rules.remove(one), true); check("only this one", rules(), "bank:2 bank:3* bank:1* bank:2*"); check("only once", Rules.remove(one), false); check("nothing else", #Rules.all(), 4); check("gone", Rules.number(one), nil)
+check("moved", Rules.move(all2, first), true); check("to its place", rules(), "bank:2 bank:2* bank:3* bank:1*"); check("other group", Rules.move(two, all1), false); check("one is gone", Rules.move(one, two) or Rules.move(two, one), false); check("all as before", rules(), "bank:2 bank:2* bank:3* bank:1*")
+check("switched", #Rules.transfer(two, true), 1); check("to the end", rules(), "bank:2* bank:3* bank:1* bank:2*"); check("not one that is gone", #Rules.transfer(one, true) + #Rules.transfer(one, false), 0); check("already there", #Rules.transfer(two, true), 0)
 
 -- data saved before there were rules for characters; mail to this character stays
 local function item(action, id, more) local r = more or {}; r.action, r.conditions = action, { { "item", "=", id } }; return r end
