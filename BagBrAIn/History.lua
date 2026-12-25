@@ -1,5 +1,7 @@
 -- Records what the player does with items, as examples for the recommendations
 -- of version 0.4. Only an action that the server has carried out is recorded.
+-- How the records are saved is known only here. The others ask what has been done, see
+-- History.record.
 local _, ns = ...
 local History = {}
 ns.History = History
@@ -7,11 +9,11 @@ local Items = ns.Items
 
 local LIMIT = 2000
 local FEATURES = 1            -- increase when the stored features change
-History.FEATURES = FEATURES
 local DAY = 24 * 60 * 60
 local LONG = 7 * DAY          -- carrying something this long counts as "keep"
 local SCAN = 60               -- how often to look at what is being carried
 local FORGET = 10             -- give up waiting for the server after this time
+local TOGETHER = 600          -- the same again within this time counts as once, such as several stacks
 
 ns.on("PLAYER_LOGIN", function()
 	ns.char.history = ns.char.history or {}
@@ -67,6 +69,75 @@ function History.clear()
 	wipe(ns.char.history)
 	wipe(ns.char.carried)
 	wipe(ns.char.rejected)
+end
+
+-- Returns whether recording is on, and the number of entries of this character.
+function History.recording() return ns.char.recording, #ns.char.history end
+
+function History.setRecording(on)
+	ns.char.recording = on
+	if not on then wipe(ns.char.carried) end -- nobody keeps this up to date now
+end
+
+-- asking --------------------------------------------------------------------
+-- An item and what was done with it. Mailing it to someone else is something else.
+local function keyOf(id, action) return id .. " " .. action.label .. " " .. (action.to or "") end
+
+-- The profession bags an item fits into, as a bit mask: 0 for none, nil if the client does
+-- not know the item. Read when asked and not saved, so older entries have it as well.
+local function familyOf(e)
+	if e.f.equip == "INVTYPE_BAG" or e.f.equip == "INVTYPE_QUIVER" then return 0 end -- it would say what they hold
+	return GetItemFamily(e.id)
+end
+
+-- What this character has done, or all characters together with everyone. Returns
+--   times     the times something was done, a list of { id, label, to, f, family }: label is
+--             the kind of action, f the features as from History.describe. The same action
+--             again right after is not another time.
+--   examples  the same without leaving anything out, for the model
+--   done(id)  what was done with this item: a list of { label, to, n }, and the total
+--   rejected(id, action)  how often the player did not want this (label, to) recommended,
+--             { count, weight }, or nil
+-- With everyone, only entries with the current features count, so f is always there.
+function History.record(everyone)
+	local times, examples, rejections = {}, {}, {}
+	for _, char in pairs(everyone and ns.db.chars or { ns.char }) do
+		local lastTime = {}
+		for _, e in ipairs(char.history or {}) do
+			if not everyone or e.f and e.f.v == FEATURES then
+				local entry = { id = e.id, label = e.label, to = e.to, f = e.f, family = e.f and familyOf(e) }
+				table.insert(examples, entry)
+				local key = keyOf(e.id, e)
+				if not lastTime[key] or e.time - lastTime[key] >= TOGETHER then table.insert(times, entry) end
+				lastTime[key] = e.time
+			end
+		end
+		for _, r in ipairs(char.rejected or {}) do
+			local key = keyOf(r.id, r)
+			local sum = rejections[key] or { count = 0, weight = 0 }
+			sum.count, sum.weight = sum.count + 1, sum.weight + r.weight
+			rejections[key] = sum
+		end
+	end
+
+	local record = { times = times, examples = examples }
+	function record.done(id)
+		local actions, byKey, total = {}, {}, 0
+		for _, e in ipairs(times) do
+			if e.id == id then
+				local key = keyOf(id, e)
+				if not byKey[key] then
+					byKey[key] = { label = e.label, to = e.to, n = 0 }
+					table.insert(actions, byKey[key])
+				end
+				byKey[key].n = byKey[key].n + 1
+				total = total + 1
+			end
+		end
+		return actions, total
+	end
+	function record.rejected(id, action) return rejections[keyOf(id, action)] end
+	return record
 end
 
 -- Reads the item in a slot, or nil.

@@ -295,15 +295,15 @@ local commands = {
 	history = function(text)
 		text = text:lower()
 		if text == "on" or text == "off" then
-			ns.char.recording = text == "on"
-			if not ns.char.recording then wipe(ns.char.carried) end -- nobody keeps this up to date now
+			History.setRecording(text == "on")
 		elseif text == "delete" then
-			return ns.print("This deletes all %d entries of this character. To confirm: /bb history delete yes", #ns.char.history)
+			return ns.print("This deletes all %d entries of this character. To confirm: /bb history delete yes", (select(2, History.recording())))
 		elseif text == "delete yes" then
 			History.clear()
 			return ns.print("History deleted.")
 		end
-		ns.print("Recording is %s, %d entries. /bb history on, off, delete", ns.char.recording and "on" or "off", #ns.char.history)
+		local on, entries = History.recording()
+		ns.print("Recording is %s, %d entries. /bb history on, off, delete", on and "on" or "off", entries)
 	end,
 }
 

@@ -11,7 +11,6 @@ local Items, Rules, History, Brain = ns.Items, ns.Rules, ns.History, ns.Brain
 local OWN = 1       -- so often this character has to have done it with an item
 local OTHERS = 2    -- or all characters together
 local SHARE = 0.8   -- and so large a part of the times
-local TOGETHER = 600 -- the same again within this time counts as once, such as several stacks
 local SURE = 0.7    -- how sure the model has to be
 local EXAMPLES = 50 -- entries it needs to say anything
 local PER_FRAME = 100 -- examples learned in one frame
@@ -23,78 +22,14 @@ local waiting -- { guess, report }: asked for while another list was being made
 local frame = CreateFrame("Frame")
 frame:Hide()
 
--- An item and what was done with it. Mailing it to someone else is something else.
-local function keyOf(id, action) return id .. " " .. action.label .. " " .. (action.to or "") end
-
--- What one or more characters did: the times something was done, and the rejections,
--- key -> { count, weight }.
-local function newRecord() return { times = {}, rejected = {} } end
-
--- Adds one character to a record. Entries that belong together are only one time.
-local function collect(record, entries, rejections)
-	local last = {}
-	for _, e in ipairs(entries) do
-		local key = keyOf(e.id, e)
-		if not last[key] or e.time - last[key] >= TOGETHER then table.insert(record.times, e) end
-		last[key] = e.time
-	end
-	for _, r in ipairs(rejections or {}) do
-		local key = keyOf(r.id, r)
-		local sum = record.rejected[key] or { count = 0, weight = 0 }
-		sum.count, sum.weight = sum.count + 1, sum.weight + r.weight
-		record.rejected[key] = sum
-	end
-	return record
-end
-
-local function ownRecord() return collect(newRecord(), ns.char.history, ns.char.rejected) end
-
--- The profession bags an item fits into, as a bit mask: 0 for none, nil if the client does
--- not know the item. Not part of the recorded features, so older entries have it as well.
-local function familyOf(e)
-	if e.f.equip == "INVTYPE_BAG" or e.f.equip == "INVTYPE_QUIVER" then return 0 end -- it would say what they hold
-	return GetItemFamily(e.id)
-end
-
--- The record of the account, from the entries with the current features, and all of these
--- entries as examples for the model.
-local function accountRecord()
-	local all, record = {}, newRecord()
-	for _, char in pairs(ns.db.chars) do
-		local entries = {}
-		for _, e in ipairs(char.history or {}) do
-			if e.f and e.f.v == History.FEATURES then
-				table.insert(entries, e)
-				table.insert(all, { label = e.label, f = e.f, family = familyOf(e) })
-			end
-		end
-		collect(record, entries, char.rejected)
-	end
-	return record, all
-end
-
--- What was done with an item: key -> { label, to, n }, and the total.
-local function tally(record, id)
-	local actions, total = {}, 0
-	for _, e in ipairs(record.times) do
-		if e.id == id then
-			local key = keyOf(id, e)
-			actions[key] = actions[key] or { label = e.label, to = e.to, n = 0 }
-			actions[key].n = actions[key].n + 1
-			total = total + 1
-		end
-	end
-	return actions, total
-end
-
 -- What is usually done with an item: the action, its share and the reason. If there is
 -- nothing like that, nil and whether it is only missing because it was rejected.
 local function usual(record, id, needed, who)
-	local actions, total = tally(record, id)
+	local actions, total = record.done(id)
 	if total < needed then return nil, false end
-	for key, action in pairs(actions) do
+	for _, action in ipairs(actions) do
 		if action.n / total >= SHARE then
-			local rejected = record.rejected[key]
+			local rejected = record.rejected(id, action)
 			local share = action.n / (total + (rejected and rejected.weight or 0))
 			if share < SHARE then return nil, true end
 			local did = action.label == "trash" and "destroyed it" or "did this" -- the advice may be to sell it
@@ -117,7 +52,7 @@ local function byHistory(own, everyone, id)
 	action, share, reason = usual(everyone, id, OTHERS, "your characters")
 	if action then return action, share, reason end
 	if rejected or share then return nil, "rejected" end
-	return nil, select(2, tally(everyone, id)) > 0 and "unclear" or "new"
+	return nil, select(2, everyone.done(id)) > 0 and "unclear" or "new"
 end
 
 -- The type alone is too coarse: ink and engineering parts are both "Parts". Items for
@@ -130,7 +65,7 @@ local function similar(everyone, info, label)
 	for _, fields in ipairs({ { "type", "subtype" }, { "type" } }) do
 		local found = {}
 		for _, e in ipairs(everyone.times) do
-			local same = e.label == label and sameProfession(familyOf(e), info.family)
+			local same = e.label == label and sameProfession(e.family, info.family)
 			for _, field in ipairs(fields) do same = same and e.f[field] == info[field] end
 			if same then table.insert(found, e) end
 		end
@@ -223,7 +158,7 @@ local function finish()
 			local label, sure = done.model.predict(History.describe(item.info, item.bag, item.slot), item.info.family)
 			if sure >= SURE then
 				local action, reason = byModel(done.everyone, item.info, label)
-				if done.everyone.rejected[keyOf(item.info.id, action)] then
+				if done.everyone.rejected(item.info.id, action) then
 					item.reason = "rejected"
 				else
 					found = advise(item, action, sure, reason)
@@ -270,8 +205,8 @@ function Recommend.active() return job ~= nil end
 
 function look(guess, report)
 	local bags, chosen = contents(), choices(guess)
-	local everyone, all = accountRecord()
-	local own = ownRecord()
+	local everyone, own = History.record(true), History.record()
+	local all = everyone.examples
 	local lines, items, counts, judged, ruled = {}, {}, {}, {}, {}
 	local anyNew = false
 	local worn = Rules.worn()
@@ -329,12 +264,13 @@ end
 -- action was done so far, so it is gone at once, however clear the history is. It comes
 -- back when the player has done it by hand much more often.
 function Recommend.reject(found)
-	local key, weight = keyOf(found.id, found.action), 1 -- 1 for a guess
-	for _, record in ipairs({ ownRecord(), (accountRecord()) }) do
-		local action = tally(record, found.id)[key]
-		if action then weight = math.max(weight, action.n) end
+	local label, to, weight = found.action.label, found.action.to, 1 -- 1 for a guess
+	for _, record in ipairs({ History.record(), History.record(true) }) do
+		for _, action in ipairs((record.done(found.id))) do
+			if action.label == label and action.to == to then weight = math.max(weight, action.n) end
+		end
 	end
-	found.rejection = History.reject(found.id, found.action.label, found.action.to, weight)
+	found.rejection = History.reject(found.id, label, to, weight)
 end
 
 function Recommend.unreject(found)

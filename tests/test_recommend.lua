@@ -201,6 +201,9 @@ learning(); SlashCmdList.BAGBRAIN("rec guess"); Sim.step(); Sim.messages = {}; n
 check("waits for the command", list, nil); check("without a word", #Sim.messages, 0); Sim.run(function() return not ns.Recommend.active() end, 30)
 check("the command has answered", said("These are only suggestions"), true); check("then the other one, as asked last", list[1].line:find("^guess") ~= nil, true)
 
+learning(); local first; ns.Recommend.start(true, function() first = true end); Sim.step(); ns.Recommend.start(false, answer); Sim.run(function() return not ns.Recommend.active() end, 30)
+check("asked again: only the last answer", first, nil); check("without guessing", text, "No recommendations for 1 item: 1 new.")
+
 setup() -- too little history for the model
 record(ns.char.history, 40, 1, "bank"); Sim.put(0, 1, 3); recommend("g"); check("too few", said("40 of 50 entries"), true)
 

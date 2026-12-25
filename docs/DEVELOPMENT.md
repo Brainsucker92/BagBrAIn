@@ -28,7 +28,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Actions.lua` | what each action of a rule means |
 | `Rules.lua` | reads, writes and matches rules, built-in protection |
 | `Quota.lua` | what the rules still have to move, and when a rule is done |
-| `History.lua` | records what the player does by hand |
+| `History.lua` | records what the player does by hand, and tells what has been done with an item |
 | `Moves.lua` | what has become of a move: confirmed, refused or unseen |
 | `Brain.lua` | the model that learns from those records, without touching the game |
 | `Recommend.lua` | `/bb recommend` |
@@ -83,6 +83,7 @@ Everything is in `BagBrAInDB`:
 | `chars["Name-Realm"].rules` | the rules of this character |
 | `button` | angle of the minimap button and whether it is hidden |
 | `chars["Name-Realm"].history` | what the player did by hand |
+| `chars["Name-Realm"].rejected` | recommendations the player did not want |
 | `chars["Name-Realm"].carried` | since when items have been carried |
 | `chars["Name-Realm"].recording` | whether recording is on |
 | `chars["Name-Realm"].names` | names of the items in the bank and guild bank |
@@ -101,6 +102,9 @@ Everything is in `BagBrAInDB`:
   turns a number the player has typed into a rule.
 - **Four moves at once.** Each move causes several bag events, and all other addons
   react to them. More moves at the same time froze the game.
+- **The recorded entries** are read only in `History.lua`. `History.record` tells how often
+  something was done, by one character or all, and hides which entries are too old and
+  which belong together.
 - **What the recommendations are made from** is listed at one place in `Recommend.lua`
   (`contents` and `choices`). If they read something new, add it there. Otherwise an old
   list is taken for the current one.
