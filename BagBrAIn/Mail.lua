@@ -3,7 +3,7 @@
 local _, ns = ...
 local Mail = {}
 ns.Mail = Mail
-local Items, Quota, Visit = ns.Items, ns.Quota, ns.Visit
+local Items, Quota, Moves, Visit = ns.Items, ns.Quota, ns.Moves, ns.Visit
 
 local POSTAGE = 30 -- copper for each attachment
 local PAUSE = 0.3  -- between attaching and sending, and between two mails
@@ -77,9 +77,17 @@ StaticPopupDialogs[POPUP] = {
 	OnCancel = function() prepared = nil end,
 }
 
--- count: Quota.moved, or Quota.unseen if the server has not answered.
-local function sent(mail, count)
-	for _, stack in ipairs(mail.attached) do count(stack.rule, stack.count) end
+-- A mail leaves or stays as a whole, and the game says itself which of them.
+local function send(mail, subject)
+	mail.moves = {}
+	for i, stack in ipairs(mail.attached) do
+		mail.moves[i] = Moves.start({ rule = stack.rule, info = stack.info, n = stack.count, place = "mail", out = true,
+			from = { bag = stack.bag, slot = stack.slot } })
+	end
+	ns.act(function() SendMail(mail.to, subject, "") end)
+end
+local function conclude(mail, outcome)
+	for _, move in ipairs(mail.moves) do Moves.conclude(move, outcome) end
 end
 
 -- Attaches what is still where it was when the player agreed.
@@ -140,7 +148,7 @@ local function step()
 			if #mail.attached > 1 then subject = ("%s +%d"):format(subject, #mail.attached - 1) end
 			sending.state, sending.deadline = "sent", now + TIMEOUT
 			lastError = nil
-			ns.act(function() SendMail(mail.to, subject, "") end)
+			send(mail, subject)
 		elseif now > sending.deadline then
 			stop("the items could not be attached")
 		end
@@ -156,7 +164,7 @@ local function step()
 		sending.tries, sending.state, sending.at, sending.deadline = tries, "attach", now + RETRY[tries], nil
 		ns.print("The server refused the mail to %s. Trying again in %d seconds, leave the mailbox open.", mail.to, RETRY[tries])
 	elseif now > sending.deadline then
-		sent(mail, Quota.unseen)
+		conclude(mail, "unseen")
 		stop("no answer from the server about the mail to " .. mail.to .. ". Check whether it has arrived")
 	end
 end
@@ -164,7 +172,7 @@ end
 ns.on("MAIL_SEND_SUCCESS", function()
 	if not sending or sending.state ~= "sent" then return end
 	local mail = table.remove(sending.mails, 1)
-	sent(mail, Quota.moved)
+	conclude(mail, "confirmed")
 	for _, stack in ipairs(mail.attached) do
 		ns.print("Mailed to %s: %s x%d", mail.to, stack.info.link, stack.count)
 	end
@@ -173,7 +181,9 @@ ns.on("MAIL_SEND_SUCCESS", function()
 end)
 -- The mail has not left. The items are still attached.
 local function refused()
-	if sending and sending.state == "sent" then sending.state, sending.at = "refused", GetTime() + ERROR_WAIT end
+	if not sending or sending.state ~= "sent" then return end
+	conclude(sending.mails[1], "refused")
+	sending.state, sending.at = "refused", GetTime() + ERROR_WAIT
 end
 ns.on("MAIL_FAILED", refused)
 ns.on("UI_ERROR_MESSAGE", function(text)
@@ -186,7 +196,7 @@ Visit.register("mail", "MAIL_SHOW", "MAIL_CLOSED", function() return { propose }
 	prepared = nil
 	StaticPopup_Hide(POPUP)
 	if sending then
-		if sending.state == "sent" and sending.mails[1] then sent(sending.mails[1], Quota.unseen) end
+		if sending.state == "sent" and sending.mails[1] then conclude(sending.mails[1], "unseen") end
 		sending.state = "closed" -- the game takes off the attachments itself
 		stop(#sending.mails > 0 and "the mailbox was closed" or nil)
 	end

@@ -112,8 +112,8 @@ setup() -- at most 12 per visit
 sell(1); for slot = 1, 15 do Sim.put(0, slot, 1) end; visit(); check("twelve", Sim.totals()[1], 3); check("all can be bought back", GetNumBuybackItems(), 12); check("three more", said("3 more to sell"), true)
 Sim.closeMerchant(); visit(); check("next visit", Sim.totals()[1], nil)
 
-setup() -- no answer: says what was not sold
-sell(1); Sim.latency = 100; Sim.put(0, 1, 1); Sim.messages = {}; Sim.openMerchant(); settle(7); check("not sold", said("Not sold: " .. link(1)), true); check("no income", said("Earned"), false)
+setup() -- no answer: does not claim that it was not sold
+sell(1); Sim.latency = 100; Sim.put(0, 1, 1); Sim.messages = {}; Sim.openMerchant(); settle(7); check("no answer", said("has not confirmed the sale of " .. link(1)), true); check("not claimed", said("Not sold"), false); check("no income", said("Earned"), false)
 
 setup() -- sorting, closing at once, stopping
 sell(1); Sim.put(0, 9, 1); Sim.put(0, 12, 3); bb("sort"); visit(); check("sorted, then sold", Sim.totals()[1], nil); check("clean", Sim.stats.busy, 0); Sim.closeMerchant()

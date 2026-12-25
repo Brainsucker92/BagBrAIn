@@ -3,12 +3,12 @@
 local _, ns = ...
 local Vendor = {}
 ns.Vendor = Vendor
-local Items, Visit = ns.Items, ns.Visit
+local Items, Moves, Visit = ns.Items, ns.Moves, ns.Visit
 
 local MAX_STACKS = 12 -- the vendor buys back only the last 12
 local TIMEOUT = 5
 
-local selling -- { items = {...}, sold = {...}, left = number, deadline = time }
+local selling -- { items, left = number, and by outcome: confirmed, refused, unseen }
 local visit = 0 -- stacks sold since the vendor window was opened
 
 function Vendor.busy() return selling ~= nil end
@@ -16,12 +16,13 @@ ns.Turn.join({ active = Vendor.busy, holds = Vendor.busy, over = function() retu
 
 local function report()
 	local money = 0
-	for _, item in ipairs(selling.sold) do
+	for _, item in ipairs(selling.confirmed) do
 		money = money + item.info.price * item.count
 		ns.print("Sold %s x%d", item.info.link, item.count)
 	end
-	if #selling.sold > 0 then ns.print("Earned %s.", GetCoinTextureString(money)) end
-	for _, item in ipairs(selling.items) do ns.print("Not sold: %s", item.info.link) end
+	if #selling.confirmed > 0 then ns.print("Earned %s.", GetCoinTextureString(money)) end
+	for _, item in ipairs(selling.refused) do ns.print("Not sold: %s", item.info.link) end
+	for _, item in ipairs(selling.unseen) do ns.print("The server has not confirmed the sale of %s x%d", item.info.link, item.count) end
 	if selling.left > 0 then ns.print("%d more to sell. Open the vendor again to continue.", selling.left) end
 	selling = nil
 	Visit.settle("vendor") -- the window may be closed already
@@ -38,7 +39,11 @@ local function sell(items, left)
 			table.remove(items, i)
 		end
 	end
-	selling = { items = items, sold = {}, left = left, deadline = GetTime() + TIMEOUT }
+	selling = { items = items, left = left, confirmed = {}, refused = {}, unseen = {} }
+	for _, item in ipairs(items) do
+		item.move = Moves.start({ rule = item.rule, info = item.info, n = item.count, place = "vendor", out = true,
+			from = { bag = item.bag, slot = item.slot } })
+	end
 	ns.act(function() for _, item in ipairs(items) do UseContainerItem(item.bag, item.slot) end end)
 end
 
@@ -58,19 +63,17 @@ local function phases()
 	end }
 end
 
--- A sale counts only when the slot is empty.
 local function check()
 	for i = #selling.items, 1, -1 do
 		local item = selling.items[i]
-		if GetContainerItemID(item.bag, item.slot) ~= item.info.id then
+		local outcome = Moves.check(item.move, TIMEOUT)
+		if outcome then
 			table.remove(selling.items, i)
-			table.insert(selling.sold, 1, item)
-			visit = visit + 1
-			ns.Quota.moved(item.rule, item.count)
-			ns.History.sold(item.info.id, item.count)
+			table.insert(selling[outcome], 1, item)
+			if outcome ~= "refused" then visit = visit + 1 end -- perhaps the vendor has it
 		end
 	end
-	if #selling.items == 0 or GetTime() > selling.deadline then report() end
+	if #selling.items == 0 then report() end
 end
 
 ns.on("MERCHANT_SHOW", function() visit = 0 end)

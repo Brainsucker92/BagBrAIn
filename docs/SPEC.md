@@ -14,6 +14,7 @@ with items no rule covers.
    server does not answer and nobody can see what has happened, the items count as moved,
    because moving too few the next time is better than too many. The chat then says that
    the server has not confirmed it. A move that was visibly refused does not count.
+   This is the same at every place.
 4. **Local data.** Everything stays in the addon's saved variables.
 
 ## Versions
@@ -119,9 +120,10 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   player is already at the place, it is carried out at once.
 - Such a command is carried out once: the rule is removed when nothing is left to
   do. If something is left (bank full, window closed), or the player does not have
-  the item yet, it stays for the next visit. With `always` at the end the rule is
-  permanent. A one-time rule goes in front of a permanent one for the same item,
-  which applies again afterwards.
+  the item yet, it stays for the next visit. Without a number it also stays if the server
+  has not answered, until nothing is left: there is no number it could exceed.
+  With `always` at the end the rule is permanent. A one-time rule goes in front of a
+  permanent one for the same item, which applies again afterwards.
 - Instead of the item link the player can write:
   - `mo` or `mouseover`: the item under the mouse, wherever its tooltip is shown.
   - the name, with or without quotation marks. Numbers and options are taken off both
@@ -152,6 +154,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 - The numbers are exact. If necessary one stack is split, which needs a free slot.
 - At most 12 stacks per visit, so everything can still be bought back.
 - Prints what was sold and the money earned. Never sells items without a price.
+- "Not sold" is said only if the server has refused: the item is free again and still there.
+  Without an answer the chat says that the sale is not confirmed.
 
 ## Bank (0.1)
 
@@ -227,7 +231,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 | accepts a recommendation (not built yet) | that action, stronger weight |
 
 - Each entry stores the item ID, the features at that time, the label and the time.
-- Actions carried out by BagBrAIn's rules are **not** recorded.
+- Actions carried out by BagBrAIn's rules are **not** recorded, also if the server answers
+  late. If it is not known what has happened, rather too little is recorded.
 - Buying an item back removes the matching "sell" entry.
 - Limit the history (e.g. 2000 entries per character, oldest first out).
 - Recording can be switched off and deleted.
@@ -398,6 +403,8 @@ Every `/bb` command repeats the message.
 - Recommendations: whether they match what the player would do.
 - Which hook still sees the item when it is destroyed, sold or mailed.
 - Whether selling needs a pause between items.
+- Whether an item stays locked while it is being sold. "Refused" and "no answer" are told
+  apart by that (`BagBrAIn/Moves.lua`).
 - Names: whether items in the bank are found while it is closed, also after a restart.
 - Whether the slots of a cursor item and of mail attachments can still be read in
   the hooks (`BagBrAIn/History.lua` relies on it).

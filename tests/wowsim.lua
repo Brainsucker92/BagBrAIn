@@ -127,6 +127,11 @@ function Sim.guildRefuses(r, x, y)
 end
 local function answerRemove(r)
 	local i = bags[r.from[1]][r.from[2]]
+	if i and Sim.onRequest and Sim.onRequest(i.id, r.from) then
+		Sim.stats.rejected = Sim.stats.rejected + 1
+		i.locked = nil
+		return locks(r.from)
+	end
 	if i and r.sell then
 		Sim.money = Sim.money + (items[i.id].price or 0) * i.count
 		i.locked = nil

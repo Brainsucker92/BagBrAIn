@@ -53,6 +53,9 @@ somewhere else:
 **Once or always.** A command is carried out once, then its rule is removed and the
 chat says "Done, rule removed". If something is left to do, for example because the
 bank was full or you do not have the item yet, the rule waits for the next visit.
+If the server does not answer, the chat says so. A rule with a number then counts as
+carried out, so that never too many items are moved. A rule without one stays until
+nothing is left.
 With `always` at the end it is carried out at every visit.
 
 **Numbers are exact.**

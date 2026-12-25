@@ -15,8 +15,6 @@ local function start(verb, tasks)
 	Transfer.start({
 		verb = verb, kind = "bank", where = "the bank", limit = LIMIT, fill = true, tasks = tasks,
 		from = deposit and bags or bank, to = deposit and bank or bags,
-		-- What the rules do must not look like the player's own choice.
-		moved = function(info, n) ns.History.bankedByRule(info.id, deposit and n or -n) end,
 	})
 end
 

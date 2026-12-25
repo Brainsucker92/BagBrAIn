@@ -58,13 +58,14 @@ end
 -- The same for vendor and mail, stack by stack: a list of { bag, slot, info, count,
 -- n, rule }. n is how many of the stack are to go, see Split.prepare. If several
 -- rules share a stack, each gets an entry, with the same from = { count }.
-function Quota.stacks(filter)
+-- Locked stacks cannot be moved now and are left out, unless evenLocked is true.
+function Quota.stacks(filter, evenLocked)
 	local all, stacks, left, worn = {}, {}, Quota.carried(), Rules.worn()
 	local shared, keys = {}, {} -- key -> { rules, stacks }, for numbers to several recipients
 	local quota = budget()
 	Items.each(ns.BAGS, function(bag, slot, info, count, locked)
 		local _, rule, protected = Rules.find(info, bag, slot, worn)
-		if not rule or protected or locked then return end
+		if not rule or protected or locked and not evenLocked then return end
 		local rules = Rules.sharing(info, bag, slot)
 		if #rules > 1 then
 			local group = shared[info.key]
@@ -158,9 +159,10 @@ end
 
 -- Nobody can see any more whether these n items were moved, because the window was
 -- closed or the server does not answer. They count as moved: better move too few the
--- next time than too many.
+-- next time than too many. Without a number there cannot be too many: the rule stays until
+-- nothing is left, and that can be seen.
 function Quota.unseen(rule, n)
-	rule.unseen = true
+	if rule.count then rule.unseen = true end
 	Quota.moved(rule, n)
 end
 
@@ -185,5 +187,6 @@ function Quota.done(rule)
 	elseif not rule.started then
 		return false -- the player does not have the item yet, so the rule waits
 	end
-	return #(action.byStack and Quota.stacks or Quota.surplus)(this) == 0
+	if action.byStack then return #Quota.stacks(this, true) == 0 end -- a locked stack is still there
+	return #Quota.surplus(this) == 0
 end

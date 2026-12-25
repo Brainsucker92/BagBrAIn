@@ -16,8 +16,8 @@ refused with a reason.
 _Avoid_: command, form, order
 
 **Quota**:
-How many items a **Rule** still has to move. It goes down with every confirmed move, and
-also with a move whose outcome can no longer be seen.
+How many items a **Rule** still has to move. It goes down with every confirmed **Move**,
+and also with one whose **Outcome** is unseen.
 _Avoid_: budget, remaining, count
 
 **Visit**:
@@ -42,3 +42,12 @@ _Avoid_: transfer, automation
 The right of one **Job** to move items while the others wait. A **Rule Job** always gets
 it before **Sorting**.
 _Avoid_: lock, priority, queue
+
+**Move**:
+One stack, or part of one, that a **Job** has sent on its way to another place.
+_Avoid_: step, action
+
+**Outcome**:
+What became of a **Move**: confirmed, refused if the items are still where they were, or
+unseen if the server has not answered and nobody can tell.
+_Avoid_: result, status, error

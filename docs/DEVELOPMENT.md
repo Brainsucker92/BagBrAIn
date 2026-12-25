@@ -29,6 +29,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Rules.lua` | reads, writes and matches rules, built-in protection |
 | `Quota.lua` | what the rules still have to move, and when a rule is done |
 | `History.lua` | records what the player does by hand |
+| `Moves.lua` | what has become of a move: confirmed, refused or unseen |
 | `Brain.lua` | the model that learns from those records, without touching the game |
 | `Recommend.lua` | `/bb recommend` |
 | `Request.lua` | makes a rule out of what the player asks for, or says why not |
@@ -54,8 +55,8 @@ mail popup.
    checks it and saves the rule.
 2. When the bank opens, `Visit.lua` runs the phases that `Bank.lua` has registered.
 3. `Quota.surplus` and `Quota.missing` turn the rules into tasks: which item, how many.
-4. `Transfer.lua` carries out the tasks, waits for the server after each move and reports
-   it to `Quota.moved`.
+4. `Transfer.lua` carries out the tasks and asks `Moves.lua` what has become of each move.
+   That tells `Quota.lua` and `History.lua`.
 5. `Visit.settle` removes the one-time rules for which `Quota.done` is true.
 
 The window uses `Request.lua` as well, so there is one way into the rules: checks belong
@@ -104,8 +105,12 @@ Everything is in `BagBrAInDB`:
   before that could swap items. `Slots.load` waits for it.
 - **`CursorHasItem` is nil** for items picked up in the guild bank. Use
   `Slots.cursorBusy`.
-- **The number left of a rule** (`rule.count`) is changed only in `Quota.lua`. Report what
-  has happened: `Quota.moved`, or `Quota.unseen` if the server has not answered.
+- **The number left of a rule** (`rule.count`) is changed only in `Quota.lua`.
+- **Every move of a rule job** goes through `Moves.lua`: `Moves.start` right before it is
+  sent, then `Moves.check` until there is an outcome, or `Moves.conclude` if it is known
+  otherwise. Do not call `Quota.moved`, `Quota.unseen`, `History.sold` or
+  `History.bankedByRule` anywhere else, or a place will treat a missing answer differently
+  again.
 
 ## Tests
 

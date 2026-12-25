@@ -4,7 +4,7 @@
 local _, ns = ...
 local Transfer = {}
 ns.Transfer = Transfer
-local Slots, Quota = ns.Slots, ns.Quota
+local Slots, Moves = ns.Slots, ns.Moves
 
 local ASK = 2      -- remind the server if there is no answer after this time
 local TIMEOUT = 6  -- then give up
@@ -20,7 +20,6 @@ local TIMEOUT = 6  -- then give up
 --   fill       true: fill existing stacks first; false: as few moves as possible
 --   forbidden  optional, returns why nothing (more) can be moved
 --   remind     optional, called if the server does not answer
---   moved      optional, called with info and number after each confirmed move
 local job
 
 function Transfer.busy() return job ~= nil end
@@ -123,43 +122,21 @@ local function nextMove(task, pending)
 		return close(task, deposit and job.where .. " is full" or "your bags are full (one slot is kept free)")
 	end
 
-	local _, toCount = Slots.read(to)
+	local move = Moves.start({ rule = task.rule, info = info, n = n, place = job.kind, out = deposit, from = from, to = to })
 	if not Slots.move(from, to, n < count and n or nil) then return close(task, "the item cannot be moved") end
-	task.move = { from = from, to = to, n = n, fromCount = count, toCount = toCount or 0, time = GetTime() }
+	task.move = move
 	return true
-end
-
--- In bags and bank only we change something, so there the result has to be exact.
--- In the guild bank somebody else can be faster; any change is enough.
-local function answered(task, slot, before, after)
-	local info, count, locked = Slots.read(slot)
-	if info == false or locked then return false end
-	count = info and info.key == task.info.key and count or 0
-	if slot.bag then return count == after end
-	return count ~= before
-end
-
--- The stack lies there as before: the server has refused, so nothing was moved.
-local function refused(task, move)
-	local info, count, locked = Slots.read(move.from)
-	return info and info.key == task.info.key and count == move.fromCount and not locked
 end
 
 local function check(task)
 	local move = task.move
-	if answered(task, move.from, move.fromCount, move.fromCount - move.n)
-		and answered(task, move.to, move.toCount, move.toCount + move.n) then
+	local outcome = Moves.check(move, TIMEOUT)
+	if outcome == "confirmed" then
 		task.moved, task.want, task.move = task.moved + move.n, task.want - move.n, nil
-		Quota.moved(task.rule, move.n)
-		if job.moved then job.moved(task.info, move.n) end
-		return
-	end
-	local waited = GetTime() - move.time
-	if waited > TIMEOUT then
-		if not refused(task, move) then Quota.unseen(task.rule, move.n) end
+	elseif outcome then
 		task.move = nil
 		close(task, "the server did not confirm the last move")
-	elseif waited > ASK and not move.reminded then
+	elseif GetTime() - move.time > ASK and not move.reminded then
 		move.reminded = true
 		if job.remind then job.remind() end
 	end
@@ -189,7 +166,7 @@ CreateFrame("Frame"):SetScript("OnUpdate", function() if job then step() end end
 function Transfer.cancel(kind, reason)
 	if not job or job.kind ~= kind then return end
 	for _, task in ipairs(job.tasks) do
-		if task.move then Quota.unseen(task.rule, task.move.n) end
+		if task.move then Moves.conclude(task.move, "unseen") end
 	end
 	finish(reason)
 end
