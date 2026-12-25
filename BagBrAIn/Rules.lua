@@ -187,15 +187,16 @@ end
 -- Rules that send an exact number to different people apply side by side.
 local function counted(rule) return rule.to and rule.once and rule.count ~= nil end
 
--- All rules that act on this item in the bags: the first match, and if that one sends an
+-- All rules that act on this item: the first match, and if that one sends an
 -- exact number, the following ones that do so as well. Returns a list of { rule, protected }.
+-- bag is nil for the guild bank.
 function Rules.sharing(info, bag, slot, worn)
 	local found = {}
 	for _, entry in ipairs(Rules.all()) do
 		local rule = entry.rule
 		if matches(rule, info, bag, slot) then
 			if #found > 0 and not (counted(found[1].rule) and counted(rule)) then break end
-			table.insert(found, { rule = rule, protected = canTake(rule) and Rules.protected(rule, info, bag, slot, worn) or nil })
+			table.insert(found, { rule = rule, protected = bag and canTake(rule) and Rules.protected(rule, info, bag, slot, worn) or nil })
 		end
 	end
 	return found

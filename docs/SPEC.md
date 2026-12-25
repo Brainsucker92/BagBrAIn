@@ -142,6 +142,10 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   `on`, `off`, `delete` and `yes` for the history.
 - The rules are carried out half a second after the window has opened. `/bb stop`
   ends it. If there is nothing to do, nothing is printed.
+- Right before every move the rule is looked at again, at every place and also after the
+  player has agreed to the mails. An item stays if its rule has been removed meanwhile, if
+  another rule goes first now, or if it has become protected. The chat says why. Taking
+  something out of a bank is not affected by the protection.
 - Preview: list the items each rule matches right now, without acting.
 - Built in, always first: quest items, equipped items, items in equipment sets
   and the hearthstone are never sold, mailed or put in a bank. Bound items are not
@@ -208,7 +212,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   agreed. This needs a free slot; without one the rest stays for the next visit.
 - Shows recipients, items and postage, and asks once per visit before sending. Sent
   mail cannot be recalled.
-- Sends only what is still in the same slot as when the player agreed.
+- Sends only what is still in the same slot as when the player agreed, and still has its
+  rule.
 - Does not touch a mail the player is writing.
 - Skips soulbound and conjured items. Sends the next mail only after the server
   has confirmed the previous one. Never mails to the current character: a rule for this

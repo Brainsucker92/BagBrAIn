@@ -3,7 +3,7 @@
 local _, ns = ...
 local Vendor = {}
 ns.Vendor = Vendor
-local Items, Moves, Visit = ns.Items, ns.Moves, ns.Visit
+local Quota, Moves, Visit = ns.Quota, ns.Moves, ns.Visit
 
 local MAX_STACKS = 12 -- the vendor buys back only the last 12
 local TIMEOUT = 5
@@ -33,9 +33,9 @@ end
 local function sell(items, left)
 	if not ns.merchantOpen then return end
 	for i = #items, 1, -1 do -- splitting took a moment
-		local info, count, locked = Items.read(items[i].bag, items[i].slot)
-		if not info or info.key ~= items[i].info.key or count ~= items[i].count or locked then
-			ns.print("Not sold, it has been moved or changed: %s", items[i].info.link)
+		local problem = Quota.stale(items[i])
+		if problem then
+			ns.print("Not sold, %s: %s", problem, items[i].info.link)
 			table.remove(items, i)
 		end
 	end
@@ -51,7 +51,7 @@ local function phases()
 	local items, left
 	return { function()
 		if not items then
-			items, left = ns.Quota.stacks(function(rule, info) return ns.Actions.gives(rule, "vendor") and info.price > 0 end), 0
+			items, left = Quota.stacks(function(rule, info) return ns.Actions.gives(rule, "vendor") and info.price > 0 end), 0
 			while #items > MAX_STACKS - visit do
 				table.remove(items)
 				left = left + 1

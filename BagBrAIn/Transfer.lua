@@ -4,7 +4,7 @@
 local _, ns = ...
 local Transfer = {}
 ns.Transfer = Transfer
-local Slots, Moves = ns.Slots, ns.Moves
+local Slots, Quota, Moves = ns.Slots, ns.Quota, ns.Moves
 
 local ASK = 2      -- remind the server if there is no answer after this time
 local TIMEOUT = 6  -- then give up
@@ -14,8 +14,7 @@ local TIMEOUT = 6  -- then give up
 --   from, to   functions that return the lists of slots, see Slots.lua
 --   kind       "bank" or "guild"
 --   where      name of the bank for messages
---   tasks      list of { info, want, rule, allow }: want is a number or math.huge,
---              allow(info, slot) returns whether this stack may go
+--   tasks      from Quota.surplus or Quota.missing
 --   limit      how many moves at the same time, at most one per task
 --   fill       true: fill existing stacks first; false: as few moves as possible
 --   forbidden  optional, returns why nothing (more) can be moved
@@ -49,8 +48,9 @@ local function findSource(task, slots)
 	for _, slot in ipairs(slots) do
 		local info, count, locked = Slots.read(slot)
 		if info and info.key == task.info.key and not inUse(slot) then
-			if task.allow and not task.allow(info, slot) then
-				-- another rule applies to this stack, or it is protected
+			local refusal, known = Quota.refusal(task, info, slot)
+			if refusal then
+				if not known then reason = refusal end
 			elseif locked then
 				reason = "it is locked"
 			elseif not best or bestCount ~= task.want and (count == task.want or count > bestCount) then

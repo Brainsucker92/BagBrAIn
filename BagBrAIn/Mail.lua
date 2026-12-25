@@ -90,12 +90,13 @@ local function conclude(mail, outcome)
 	for _, move in ipairs(mail.moves) do Moves.conclude(move, outcome) end
 end
 
--- Attaches what is still where it was when the player agreed.
+-- Attaches what may still go and is where it was when the player agreed. The rest is not
+-- tried again.
 local function attach(mail)
 	mail.attached = {}
 	for _, stack in ipairs(mail.stacks) do
-		local info, count, locked = Items.read(stack.bag, stack.slot)
-		if info and info.key == stack.info.key and count == stack.count and not locked then
+		local problem = Quota.stale(stack)
+		if not problem then
 			local left
 			ns.act(function()
 				PickupContainerItem(stack.bag, stack.slot)
@@ -109,9 +110,16 @@ local function attach(mail)
 				table.insert(mail.attached, stack)
 			end
 		else
-			ns.print("Not mailed, it has been moved or changed: %s", stack.info.link)
+			ns.print("Not mailed, %s: %s", problem, stack.info.link)
 		end
 	end
+	mail.stacks = mail.attached
+end
+
+-- Whether everything attached may still go.
+local function valid(mail)
+	for _, stack in ipairs(mail.attached) do if Quota.stale(stack, true) then return false end end
+	return true
 end
 
 local function complete(mail)
@@ -143,7 +151,10 @@ local function step()
 		if #mail.attached == 0 then table.remove(sending.mails, 1) return end
 		sending.state, sending.at, sending.deadline = "attached", now + PAUSE, now + TIMEOUT
 	elseif sending.state == "attached" then
-		if complete(mail) then
+		if not valid(mail) then -- without what has to stay
+			ClearSendMail()
+			sending.state, sending.at, sending.deadline = "attach", now + PAUSE, nil
+		elseif complete(mail) then
 			local subject = mail.attached[1].info.name
 			if #mail.attached > 1 then subject = ("%s +%d"):format(subject, #mail.attached - 1) end
 			sending.state, sending.deadline = "sent", now + TIMEOUT

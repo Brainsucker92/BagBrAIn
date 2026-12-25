@@ -281,6 +281,8 @@ mails is open, nothing is split and the chat says why.
   for all mails. Nothing is sent without your click on **Send**, because sent mail
   cannot be called back.
 - Check the name of the recipient in that window.
+- If you change your mind, remove the rule. What has not been sent yet stays, also after
+  "Send" and while BagBrAIn waits to try again. The same applies at the other places.
 - Your other characters on this realm are offered as recipients: click into
   "Recipient" in the window and pick one, or press Tab for the first. The beginning of
   the name is enough, in the window and in commands (`/bb mail wip mo 1`). If it fits

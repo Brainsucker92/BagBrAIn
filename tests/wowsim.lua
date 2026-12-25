@@ -15,8 +15,10 @@ Sim.stats = { requests = 0, rejected = 0, busy = 0 }
 function Sim.defineItem(id, def) items[id] = def end
 -- bag -1 is the bank, 5-11 are bank bags; family ~= 0 makes it special-purpose
 function Sim.setBag(bag, size, family) bags[bag] = { size = size, family = family or 0 } end
--- extra replaces the enchant, gem, ... part of the link
-function Sim.put(bag, slot, id, count, extra) bags[bag][slot] = id and { id = id, count = count or 1, extra = extra } or nil end
+-- extra replaces the enchant, gem, ... part of the link. bind: only this one is bound, like an
+-- item that the character has worn.
+function Sim.put(bag, slot, id, count, extra, bind) bags[bag][slot] = id and { id = id, count = count or 1, extra = extra, bind = bind } or nil end
+local function bindOf(i) return i.bind or items[i.id].bind end
 function Sim.get(bag, slot) local i = bags[bag][slot]; if i then return i.id, i.count end end
 function Sim.reset()
 	for name, original in pairs(originals) do _G[name] = original end
@@ -118,7 +120,7 @@ function Sim.guildRefuses(r, x, y)
 	local tab = Sim.guildTabs[(into and r.to[1] or r.from[1]) - GUILD]
 	local count = r.count or x.count
 	if y and (y.id ~= x.id or y.count + count > (items[x.id].stack or 1)) then return true end
-	if into and not out then return not tab.canDeposit or items[x.id].bind == ITEM_SOULBOUND end
+	if into and not out then return not tab.canDeposit or bindOf(x) == ITEM_SOULBOUND end
 	if out and not into then
 		if tab.remaining == 0 then return true end
 		if tab.remaining > 0 then tab.remaining = tab.remaining - 1 end
@@ -221,15 +223,16 @@ local function tooltip(f, name)
 	function f:SetOwner(o) owner = assert(o) end
 	function f:ClearLines() used = 0; for _, l in ipairs(lines) do l[1].text, l[2].text = nil, nil end end
 	function f:NumLines() return used end
-	local function show(id)
+	local function show(id, bind)
 		assert(owner, "tooltip without owner stays empty")
 		local d = items[id]
 		line(d.name)
-		if d.bind or d.quest then line(d.quest and ITEM_BIND_QUEST or d.bind) end
+		bind = bind or d.bind
+		if bind or d.quest then line(d.quest and ITEM_BIND_QUEST or bind) end
 		if d.red then line("Requires Level 99", true) end
 	end
-	function f:SetBagItem(bag, slot) local i = bag ~= -1 and bags[bag][slot]; if i then show(i.id) end end
-	function f:SetInventoryItem(_, slot) local i = slot > 39 and bags[-1][slot - 39]; if i then show(i.id) end end
+	function f:SetBagItem(bag, slot) local i = bag ~= -1 and bags[bag][slot]; if i then show(i.id, i.bind) end end
+	function f:SetInventoryItem(_, slot) local i = slot > 39 and bags[-1][slot - 39]; if i then show(i.id, i.bind) end end
 	function f:SetHyperlink(link) show(tonumber(link:match("item:(%d+)"))) end
 end
 function BankButtonIDToInvSlotID(slot) return slot + 39 end
@@ -420,8 +423,8 @@ end
 -- mail: the attachments leave the bags once the mail has been accepted
 function ClickSendMailItemButton(i)
 	if not cursor or attached[i] then return end
-	local d = items[bags[cursor[1]][cursor[2]].id]
-	if d.bind == ITEM_SOULBOUND or d.conjured then return end -- stays on the cursor
+	local held = bags[cursor[1]][cursor[2]]
+	if bindOf(held) == ITEM_SOULBOUND or items[held.id].conjured then return end -- stays on the cursor
 	attached[i] = cursor; cursor = nil
 	Sim.fire("MAIL_SEND_INFO_UPDATE")
 end

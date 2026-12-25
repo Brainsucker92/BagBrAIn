@@ -17,6 +17,40 @@ local function budget()
 	}
 end
 
+-- whether a plan still holds -------------------------------------------------
+-- Between the plan and a move the player may have removed the rule, put another one in front
+-- of it, saved an equipment set or moved the item. So the jobs ask right before every move.
+
+-- Returns why the rule of this entry must not move the item in this slot, or nil. bag is nil
+-- for the guild bank.
+local function objection(entry, info, bag, slot)
+	for _, found in ipairs(Rules.sharing(info, bag, slot, Rules.worn())) do
+		if found.rule == entry.rule or entry.rules and entry.rules[found.rule] then
+			if entry.into or not found.protected then return end -- fetching is always allowed
+			return ("it is protected (%s)"):format(found.protected)
+		end
+	end
+	return Rules.number(entry.rule) and "the rule does not apply any more" or "the rule has been removed"
+end
+
+-- For a task from Quota.surplus or Quota.missing: returns why it must not take the item in
+-- this slot, or nil. Also returns whether that was already so when the task was planned:
+-- then it is no news for the player.
+function Quota.refusal(task, info, slot)
+	local reason = objection(task, info, slot.bag, slot.slot)
+	return reason, reason and task.known[reason] or false
+end
+
+-- For an entry from Quota.stacks: returns why it must not be sold or mailed, or nil. Also
+-- returns whether the reason is the stack itself. evenLocked: it is already attached.
+function Quota.stale(stack, evenLocked)
+	local info, count, locked = Items.read(stack.bag, stack.slot)
+	if not info or info.key ~= stack.info.key or count ~= stack.count or locked and not evenLocked then
+		return "it has been moved or changed", true
+	end
+	return objection(stack, info, stack.bag, stack.slot), false
+end
+
 -- planning -------------------------------------------------------------------
 -- How many of each kind of item are in the bags (or in the bank), by key.
 function Quota.carried(bags)
@@ -25,8 +59,9 @@ function Quota.carried(bags)
 	return carried
 end
 
--- Tasks for Transfer.lua: everything whose rule passes the filter, except the
--- number that the rule says to keep.
+-- Tasks for Transfer.lua: everything whose rule passes the filter, except the number that
+-- the rule says to keep. Each is { info, want, rule }, for all stacks of this item together.
+-- What else is in it is only for Quota.refusal.
 function Quota.surplus(filter)
 	local tasks, known, carried, worn = {}, {}, Quota.carried(), Rules.worn()
 	local quota = budget()
@@ -39,18 +74,24 @@ function Quota.surplus(filter)
 		local _, rule, protected = Rules.find(info, bag, slot, worn)
 		if rule and not protected and filter(rule) then return rule end
 	end
-	local function allow(info, place) return ruleOf(info, place.bag, place.slot) ~= nil end
 	Items.each(ns.BAGS, function(bag, slot, info)
 		local rule = not known[info.key] and ruleOf(info, bag, slot)
 		if rule then
-			known[info.key] = true
+			known[info.key] = { info = info, rule = rule, rules = {}, known = {} }
 			local want = Actions.of(rule).out(rule, carried[info.key], function() return bankedOf(info.key) end)
 			if rule.count then
 				want = math.max(math.min(want, carried[info.key], quota.left(rule)), 0)
 				quota.take(rule, want)
 			end
-			if want > 0 then table.insert(tasks, { info = info, want = want, rule = rule, allow = allow }) end
+			known[info.key].want = want
+			if want > 0 then table.insert(tasks, known[info.key]) end
 		end
+	end)
+	Items.each(ns.BAGS, function(bag, slot, info) -- the stacks of an item can be bound differently
+		local task = known[info.key]
+		if not task then return end
+		local rule = ruleOf(info, bag, slot)
+		if rule then task.rules[rule] = true else task.known[objection(task, info, bag, slot)] = true end
 	end)
 	return tasks
 end
@@ -129,10 +170,17 @@ function Quota.missing(stacks, isWanted, searching)
 	for _, stack in ipairs(stacks) do
 		local key = stack.info.key
 		available[key] = (available[key] or 0) + stack.count
-		if stack.rule and isWanted(stack.rule) and not known[key] then
-			known[key] = true
-			table.insert(tasks, { info = stack.info, rule = stack.rule })
+		if stack.rule and isWanted(stack.rule) then
+			if not known[key] then
+				known[key] = { info = stack.info, rule = stack.rule, rules = {}, known = {}, into = true }
+				table.insert(tasks, known[key])
+			end
+			known[key].rules[stack.rule] = true
 		end
+	end
+	for _, stack in ipairs(stacks) do
+		local task = known[stack.info.key]
+		if task and not task.rules[stack.rule] then task.known["the rule does not apply any more"] = true end
 	end
 	for i = #tasks, 1, -1 do
 		local task = tasks[i]
