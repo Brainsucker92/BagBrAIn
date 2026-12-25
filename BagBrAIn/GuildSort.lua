@@ -6,14 +6,14 @@
 local _, ns = ...
 local GuildSort = {}
 ns.GuildSort = GuildSort
-local Slots, Layout, Turn = ns.Slots, ns.Layout, ns.Turn
+local Slots, Tabs, Layout, Turn = ns.Slots, ns.Tabs, ns.Layout, ns.Turn
 local same = Layout.same
 
 local PAUSE = 0.2  -- between looking at the tab
 local REMIND = 1   -- ask for the tab again if a move does not show
 local TIMEOUT = 5
 
-local job -- { tab, load, ready, move, count, progress }
+local job -- { tab, lost, load, ready, move, count, progress }, see Tabs.lua for lost and load
 local turn -- see Turn.lua
 local frame = CreateFrame("Frame")
 frame:Hide()
@@ -24,16 +24,6 @@ local function finish(text, ...)
 	ns.print(text, ...)
 end
 
--- Returns why this tab cannot be sorted, or nil.
-local function forbidden(tab)
-	local _, _, viewable, canDeposit, limit = GetGuildBankTabInfo(tab)
-	if not viewable or not canDeposit or limit == 0 then
-		return "you may not both deposit and withdraw in tab " .. tab
-	end
-end
-
-local function remaining(tab) return select(6, GetGuildBankTabInfo(tab)) end
-
 local function execute(move, content)
 	local a, b = content[move.from.id], content[move.to.id]
 	-- A stack that does not fit completely is split, so that the rest stays.
@@ -41,16 +31,21 @@ local function execute(move, content)
 	if not Slots.move(move.from, move.to, room and a.count > room and room or nil) then return end
 	move.a, move.b = a, b
 	move.afterA, move.afterB = Layout.result(move, content)
-	move.at, move.asked, move.remaining = GetTime(), GetTime(), remaining(job.tab)
+	move.at, move.asked, move.remaining = GetTime(), GetTime(), Tabs.remaining(job.tab)
 	job.move = move
 end
 
 local function step()
 	local now, tab = GetTime(), job.tab
-	if GetCurrentGuildBankTab() ~= tab then return finish("Sorting stopped: another tab was opened.") end
+	if job.lost() then return finish("Sorting stopped: another tab was opened.") end
 
-	if not job.ready then
-		job.ready, job.progress = job.load(), now
+	-- Before the first move, and again if the rules have opened another tab. They do that only
+	-- while no move is under way.
+	if not (job.ready and Tabs.current() == tab) then
+		job.progress = now
+		if not Turn.mine(turn) then return end
+		if not job.load or Tabs.current() ~= tab then job.load = Tabs.open(tab) end
+		job.ready = job.load()
 		if job.ready == false then finish("Sorting stopped: tab %d of the guild bank cannot be read.", tab) end
 		return
 	end
@@ -67,7 +62,7 @@ local function step()
 		local from, to = content[move.from.id], content[move.to.id]
 		if not next(locked) and same(from, move.afterA) and same(to, move.afterB) then
 			job.move, job.count, job.progress = nil, job.count + 1, now
-			local left = remaining(tab)
+			local left = Tabs.remaining(tab)
 			if left >= 0 and left < move.remaining then
 				return finish("Sorting stopped: this server counts the moves against your daily withdrawals.")
 			end
@@ -113,27 +108,30 @@ frame:SetScript("OnUpdate", function(_, elapsed)
 	end
 end)
 
-local function start(tab)
+local asking -- { tab, lost } while the question is open
+local function start()
+	local tab = asking.tab
 	if job then return ns.print("Still sorting.") end
-	if not ns.Visit.at("guild") or GetCurrentGuildBankTab() ~= tab then
+	-- if the rules have opened another tab, this one is opened again after that
+	if not ns.Visit.at("guild") or asking.lost() and Tabs.current() ~= tab then
 		return ns.print("Not sorted: open tab %d of the guild bank again.", tab)
 	end
-	job, since = { tab = tab, load = Slots.load(tab), count = 0 }, 0
+	job, since = { tab = tab, lost = Tabs.watch(), count = 0 }, 0
 	frame:Show()
+	step()
 end
 
-local asking -- the tab in the question
 StaticPopupDialogs["BAGBRAIN_SORT_GUILD"] = {
 	text = "%s", button1 = "Sort", button2 = "Cancel", timeout = 0, hideOnEscape = 1, whileDead = 1,
-	OnAccept = function() start(asking) end,
+	OnAccept = start,
 }
 
 function GuildSort.ask()
 	if job then return ns.print("Still sorting.") end
-	local tab = GetCurrentGuildBankTab()
-	local problem = forbidden(tab)
+	local tab = Tabs.current()
+	local problem = Tabs.forbids("sort", tab)
 	if problem then return ns.print("Not sorted: %s.", problem) end
-	asking = tab
+	asking = { tab = tab, lost = Tabs.watch() }
 	StaticPopup_Show("BAGBRAIN_SORT_GUILD",
 		("Sort tab %d of the guild bank? It is shared with your guild, and this cannot be undone."):format(tab))
 end

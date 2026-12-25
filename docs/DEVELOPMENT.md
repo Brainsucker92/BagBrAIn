@@ -22,6 +22,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Turn.lua` | decides which job may move items now, stops them all |
 | `Items.lua` | properties of an item, reading slots and tooltips |
 | `Slots.lua` | reads and moves the slots of bags, bank and guild bank in the same way |
+| `Tabs.lua` | opens guild bank tabs, knows their permissions and whether the player has opened another one |
 | `Contents.lua` | what is in the bags, the bank and the guild bank, also while these are closed |
 | `Names.lua` | finds items and the player's other characters by name |
 | `Layout.lua` | plans the sorted bags, without touching the game |
@@ -133,7 +134,8 @@ Everything is in `BagBrAInDB`:
 - **`ns.act`** has to be around everything that moves items for BagBrAIn. Without it, the
   hooks in `History.lua` would record it as a choice of the player. `Slots.move` does it.
 - **The guild bank looks empty** until the server has sent the tab. Moving something
-  before that could swap items. `Slots.load` waits for it.
+  before that could swap items. `Tabs.open` waits for it. Only `Tabs.lua` opens a tab: so it
+  can tell the player's choice from ours, see `Tabs.watch`.
 - **`CursorHasItem` is nil** for items picked up in the guild bank. Use
   `Slots.cursorBusy`.
 - **The number left of a rule** (`rule.count`) is changed only in `Quota.lua`.

@@ -30,6 +30,11 @@ The time a bank, guild bank, vendor or mailbox is open, in which the **Rules** f
 place are carried out.
 _Avoid_: session, phase
 
+**Open Tab**:
+The one tab of the guild bank that is shown. The player chooses it, and **Rule Jobs** and
+**Sorting** change it to get their work done.
+_Avoid_: current tab, active tab, selected tab
+
 **Job**:
 Something BagBrAIn carries out that moves items: **Sorting** or a **Rule Job**.
 _Avoid_: task, process, operation

@@ -70,7 +70,10 @@ function Contents.opened(kind)
 end
 for _, event in ipairs({ "BAG_UPDATE", "PLAYERBANKSLOTS_CHANGED" }) do ns.on(event, function() bankDue = 0 end) end
 -- The tab has to be noted now: the next one may be open by the time we look.
-ns.on("GUILDBANKBAGSLOTS_CHANGED", function() tabsDue[GetCurrentGuildBankTab()] = 0 end)
+ns.on("GUILDBANKBAGSLOTS_CHANGED", function()
+	local tab = ns.Tabs.current()
+	if tab then tabsDue[tab] = 0 end
+end)
 
 -- Changes come in groups, so not at every event, but always before the next frame: the
 -- player can close the window at any moment.

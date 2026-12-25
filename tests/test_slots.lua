@@ -16,7 +16,7 @@ local function setup()
 	Sim.guildTab = 1
 end
 local function load(tab)
-	local loaded = Slots.load(tab)
+	local loaded = ns.Tabs.open(tab)
 	local result
 	Sim.run(function() result = loaded(); return result ~= nil end, 20)
 	return result
@@ -53,10 +53,5 @@ Sim.put(0, 1, 1, 5); PickupContainerItem(0, 1); check("item on the cursor", Slot
 
 -- contents, and an item the client does not know yet
 setup(); Sim.put(0, 1, 1, 5); local content, locked = Slots.content(Slots.bags({ 0 })); check("content", content[201].count, 5); check("nothing locked", next(locked), nil)
-
--- a tab that looks empty is asked for twice, one that never comes is not read
-setup(); Sim.openGuildBank(); Sim.put(101, 1, 1); Sim.guildQueries = 0; check("full tab", load(1), true); check("one query", Sim.guildQueries, 1)
-Sim.guildTab = 2; Sim.guildQueries = 0; check("empty tab", load(2), true); check("two queries", Sim.guildQueries, 2)
-Sim.guildTabs[1].silent = true; Sim.guildTab = 1; check("no answer", load(1), false)
 
 Test.done()

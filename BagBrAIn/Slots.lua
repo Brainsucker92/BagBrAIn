@@ -8,8 +8,6 @@ ns.Slots = Slots
 local Items = ns.Items
 
 local PER_TAB = 98
-local SETTLE = 0.3 -- after a tab of the guild bank has arrived
-local TIMEOUT = 5  -- for a tab to arrive
 
 -- lists of slots -------------------------------------------------------------
 -- All slots of these bags, special-purpose bags first.
@@ -60,29 +58,6 @@ function Slots.content(slots)
 end
 
 function Slots.fits(slot, info) return slot.family == 0 or bit.band(info.family, slot.family) ~= 0 end
-
--- A tab of the guild bank looks empty until the server has sent it, and an item put
--- into such an "empty" slot could push another one out. Asks for the tab and returns
--- a function: nil while waiting, true once the tab can be read, false if it did not come.
-local arrived = false
-ns.on("GUILDBANKBAGSLOTS_CHANGED", function() arrived = true end)
-function Slots.load(tab)
-	local asked, tries = 0, 0
-	local function ask()
-		arrived, asked, tries = false, GetTime(), tries + 1
-		QueryGuildBankTab(tab)
-	end
-	ask()
-	return function()
-		if arrived and GetTime() - asked >= SETTLE then
-			if tries > 1 then return true end
-			for _, slot in ipairs(Slots.tab(tab)) do if Slots.read(slot) ~= nil then return true end end
-			ask() -- it looks empty: better ask twice
-		elseif GetTime() - asked > TIMEOUT then
-			return false
-		end
-	end
-end
 
 -- moving ---------------------------------------------------------------------
 -- Whether an item or spell is on the cursor. It would be used on the slot we click.

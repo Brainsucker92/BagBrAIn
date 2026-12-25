@@ -5,7 +5,7 @@
 -- one move at a time, and each moves as much as possible.
 local _, ns = ...
 ns.Guild = true -- nobody uses it, but Core.lua checks that this file is there
-local Slots, Actions, Rules, Quota, Transfer, Visit = ns.Slots, ns.Actions, ns.Rules, ns.Quota, ns.Transfer, ns.Visit
+local Slots, Tabs, Actions, Rules, Quota, Transfer, Visit = ns.Slots, ns.Tabs, ns.Actions, ns.Rules, ns.Quota, ns.Transfer, ns.Visit
 
 local TABS = 6 -- at most
 
@@ -15,32 +15,21 @@ local function isDeposit(tab) return function(rule) return Actions.gives(rule, "
 local function isFetch(rule, tab) return Actions.brings(rule, "guild") and (rule.tab == nil or rule.tab == tab) end
 local function anyTab(rule) return Actions.brings(rule, "guild") and not rule.tab end
 
--- Returns why this tab does not allow it, or nil.
-local function forbidden(verb, tab)
-	if GetCurrentGuildBankTab() ~= tab then return "another tab was opened" end
-	local _, _, viewable, canDeposit, limit, remaining = GetGuildBankTabInfo(tab)
-	if not viewable then return "you cannot see tab " .. tab end
-	if verb == "deposit" then
-		return not canDeposit and "you may not deposit in tab " .. tab or nil
-	end
-	-- remaining is negative if there is no limit
-	if limit == 0 or remaining == 0 then return "you may not withdraw anything more from tab " .. tab .. " today" end
-end
-
-local function start(verb, tab, tasks)
+-- search belongs to the whole visit: what was found in all tabs, see conclude, and lost, see
+-- Tabs.watch, since the first tab was opened.
+local function start(verb, tab, tasks, search)
 	if #tasks == 0 then return end
 	local function slots() return Slots.tab(tab) end
 	local deposit = verb == "deposit"
 	Transfer.start({
 		verb = verb, kind = "guild", where = "tab " .. tab, limit = 1, fill = false, tasks = tasks,
 		from = deposit and bags or slots, to = deposit and slots or bags,
-		forbidden = function() return forbidden(verb, tab) end,
+		forbidden = function() return search.lost() and "another tab was opened" or Tabs.forbids(verb, tab) end,
 		remind = function() QueryGuildBankTab(tab) end,
 	})
 end
 
--- The tasks for fetching, once the tab can be read. search collects what the whole
--- visit has found, see conclude.
+-- The tasks for fetching, once the tab can be read.
 local function missing(tab, search)
 	local stacks, worn = {}, Rules.worn()
 	for _, slot in ipairs(Slots.tab(tab)) do
@@ -71,19 +60,19 @@ end
 local function visitTab(tab, named, search)
 	local state, load = "new", nil
 	return function()
-		if state == "new" then
+		if search.lost and search.lost() then
+			if state == "asked" then ns.print("Stopped: another tab was opened") end
+			Visit.stop()
+			return
+		elseif state == "new" then
 			if not needed(tab) then return end
 			if tab > GetNumGuildBankTabs() then
 				if named then ns.print("The guild bank has no tab %d.", tab) end
 				return
 			end
-			if not named and not select(3, GetGuildBankTabInfo(tab)) then return end
-			if GetCurrentGuildBankTab() ~= tab then SetCurrentGuildBankTab(tab) end
-			state, load = "asked", Slots.load(tab)
-		elseif GetCurrentGuildBankTab() ~= tab then
-			if state == "asked" then ns.print("Stopped: another tab was opened") end
-			Visit.stop()
-			return
+			if not named and Tabs.forbids("see", tab) then return end
+			search.lost = search.lost or Tabs.watch()
+			state, load = "asked", Tabs.open(tab)
 		elseif state == "asked" then
 			local loaded = load()
 			if loaded then
@@ -95,9 +84,9 @@ local function visitTab(tab, named, search)
 			end
 		elseif state == "ready" then
 			state = "deposited"
-			start("deposit", tab, Quota.surplus(isDeposit(tab)))
+			start("deposit", tab, Quota.surplus(isDeposit(tab)), search)
 		else
-			start("withdraw", tab, missing(tab, search))
+			start("withdraw", tab, missing(tab, search), search)
 			return
 		end
 		return true
@@ -134,7 +123,7 @@ local function phases()
 	local order = {}
 	for tab = 1, TABS do if searching or named[tab] then table.insert(order, tab) end end
 	for tab in pairs(named) do if tab > TABS then table.insert(order, tab) end end
-	local open = GetCurrentGuildBankTab() -- searched first
+	local open = Tabs.current() -- searched first
 	table.sort(order, function(a, b)
 		if searching and (a == open) ~= (b == open) then return a == open end
 		return a < b

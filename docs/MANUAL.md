@@ -199,7 +199,9 @@ asks first; sorting cannot be undone.
 
 - Only the open tab is sorted. Items never move between tabs.
 - You need the permission to deposit in the tab and to withdraw from it.
-- It moves one stack at a time, so a full tab takes a while. `/bb stop` ends it.
+- It moves one stack at a time, so a full tab takes a while. `/bb stop` ends it, and so does
+  opening another tab yourself. If a rule needs another tab meanwhile, BagBrAIn goes back
+  afterwards and finishes sorting.
 - Moving within a tab should not use up your daily withdrawals. If your server counts
   it anyway, BagBrAIn stops after the first move and says so.
 

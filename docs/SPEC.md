@@ -66,8 +66,10 @@ with items no rule covers.
 - Needs the permission to deposit in the tab and to withdraw from it.
 - One move at a time, the next one only after the slots show the result. A stack that
   does not fit completely is split first.
-- Plans again if others change the tab. Stops if a move is refused, another tab is
-  opened or the guild bank is closed. Pauses in combat.
+- Plans again if others change the tab. Stops if a move is refused, the player opens
+  another tab or the guild bank is closed. Pauses in combat.
+- If a rule opens another tab meanwhile, also while the question is shown, sorting opens its
+  tab again when the rules are done, and goes on.
 
 ## Turns
 
@@ -82,6 +84,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   items. That includes the waits after a refused mail.
 - If sorting waits for more than a second, it says once what for.
 - `/bb stop` stops everything, also what is waiting. The question about the mails stays.
+- If the player opens another tab of the guild bank, the rules stop, and sorting that waits
+  for them as well. A tab that BagBrAIn has opened itself stops nobody.
 - `/bb split` never waits, because it needs the mouse where it is now. It says what is
   going on instead.
 
