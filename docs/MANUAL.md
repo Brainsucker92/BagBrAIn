@@ -130,6 +130,11 @@ guess" for `guess`. "Check my bags" looks again. The line at the bottom says
 sell, mail or deposit into the form. Nothing is saved until you press **Add rule**. There
 is no rule for destroying.
 
+**Reject** removes a suggestion you do not want. It comes back only if you do the same by
+hand much more often afterwards: about four times as often as before. Other suggestions
+for the item are still possible. **Undo** takes it back, as long as the tab has not looked
+at the bags again.
+
 ## Command overview
 
 Instead of `/bb` you can type `/bagbrain`. Every subcommand can be shortened to its
@@ -387,7 +392,8 @@ are made from these records.
 - Up to 2000 entries are kept for each character.
 - Everything stays on your computer, in the saved variables of the addon.
 - `/bb history off` stops recording, `/bb history on` starts it again.
-- `/bb history delete` deletes the entries of this character, after a confirmation.
+- `/bb history delete` deletes the entries and the rejected suggestions of this character,
+  after a confirmation.
 
 Separately from this, BagBrAIn remembers the names of the items in your bank and guild
 bank, so that you can write them in commands. Switching recording off does not change
@@ -410,6 +416,7 @@ usually did with each item, for example:
   - **with a rule**: a rule already covers it.
   - **kept**: you usually keep it, or it was mailed to this character.
   - **protected**: a quest item, worn or bound, see [What is protected](#what-is-protected).
+  - **rejected**: you have rejected the suggestion in [the window](#suggestions).
   - **unclear**: handled differently each time, or only once by another character.
   - **new**: never handled by any of your characters.
 - Mailing counts for each recipient separately. What you usually mail to the character

@@ -223,7 +223,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 | mails it by hand | mail + recipient |
 | deposits it and leaves it in the bank | bank |
 | carries it for a long time, or uses it | keep |
-| accepts or rejects a recommendation (not built yet) | that action, stronger weight |
+| rejects a recommendation | not a label, see "Rejecting" |
+| accepts a recommendation (not built yet) | that action, stronger weight |
 
 - Each entry stores the item ID, the features at that time, the label and the time.
 - Actions carried out by BagBrAIn's rules are **not** recorded.
@@ -245,7 +246,8 @@ is something to do. It never moves anything.
 3. Otherwise there is no line for the item. "Keep" is never reported, there is nothing
    to do.
 4. A summary says how many items there are and why the others have no line: with a rule,
-   kept, protected, unclear (handled differently, or too rarely), new (never handled).
+   kept, protected, rejected, unclear (handled differently, or too rarely), new (never
+   handled).
 
 - Output: action, confidence and a reason from the history, e.g. "Linen Cloth ->
   mail to Bankalt (91%): you did this 10 of 11 times".
@@ -258,6 +260,23 @@ is something to do. It never moves anything.
 - If "trash" is predicted for an item with a vendor price, recommend selling. The reason
   still says that it was destroyed.
 - Protected items (see Rules) never get a recommendation.
+
+### Rejecting
+
+- Every suggestion in the window has a button "Reject". It counts against this action with
+  this item (and this recipient) as often as the action was done so far, at least once:
+  share = times done / (all times + rejections). So any suggestion is gone at once, and
+  comes back after about four times as many times by hand. Each rejection adds to this.
+- Other actions with the item are not affected.
+- It counts for the recommendations of this character, and for those that come from all
+  characters together. What another character does itself is still recommended there.
+- A rejected guess does not come back. As soon as the item has been handled, its history
+  decides.
+- The model does not learn from rejections.
+- "Undo" takes it back until the next check. The row keeps its place until then, so that
+  a double click does not reject the next one.
+- Rejections are saved for each character, also while recording is off, and deleted
+  together with the history.
 
 ### Model
 

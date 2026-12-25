@@ -16,6 +16,7 @@ local FORGET = 10             -- give up waiting for the server after this time
 ns.on("PLAYER_LOGIN", function()
 	ns.char.history = ns.char.history or {}
 	ns.char.carried = ns.char.carried or {} -- item ID -> carried since, or true once recorded
+	ns.char.rejected = ns.char.rejected or {} -- recommendations the player did not want
 	if ns.char.recording == nil then ns.char.recording = true end
 end)
 
@@ -41,16 +42,25 @@ local function add(id, label, count, features, to)
 	return entry
 end
 
-local function remove(entry)
-	local list = ns.char.history
+local function remove(list, entry)
 	for i = #list, 1, -1 do
 		if list[i] == entry then table.remove(list, i) return end
 	end
 end
 
+-- Remembers that the player does not want this action (label, to) with the item. It counts
+-- as often against it as weight says. The player asks for it, so also with recording off.
+function History.reject(id, label, to, weight)
+	local rejection = { id = id, label = label, to = to, weight = weight, time = time() }
+	table.insert(ns.char.rejected, rejection)
+	return rejection
+end
+function History.unreject(rejection) remove(ns.char.rejected, rejection) end
+
 function History.clear()
 	wipe(ns.char.history)
 	wipe(ns.char.carried)
+	wipe(ns.char.rejected)
 end
 
 -- Reads the item in a slot, or nil.
@@ -126,7 +136,7 @@ hook("BuybackItem", function(index)
 	local _, _, _, count = GetBuybackItemInfo(index)
 	for i = #sales, 1, -1 do
 		if sales[i].id == id and sales[i].count == count then
-			if sales[i].entry then remove(sales[i].entry) end
+			if sales[i].entry then remove(ns.char.history, sales[i].entry) end
 			table.remove(sales, i)
 			return
 		end

@@ -103,6 +103,42 @@ recommend(); check("reasons", said("No recommendations for 5 items: 1 with a rul
 setup(); recommend(); check("empty bags", said("No recommendations, your bags are empty."), true)
 setup(); Sim.put(0, 1, 1); record(other(), 3, 1, "mail", "Tester"); recommend(); check("arrived counts as kept", said("1 item: 1 kept."), true)
 
+-- rejecting: ask(guess) returns the first recommendation and the summary
+local function ask(guess)
+	local first, summary
+	ns.Recommend.start(guess, function(found, text) first, summary = found[1], text end)
+	assert(Sim.run(function() return not ns.Recommend.active() end, 30))
+	return first, summary
+end
+setup(); Sim.put(0, 1, 1); record(ns.char.history, 1, 1, "bank")
+ns.Recommend.reject((ask())); check("rejected: gone", ask(), nil); check("and says so", select(2, ask()), "No recommendations for 1 item: 1 rejected.")
+record(ns.char.history, 2, 1, "bank"); check("two more are not enough", ask(), nil)
+record(ns.char.history, 1, 1, "bank"); recommend(); check("comes back", said("put into the bank (80%): you did this 4 of 4 times, rejected once"), true)
+ns.Recommend.reject((ask())); check("gone again", ask(), nil)
+record(ns.char.history, 16, 1, "bank"); recommend(); check("takes longer each time", said("(80%): you did this 20 of 20 times, rejected 2 times"), true)
+
+setup(); Sim.put(0, 1, 1); record(ns.char.history, 1, 1, "bank"); record(other(), 30, 1, "bank")
+ns.Recommend.reject((ask())); check("a strong habit of all as well", ask(), nil)
+local tester = ns.char
+ns.char = { history = {}, rules = {}, rejected = {} }; check("counts for all characters", ask(), nil)
+ns.char = ns.db.chars["Bob-Realm"]; ns.char.rules, ns.char.rejected = {}, {}; check("not against the habit of another one", ask().label, "bank")
+ns.char = tester
+
+setup(); Sim.put(0, 1, 1); record(ns.char.history, 1, 1, "bank"); ns.Recommend.reject((ask()))
+record(ns.char.history, 4, 1, "sell"); check("speaks only against that action", ask().label, "sell")
+setup(); Sim.put(0, 1, 1); record(ns.char.history, 1, 1, "mail", "Kate"); ns.Recommend.reject((ask()))
+record(ns.char.history, 4, 1, "mail", "Bob"); check("and that recipient", ask().to, "Bob")
+
+setup(); Sim.put(0, 1, 2); record(ns.char.history, 1, 2, "trash"); ns.Recommend.reject((ask())); check("sell instead of destroy", ask(), nil)
+
+setup(); Sim.put(0, 1, 1); record(ns.char.history, 1, 1, "bank"); local undone = ask()
+ns.Recommend.reject(undone); ns.Recommend.unreject(undone); check("undo", ask().label, "bank"); check("nothing left", #ns.char.rejected, 0)
+ns.Recommend.reject((ask())); SlashCmdList.BAGBRAIN("history delete yes"); check("deleted with the history", #ns.char.rejected, 0)
+setup(); Sim.put(0, 1, 1); record(ns.char.history, 1, 1, "bank"); SlashCmdList.BAGBRAIN("history off"); ns.Recommend.reject((ask())); check("also without recording", ask(), nil)
+
+mailed("Kate", 60); ns.Recommend.reject((ask(true))); check("a guess", select(2, ask(true)), "No recommendations for 1 item: 1 rejected.")
+check("not asked for a guess", select(2, ask()), "No recommendations for 1 item: 1 new.")
+
 setup() -- too little history for the model
 record(ns.char.history, 40, 1, "bank"); Sim.put(0, 1, 3); recommend("g"); check("too few", said("40 of 50 entries"), true)
 

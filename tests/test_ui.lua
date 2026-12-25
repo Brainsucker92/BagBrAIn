@@ -91,6 +91,18 @@ check("guess looks again", ns.Recommend.active(), true); wait()
 setup(); SlashCmdList.BAGBRAIN("rec"); ns.UI.show("suggestions"); check("waits for the command", Sim.shows("Busy with /bb recommend"), true); wait()
 ns.UI.check(); wait(); check("then looks", status(), "No recommendations for 1 item: 1 new.")
 
+-- rejecting a suggestion
+setup(); table.insert(ns.char.history, { id = 1, label = "bank", time = 1, count = 1, f = { v = 1 } })
+ns.UI.show("suggestions"); wait()
+local row
+for _, f in ipairs(Sim.frames()) do if f.reject and f:IsShown() then row = f end end
+check("reject", row.reject:GetText(), "Reject")
+Sim.click(row.reject); check("saved", #ns.char.rejected, 1); check("stays in its place", row:IsShown(), 1); check("says so", row.text:GetText():find("^Rejected: ") ~= nil, true)
+check("cannot be used", row.use:IsShown(), nil); check("undo", row.reject:GetText(), "Undo"); check("no rule", #ns.char.rules, 0)
+Sim.click(row.reject); check("undone", #ns.char.rejected, 0); check("can be used again", row.use:IsShown(), 1); check("as before", row.text:GetText():find("Rejected") == nil, true)
+row.reject.scripts.OnEnter(row.reject); check("explains", #GameTooltip.lines > 0, true)
+Sim.click(row.reject); ns.UI.show("suggestions"); check("empty while looking", row:IsShown(), nil); wait(); check("gone", row:IsShown(), nil)
+
 -- the minimap button
 setup(); ns.UI.toggle()
 Sim.click(BagBrAInButton, "LeftButton"); check("click opens", BagBrAInWindow:IsShown(), 1)

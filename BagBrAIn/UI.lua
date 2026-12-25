@@ -447,8 +447,9 @@ local function updateSuggestions()
 			row.link = s.link
 			row.suggestion = s
 			row.icon:SetTexture(GetItemIcon(s.id))
-			row.text:SetText(s.line)
-			if ACTION_FOR[s.label] then row.use:Show() else row.use:Hide() end
+			row.text:SetText((s.rejection and "Rejected: " or "") .. s.line)
+			setShown(row.use, ACTION_FOR[s.label] and not s.rejection)
+			row.reject:SetText(s.rejection and "Undo" or "Reject")
 			row:Show()
 		else
 			row:Hide()
@@ -466,12 +467,35 @@ local function use(s)
 	say("Check the rule and press Add rule.")
 end
 
+-- The row stays where it is until the next check. If the others moved up, a double click
+-- would reject the next one as well.
+local function reject(s)
+	if s.rejection then
+		ns.Recommend.unreject(s)
+		say()
+	else
+		ns.Recommend.reject(s)
+		say("It will not be suggested again unless you do it by hand much more often.")
+	end
+	updateSuggestions()
+end
+
+local function rejectTooltip(self)
+	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	GameTooltip:SetText("Reject")
+	GameTooltip:AddLine("No longer suggest this for the item,", 1, 1, 1)
+	GameTooltip:AddLine("unless you do it by hand much more often.", 1, 1, 1)
+	GameTooltip:Show()
+end
+
 local checking = false -- whether the result of the running check comes here
 function UI.check()
 	if ns.Recommend.active() then
 		return say(checking and "Thinking..." or "Busy with /bb recommend. Press \"Check my bags\" in a moment.")
 	end
 	say("Thinking...")
+	suggestions = {} -- what is rejected now would come back with the result
+	updateSuggestions()
 	checking = true
 	ns.Recommend.start(suggestPane.guess:GetChecked() and true or false, function(found, summary)
 		checking = false
@@ -490,7 +514,10 @@ local function buildSuggestions(parent)
 	parent.guess:SetScript("OnClick", function() UI.check() end)
 	for i = 1, 12 do
 		local row = buildRow(parent, i, -36)
-		row.use = button(row, "Use", 50, WIDTH - 118, 0, function() use(row.suggestion) end)
+		row.use = button(row, "Use", 50, WIDTH - 180, 0, function() use(row.suggestion) end)
+		row.reject = button(row, "Reject", 62, WIDTH - 126, 0, function() reject(row.suggestion) end)
+		row.reject:SetScript("OnEnter", rejectTooltip)
+		row.reject:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		row:Hide()
 		suggestRows[i] = row
 	end
