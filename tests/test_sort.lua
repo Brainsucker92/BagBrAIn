@@ -95,6 +95,10 @@ ClearCursor(); finish(); check("after cursor", row(0, 3), "1x1 5x1 -")
 Sim.put(0, 8, 1); Sim.targeting = true; requests = Sim.stats.requests; SlashCmdList.BAGBRAIN("sort"); Sim.step()
 check("spell waiting for a target", Sim.stats.requests, requests)
 
+setup() -- what something else has locked is not touched
+Sim.put(0, 5, 1); Sim.put(0, 6, 5); Sim.put(0, 9, 2, 3); ns = Test.load(); Sim.openMail(); PickupContainerItem(0, 6); ClickSendMailItemButton(1); check("locked", select(3, GetContainerItemInfo(0, 6)), 1)
+Sim.messages = {}; SlashCmdList.BAGBRAIN("sort"); finish(5); check("left alone", Sim.stats.busy, 0); check("the others are sorted", row(0, 2), "1x1 2x3"); ClearSendMail(); Sim.closeMail(); finish(); check("then this one", row(0, 4), "1x1 2x3 5x1 -")
+
 setup() -- the server refuses one item: the others are sorted, then it is named
 Sim.put(0, 3, 1); Sim.put(0, 6, 5); Sim.put(0, 9, 2, 3); Sim.onRequest = function(id) return id == 1 end
 start(); check("gives up", finish(14), true); check("after 10 seconds", Sim.now > 10, true)

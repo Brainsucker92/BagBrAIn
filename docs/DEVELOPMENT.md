@@ -26,7 +26,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Contents.lua` | what is in the bags, the bank and the guild bank, also while these are closed |
 | `Names.lua` | finds items and the player's other characters by name |
 | `Layout.lua` | plans the sorted bags, without touching the game |
-| `Sort.lua` | carries out that plan |
+| `Sort.lua` | carries out that plan, for bags, bank and guild bank tabs |
 | `Actions.lua` | what each action of a rule means |
 | `Rules.lua` | the list of rules, their conditions, built-in protection |
 | `Quota.lua` | what the rules still have to move, and when a rule is done |
@@ -44,7 +44,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Vendor.lua` | selling |
 | `Transfer.lua` | moves items between bags and bank or guild bank |
 | `Bank.lua`, `Guild.lua` | what is to be moved there |
-| `GuildSort.lua` | sorts a guild bank tab, with the plan of `Layout.lua` |
+| `GuildSort.lua` | what is special about sorting a guild bank tab: the question, the open tab, the daily limit |
 | `Mail.lua` | preparing, confirming and sending mail |
 | `Split.lua` | splitting stacks, also for `Vendor.lua` and `Mail.lua` |
 | `Button.lua` | the minimap button |
@@ -112,6 +112,8 @@ Everything is in `BagBrAInDB`:
   and all numbers after it change. `Rules.remove`, `move` and `transfer` take the rule and
   say whether it was still there; `Rules.number` tells its number now. Only `Commands.lua`
   turns a number the player has typed into a rule.
+- **Sorting is written once**, in `Sort.lua`. What differs between the bags and a guild bank
+  tab, such as the waiting times, is in the table that each of them gives to `Sort.join`.
 - **Four moves at once.** Each move causes several bag events, and all other addons
   react to them. More moves at the same time froze the game.
 - **What is in the bank or guild bank** is looked at only by `Contents.lua`, which keeps up

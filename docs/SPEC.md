@@ -67,7 +67,7 @@ with items no rule covers.
 - One move at a time, the next one only after the slots show the result. A stack that
   does not fit completely is split first.
 - Plans again if others change the tab. Stops if a move is refused, the player opens
-  another tab or the guild bank is closed. Pauses in combat.
+  another tab or the guild bank is closed. Pauses in combat and says so, as for the bags.
 - If a rule opens another tab meanwhile, also while the question is shown, sorting opens its
   tab again when the rules are done, and goes on.
 
