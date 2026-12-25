@@ -124,9 +124,11 @@ Type and subtype are chosen from the lists of the auction house.
 
 ### Suggestions
 
-"Check my bags" does what [`/bb recommend`](#recommendations) does; tick "also guess"
-for `guess`. **Use** copies a suggestion to sell, mail or deposit into the form.
-Nothing is saved until you press **Add rule**. There is no rule for destroying.
+When you open the tab, it does what [`/bb recommend`](#recommendations) does; tick "also
+guess" for `guess`. "Check my bags" looks again. The line at the bottom says
+[why the other items are not listed](#recommendations). **Use** copies a suggestion to
+sell, mail or deposit into the form. Nothing is saved until you press **Add rule**. There
+is no rule for destroying.
 
 ## Command overview
 

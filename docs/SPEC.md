@@ -315,7 +315,8 @@ the minimap). Tabs:
   a switch between character and account, and a tooltip with what a rule matches.
 - "Group rule": conditions from dropdowns and fields, with a preview of the matching
   items before the rule is added.
-- "Suggestions". A suggestion only fills the form.
+- "Suggestions": looks at the bags when it is opened and shows the summary below the list.
+  A suggestion only fills the form.
 
 The window and the slash commands make rules in the same way: what one of them refuses,
 the other refuses as well, with the same reason. The window says "Rule saved." only if

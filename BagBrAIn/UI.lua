@@ -466,14 +466,20 @@ local function use(s)
 	say("Check the rule and press Add rule.")
 end
 
+local checking = false -- whether the result of the running check comes here
 function UI.check()
+	if ns.Recommend.active() then
+		return say(checking and "Thinking..." or "Busy with /bb recommend. Press \"Check my bags\" in a moment.")
+	end
 	say("Thinking...")
-	ns.Recommend.start(suggestPane.guess:GetChecked() and true or false, function(found)
+	checking = true
+	ns.Recommend.start(suggestPane.guess:GetChecked() and true or false, function(found, summary)
+		checking = false
 		suggestions = found
-		if #found == 0 then say("No recommendations for what is in your bags.")
-		elseif #found > #suggestRows then say(("Showing %d of %d."):format(#suggestRows, #found))
-		else say() end
 		updateSuggestions()
+		if not suggestPane:IsShown() then return end -- the status line belongs to all tabs
+		if #found > #suggestRows then summary = ("Showing %d. "):format(#suggestRows) .. summary end
+		say(summary)
 	end)
 end
 
@@ -481,6 +487,7 @@ local function buildSuggestions(parent)
 	suggestPane = parent
 	button(parent, "Check my bags", 120, 4, -4, function() UI.check() end)
 	parent.guess = check("Guess", parent, "also guess for new items (often wrong)", 140, -3)
+	parent.guess:SetScript("OnClick", function() UI.check() end)
 	for i = 1, 12 do
 		local row = buildRow(parent, i, -36)
 		row.use = button(row, "Use", 50, WIDTH - 118, 0, function() use(row.suggestion) end)
@@ -559,6 +566,8 @@ local function build()
 	end
 	status = window:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	status:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 20, 18)
+	status:SetWidth(WIDTH - 40)
+	status:SetJustifyH("LEFT")
 
 	for _, tab in ipairs(tabs) do
 		panes[tab[1]]:Hide() -- so that showing it later counts as being shown
@@ -585,6 +594,7 @@ function UI.show(tab)
 	say()
 	window:Show()
 	UI.refresh()
+	if tab == "suggestions" then UI.check() end
 end
 
 function UI.toggle()

@@ -77,6 +77,20 @@ check("listed", use ~= nil, true)
 Sim.click(use.use); check("only fills the form", #ns.char.rules, 0)
 ns.UI.add(); check("then adds", rule().to, "Kate")
 
+-- the tab looks by itself, and says why there is nothing
+local function status() for _, text in ipairs({ "No recommendations for 1 item: 1 new.", "Thinking...", "1 recommendation for 1 item." }) do if Sim.shows(text) then return text end end end
+local function wait() assert(Sim.run(function() return not ns.Recommend.active() end, 10)) end
+setup(); ns.UI.show("suggestions"); check("starts by itself", ns.Recommend.active(), true); wait()
+check("says why not", status(), "No recommendations for 1 item: 1 new.")
+table.insert(ns.char.history, { id = 1, label = "mail", to = "Kate", time = 1, count = 1, f = { v = 1 } })
+ns.UI.show("rules"); ns.UI.show("suggestions"); wait(); check("looks again", status(), "1 recommendation for 1 item.")
+Sim.messages = {}; ns.UI.show("suggestions"); ns.UI.show("suggestions"); check("twice is fine", #Sim.messages, 0)
+ns.UI.show("rules"); wait(); check("does not speak on another tab", status(), nil)
+setup(); ns.UI.show("suggestions"); wait(); BagBrAInGuess:SetChecked(true); BagBrAInGuess.scripts.OnClick(BagBrAInGuess)
+check("guess looks again", ns.Recommend.active(), true); wait()
+setup(); SlashCmdList.BAGBRAIN("rec"); ns.UI.show("suggestions"); check("waits for the command", Sim.shows("Busy with /bb recommend"), true); wait()
+ns.UI.check(); wait(); check("then looks", status(), "No recommendations for 1 item: 1 new.")
+
 -- the minimap button
 setup(); ns.UI.toggle()
 Sim.click(BagBrAInButton, "LeftButton"); check("click opens", BagBrAInWindow:IsShown(), 1)
