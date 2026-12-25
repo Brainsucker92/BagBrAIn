@@ -59,6 +59,9 @@ function History.reject(id, label, to, weight)
 end
 function History.unreject(rejection) remove(ns.char.rejected, rejection) end
 
+-- The same text again means that nothing has been recorded, removed or rejected since.
+function History.state() return History.changes .. " " .. #ns.char.rejected end
+
 function History.clear()
 	History.changes = History.changes + #ns.char.history
 	wipe(ns.char.history)

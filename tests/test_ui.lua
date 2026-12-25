@@ -157,6 +157,10 @@ reopen(); check("undone: no change", looks, 1)
 Sim.click(row.reject); Sim.fire("BAG_UPDATE", 0); pass(2); check("does not disappear by itself", row:IsShown(), 1)
 reopen(); check("looks again", looks, 2); check("gone", row:IsShown(), nil)
 
+-- after deleting the history nothing of it is shown any more
+open({ { id = 1, label = "bank", time = 1, count = 1, f = { v = 1 } } }); wait(); check("one suggestion", findRow() ~= nil, true)
+SlashCmdList.BAGBRAIN("history delete yes"); reopen(); check("history deleted: gone", findRow(), nil); check("history deleted: says why", status(), "No recommendations for 1 item: 1 new.")
+
 -- the minimap button
 setup(); ns.UI.toggle()
 Sim.click(BagBrAInButton, "LeftButton"); check("click opens", BagBrAInWindow:IsShown(), 1)

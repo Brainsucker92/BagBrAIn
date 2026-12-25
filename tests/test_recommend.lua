@@ -171,6 +171,36 @@ Sim.put(0, 3, 2); Sim.put(0, 4, 5); UseContainerItem(0, 3); UseContainerItem(0, 
 ask(true); check("only once", learned, 1)
 SlashCmdList.BAGBRAIN("history delete yes"); ask(true); check("deleted: forgotten", learned, 2)
 
+-- the last list is right until something it was made from has changed
+local list, text -- of the last answer
+local function answer(found, summary) list, text = found, summary end
+local function get(guess) list = nil; ns.Recommend.get(guess or false, answer); Sim.run(function() return not ns.Recommend.active() end, 30); return list end
+local function same(name, want, guess) local before = list; check(name, get(guess) == before, want) end
+local function put(slot, id, count) Sim.put(0, slot, id, count); Sim.fire("BAG_UPDATE", 0) end
+setup(); put(1, 1, 5); record(ns.char.history, 1, 1, "bank"); get(); check("a list", list[1].label, "bank"); same("nothing changed", true)
+put(1); put(9, 1, 5); same("somewhere else", true); put(9, 1, 6); same("one more", false); same("and then", true); put(2, 2); same("another item", false)
+SlashCmdList.BAGBRAIN("r a never item=2"); same("a rule", false); same("still there", true); SlashCmdList.BAGBRAIN("r r 1"); same("removed", false)
+ns.Recommend.reject(list[1]); ns.Recommend.unreject(list[1]); same("undone", true); ns.Recommend.reject(list[1]); same("rejected", false); check("gone", #list, 0)
+same("with guesses", false, true); same("again", true, true); same("without", false)
+Sim.openMerchant(); UseContainerItem(0, 2); Sim.run(function() return Sim.inFlight() == 0 end); put(2, 2); same("sold by hand, and bought another", false); check("counts", list[1].label, "sell")
+SlashCmdList.BAGBRAIN("history delete yes"); same("history deleted", false); check("nothing to say", #list, 0); check("why", text, "No recommendations for 2 items: 2 new.")
+list = nil; ns.Recommend.start(false, answer); Sim.step(); Sim.step(); check("start always looks", list ~= nil, true)
+
+-- while it is shown only the bags count
+check("quiet", ns.Recommend.bagsChanged(), false); Sim.fire("BAG_UPDATE", 0); check("only sorted", ns.Recommend.bagsChanged(), false); put(3, 3); check("bags changed", ns.Recommend.bagsChanged(), true)
+get(); check("seen", ns.Recommend.bagsChanged(), false); SlashCmdList.BAGBRAIN("r a never item=2"); check("not the rules", ns.Recommend.bagsChanged(), false)
+
+-- what changes while the model is learning counts, and who asks then waits
+local function learning()
+	setup(); Sim.put(0, 1, 3); list = nil
+	record(other(), 60, 1, "mail", "Kate"); record(ns.char.history, 60, 2, "sell", nil, { quality = 0, type = "Miscellaneous", subtype = "Junk", stack = 1, price = 7 })
+end
+learning(); ns.Recommend.start(true, answer); Sim.step(); check("learning", ns.Recommend.active(), true); Sim.put(0, 1, 5); Sim.put(0, 2, 1); Sim.fire("BAG_UPDATE", 0)
+check("no answer yet", list, nil); Sim.run(function() return not ns.Recommend.active() end, 30); check("the bags as they are now", text:find("for 2 items") ~= nil, true); check("cloth", list[1].id, 1)
+learning(); SlashCmdList.BAGBRAIN("rec guess"); Sim.step(); Sim.messages = {}; ns.Recommend.get(false, answer); ns.Recommend.get(true, answer)
+check("waits for the command", list, nil); check("without a word", #Sim.messages, 0); Sim.run(function() return not ns.Recommend.active() end, 30)
+check("the command has answered", said("These are only suggestions"), true); check("then the other one, as asked last", list[1].line:find("^guess") ~= nil, true)
+
 setup() -- too little history for the model
 record(ns.char.history, 40, 1, "bank"); Sim.put(0, 1, 3); recommend("g"); check("too few", said("40 of 50 entries"), true)
 

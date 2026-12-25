@@ -361,10 +361,11 @@ the minimap). Tabs:
   - It looks at the bags again only if their contents have changed: which items, and how
     many of each. Moving and sorting is no change. While the tab is shown this happens by
     itself, otherwise when it is opened.
-  - When it is opened, a changed rule and a rejection count as well. While it is shown they
-    do not, so that a rejection can be undone.
+  - When it is opened, a changed rule, a rejection and a changed history count as well. While
+    it is shown they do not, so that a rejection can be undone.
   - "Check my bags" and "also guess" always look.
-  - If something changes while the model is learning, it looks again right after.
+  - If something changes while the model is learning, it looks again right after. The same
+    goes for `/bb recommend`.
 
 The window and the slash commands make rules in the same way: what one of them refuses,
 the other refuses as well, with the same reason. The window says "Rule saved." only if

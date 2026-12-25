@@ -101,6 +101,9 @@ Everything is in `BagBrAInDB`:
   turns a number the player has typed into a rule.
 - **Four moves at once.** Each move causes several bag events, and all other addons
   react to them. More moves at the same time froze the game.
+- **What the recommendations are made from** is listed at one place in `Recommend.lua`
+  (`contents` and `choices`). If they read something new, add it there. Otherwise an old
+  list is taken for the current one.
 - **`Turn.lua`** is the only place that knows which jobs there are. A file that moves
   items joins with `Turn.join` and asks `Turn.mine` before it starts something, never
   while it already has its turn. Otherwise two jobs could wait for each other forever.

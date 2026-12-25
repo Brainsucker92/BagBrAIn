@@ -487,63 +487,29 @@ local function rejectTooltip(self)
 	GameTooltip:Show()
 end
 
--- What is in the bags, no matter where: sorting them changes nothing.
-local function contents()
-	local counts, parts = {}, {}
-	ns.Items.each(ns.BAGS, function(_, _, info, count) counts[info.id] = (counts[info.id] or 0) + count end)
-	for id, count in pairs(counts) do table.insert(parts, id .. "x" .. count) end
-	table.sort(parts)
-	return table.concat(parts, " ")
+local function showList(found, summary)
+	if #found > #suggestRows then summary = ("Showing %d. "):format(#suggestRows) .. summary end
+	suggestions = found
+	updateSuggestions()
+	if suggestPane:IsShown() then say(summary) end -- the status line belongs to all tabs
 end
 
--- What the player has chosen that decides about the suggestions as well.
-local function choices()
-	local parts = { suggestPane.guess:GetChecked() and "guess" or "", #ns.char.rejected }
-	for _, entry in ipairs(Rules.all()) do table.insert(parts, Rules.text(entry.rule)) end
-	return table.concat(parts, "\n")
-end
-
-local looked = {}         -- the contents and choices that the list was made from
-local result = ""         -- and its summary
-local bagsChanged = false -- perhaps, see watchBags
-
--- Looks at the bags and makes the list, also if nothing has changed.
-function UI.check()
+-- Looks at the bags, also if nothing has changed.
+local function ask(how)
 	say("Thinking...")
-	if ns.Recommend.active() then
-		looked, bagsChanged = {}, true -- it may be /bb recommend; watchBags looks after it
-		return
-	end
-	local had, chose = contents(), choices()
-	ns.Recommend.start(suggestPane.guess:GetChecked() and true or false, function(found, summary)
-		if contents() ~= had or choices() ~= chose then -- changed in the meantime
-			looked = {}
-			if suggestPane:IsShown() then UI.check() end
-			return
-		end
-		if #found > #suggestRows then summary = ("Showing %d. "):format(#suggestRows) .. summary end
-		suggestions, looked, result = found, { contents = had, choices = chose }, summary
-		updateSuggestions()
-		if suggestPane:IsShown() then say(summary) end -- the status line belongs to all tabs
-	end)
+	how(suggestPane.guess:GetChecked() and true or false, showList)
 end
-
--- When the tab is opened: the list is still right if nothing has changed.
-local function checkIfChanged()
-	if contents() == looked.contents and choices() == looked.choices then say(result) else UI.check() end
-end
+function UI.check() ask(ns.Recommend.start) end
 
 -- While the tab is shown only the bags count. A rejected row stays, so that it can be undone.
 -- At most twice a second, because bag events come in groups.
 local function watchBags(pane)
-	pane:RegisterEvent("BAG_UPDATE")
-	pane:SetScript("OnEvent", function() bagsChanged = true end)
 	local since = 0
 	pane:SetScript("OnUpdate", function(_, elapsed)
 		since = since + elapsed
-		if since < 0.5 or not bagsChanged or ns.Recommend.active() then return end
-		since, bagsChanged = 0, false
-		if contents() ~= looked.contents then UI.check() end
+		if since < 0.5 then return end
+		since = 0
+		if ns.Recommend.bagsChanged() then UI.check() end
 	end)
 end
 
@@ -662,7 +628,7 @@ function UI.show(tab)
 	say()
 	window:Show()
 	UI.refresh()
-	if tab == "suggestions" then checkIfChanged() end
+	if tab == "suggestions" then ask(ns.Recommend.get) end
 end
 
 function UI.toggle()

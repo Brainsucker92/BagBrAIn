@@ -17,7 +17,9 @@ local EXAMPLES = 50 -- entries it needs to say anything
 local PER_FRAME = 100 -- examples learned in one frame
 local RELEARN = 0.02 -- learn again once so large a part of the examples has changed
 
-local job -- { model, everyone, lines, items, counts, note, report } while the model is learning
+local job     -- { guess, report, bags, choices, model, everyone, lines, items, counts, note } while making a list
+local last    -- { lines, summary, bags, choices }: the last list and what it was made from
+local waiting -- { guess, report }: asked for while another list was being made
 local frame = CreateFrame("Frame")
 frame:Hide()
 
@@ -191,10 +193,30 @@ end
 
 local function add(counts, reason) counts[reason] = (counts[reason] or 0) + 1 end
 
+-- What the list is made from -------------------------------------------------
+-- Whatever else is read for it one day has to be added here, then nobody shows an old list.
+-- What is in the bags, no matter where: sorting them changes nothing.
+local function contents()
+	local counts, parts = {}, {}
+	Items.each(ns.BAGS, function(_, _, info, count) counts[info.id] = (counts[info.id] or 0) + count end)
+	for id, count in pairs(counts) do table.insert(parts, id .. "x" .. count) end
+	table.sort(parts)
+	return table.concat(parts, " ")
+end
+
+-- Everything else: whether to guess, what is recorded and rejected, and the rules.
+local function choices(guess)
+	local parts = { guess and "guess" or "", History.state() }
+	for _, entry in ipairs(Rules.all()) do table.insert(parts, Rules.text(entry.rule)) end
+	return table.concat(parts, "\n")
+end
+
+local look
 local function finish()
 	local done = job
 	job = nil
 	frame:Hide()
+	if contents() ~= done.bags or choices(done.guess) ~= done.choices then return look(done.guess, done.report) end
 	for _, item in ipairs(done.items) do
 		local found
 		if done.model and item.reason == "new" then
@@ -217,10 +239,17 @@ local function finish()
 	end
 	local text = summary(done.lines, done.counts)
 	if done.note then text = text .. " " .. done.note end
-	if done.report then return done.report(done.lines, text) end
-	for _, found in ipairs(done.lines) do ns.print("%s", found.line) end
-	ns.print("%s", text)
-	if #done.lines > 0 then ns.print("These are only suggestions, nothing was moved.") end
+	last = { lines = done.lines, summary = text, bags = done.bags, choices = done.choices }
+	local after = waiting
+	waiting = nil
+	if not done.report then
+		for _, found in ipairs(done.lines) do ns.print("%s", found.line) end
+		ns.print("%s", text)
+		if #done.lines > 0 then ns.print("These are only suggestions, nothing was moved.") end
+	elseif not after then
+		done.report(done.lines, text)
+	end
+	if after then Recommend.get(after.guess, after.report) end
 end
 
 -- Learning takes many seconds, and a few more examples hardly change the model. So the last
@@ -239,9 +268,8 @@ end)
 
 function Recommend.active() return job ~= nil end
 
--- Prints what it finds, or calls report(list, summary).
-function Recommend.start(guess, report)
-	if job then return ns.print("Still thinking.") end
+function look(guess, report)
+	local bags, chosen = contents(), choices(guess)
 	local everyone, all = accountRecord()
 	local own = ownRecord()
 	local lines, items, counts, judged, ruled = {}, {}, {}, {}, {}
@@ -263,10 +291,38 @@ function Recommend.start(guess, report)
 		end
 	end)
 	for id in pairs(ruled) do if not judged[id] then add(counts, "rule") end end
-	job = { everyone = everyone, lines = lines, items = items, counts = counts, report = report }
+	job = { guess = guess, report = report, bags = bags, choices = chosen, everyone = everyone, lines = lines, items = items, counts = counts }
 	if guess and #all < EXAMPLES then job.note = ("Too little recorded for guesses: %d of %d entries."):format(#all, EXAMPLES) end
 	if guess and anyNew and #all >= EXAMPLES then job.model = modelFrom(all) end
 	frame:Show()
+end
+
+-- Looks at the bags and makes a new list, also if nothing has changed. Calls report(list,
+-- summary) when it is done, or prints them without report. If something changes meanwhile,
+-- it looks again before it answers. Whoever asks while another list is being made gets the
+-- answer after that; only the last one who has asked with report gets one.
+function Recommend.start(guess, report)
+	if not job then return look(guess, report) end
+	if not report then return ns.print("Still thinking.") end
+	waiting = { guess = guess, report = report }
+end
+
+-- The same, but answers at once with the last list if that is still right.
+function Recommend.get(guess, report)
+	if not job and last and last.bags == contents() and last.choices == choices(guess) then
+		return report(last.lines, last.summary)
+	end
+	Recommend.start(guess, report)
+end
+
+-- Whether the bags contain something else than in the last list. Cheap enough to ask all
+-- the time: it only looks after a bag event.
+local bagEvent = false
+ns.on("BAG_UPDATE", function() bagEvent = true end)
+function Recommend.bagsChanged()
+	if job or not last or not bagEvent then return false end
+	bagEvent = false
+	return contents() ~= last.bags
 end
 
 -- The player does not want a recommendation. This counts as often against it as the
