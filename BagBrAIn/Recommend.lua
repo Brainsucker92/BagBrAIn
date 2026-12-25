@@ -29,36 +29,39 @@ local function history()
 	return all
 end
 
--- How often each label was given to an item: label -> n, and the total.
+-- What was done with an item: a list of { label, to, n }, and the total. Mailing it to
+-- someone else is something else.
 local function tally(list, id)
-	local counts, total = {}, 0
+	local actions, total = {}, 0
 	for _, e in ipairs(list) do
 		if e.id == id then
-			counts[e.label] = (counts[e.label] or 0) + 1
+			local key = e.label .. " " .. (e.to or "")
+			actions[key] = actions[key] or { label = e.label, to = e.to, n = 0 }
+			actions[key].n = actions[key].n + 1
 			total = total + 1
 		end
 	end
-	return counts, total
+	return actions, total
 end
 
-local function clear(counts, total, needed)
+local function clear(actions, total, needed)
 	if total < needed then return end
-	for label, n in pairs(counts) do
-		if n / total >= SHARE then return label, n end
+	for _, action in pairs(actions) do
+		if action.n / total >= SHARE then return action end
 	end
 end
 
--- Returns label, share and the reason if the history of this item is clear.
+-- Returns the action, its share and the reason if the history of this item is clear.
 local function byHistory(all, id)
-	local counts, total = tally(ns.char.history, id)
-	local label, n = clear(counts, total, OWN)
+	local actions, total = tally(ns.char.history, id)
+	local action = clear(actions, total, OWN)
 	local who = "you"
-	if not label then
-		counts, total = tally(all, id)
-		label, n = clear(counts, total, OTHERS)
+	if not action then
+		actions, total = tally(all, id)
+		action = clear(actions, total, OTHERS)
 		who = "your characters"
 	end
-	if label then return label, n / total, ("%s did this %d of %d times"):format(who, n, total) end
+	if action then return action, action.n / total, ("%s did this %d of %d times"):format(who, action.n, total) end
 end
 
 local function similar(all, info, label)
@@ -73,46 +76,35 @@ local function similar(all, info, label)
 	end
 end
 
--- Whom items like this one were mailed to most, never the current character.
-local function recipient(all, info)
-	local mine, me = {}, UnitName("player"):lower()
-	for _, e in ipairs(all) do if e.id == info.id and e.label == "mail" then table.insert(mine, e) end end
-	for _, list in ipairs({ mine, similar(all, info, "mail") or {} }) do
-		local counts, best = {}, nil
-		for _, e in ipairs(list) do
-			local to = e.to
-			if to and to:lower() ~= me then
-				counts[to] = (counts[to] or 0) + 1
-				if not best or counts[to] > counts[best] then best = to end
-			end
-		end
-		if best then return best end
-	end
-end
-
 local TEXT = { bank = "put into the bank", sell = "sell", trash = "destroy" }
 
 -- Returns { line, id, link, label, to } for this item, or nil if there is nothing to do.
-local function advise(all, item, label, sure, reason)
-	local info = item.info
+local function advise(item, action, sure, reason)
+	local info, label, to = item.info, action.label, action.to
 	if label == "trash" and info.price > 0 then label = "sell" end
 	if label == "keep" then return end
-	local action = label == "trash" and "bank" or label -- destroying: as protected as the bank
-	if Rules.protected(action, info, item.bag, item.slot, item.worn) then return end
-	local text, to = TEXT[label], nil
-	if label == "mail" then
-		to = recipient(all, info)
-		if not to then return end
-		text = "mail to " .. to
-	end
+	if label == "mail" and (not to or to:lower() == UnitName("player"):lower()) then return end -- it has arrived
+	local rule = label == "trash" and "bank" or label -- destroying: as protected as the bank
+	if Rules.protected(rule, info, item.bag, item.slot, item.worn) then return end
+	local text = label == "mail" and "mail to " .. to or TEXT[label]
 	local line = ("%s -> %s (%d%%): %s"):format(info.link, text, math.floor(sure * 100), reason)
 	return { line = line, id = info.id, link = info.link, label = label, to = to }
 end
 
-local function modelReason(all, info, label)
+-- Turns the label from the model into an action, and gives the reason. The model does not
+-- know whom to mail to: that is who got most of the similar items.
+local function byModel(all, info, label)
 	local found, kind = similar(all, info, label)
-	if not found then return "judged from quality, level and price" end
-	return ("you did this %d times with %s"):format(#found, kind)
+	if not found then return { label = label }, "judged from quality, level and price" end
+	if label ~= "mail" then return { label = label }, ("you did this %d times with %s"):format(#found, kind) end
+	local counts, best = {}, nil
+	for _, e in ipairs(found) do
+		if e.to then
+			counts[e.to] = (counts[e.to] or 0) + 1
+			if not best or counts[e.to] > counts[best] then best = e.to end
+		end
+	end
+	return { label = label, to = best }, best and ("%s was mailed to %s %d times"):format(kind, best, counts[best])
 end
 
 local function finish()
@@ -124,7 +116,8 @@ local function finish()
 			local f = History.describe(item.info, item.bag, item.slot)
 			local label, sure = done.model.predict(f)
 			if sure >= SURE then
-				local found = advise(done.all, item, label, sure, modelReason(done.all, item.info, label))
+				local action, reason = byModel(done.all, item.info, label)
+				local found = advise(item, action, sure, reason)
 				if found then
 					found.line = "guess: " .. found.line
 					table.insert(done.lines, found)
@@ -156,9 +149,9 @@ function Recommend.start(guess, report)
 		if known[info.id] or Rules.find(info, bag, slot, worn) then return end
 		known[info.id] = true
 		local item = { info = info, bag = bag, slot = slot, worn = worn }
-		local label, sure, reason = byHistory(all, info.id)
-		if label then
-			lines[#lines + 1] = advise(all, item, label, sure, reason)
+		local action, sure, reason = byHistory(all, info.id)
+		if action then
+			lines[#lines + 1] = advise(item, action, sure, reason)
 		elseif select(2, tally(all, info.id)) == 0 then
 			if guess then table.insert(unknown, item) end
 		end

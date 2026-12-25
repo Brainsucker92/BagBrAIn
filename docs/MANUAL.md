@@ -402,6 +402,8 @@ usually did with each item, for example:
 
 - An item is mentioned if you did the same with it at least twice (or your characters
   together three times), mostly the same way. Items you would keep are not listed.
+- Mailing counts for each recipient separately. What you usually mail to the character
+  you are playing has arrived and is not listed.
 - `/bb recommend guess` also guesses for items nobody has handled, marked "guess:".
   So far only about half of these guesses are right.
 - It never moves, sells or destroys anything. To act on a suggestion, do it by hand

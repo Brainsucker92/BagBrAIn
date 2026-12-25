@@ -50,6 +50,15 @@ Sim.put(0, 1, 1); record(other(), 2, 1, "mail", "Kate"); recommend(); check("two
 record(ns.db.chars["Bob-Realm"].history, 1, 1, "mail", "Kate"); recommend(); check("three of others", said("mail to Kate"), true)
 setup(); Sim.put(0, 1, 1); record(ns.char.history, 2, 1, "mail", "Tester"); recommend(); check("not to oneself", said("No recommendations"), true)
 
+setup() -- it is mailed to this character: it has arrived, whoever gets similar items
+Sim.put(0, 1, 1); record(other(), 8, 1, "mail", "Tester"); record(ns.db.chars["Bob-Realm"].history, 9, 3, "mail", "Kate")
+recommend(); check("already here", said("No recommendations"), true)
+
+setup() -- mailing to someone else is something else, and only the mails to the named one count
+Sim.put(0, 1, 1); for _, to in ipairs({ "Kate", "Bob", "Ann", "Joe" }) do record(ns.char.history, 1, 1, "mail", to) end
+recommend(); check("a different one each time", said("No recommendations"), true)
+record(ns.char.history, 12, 1, "mail", "Kate"); recommend(); check("mostly Kate", said("mail to Kate (81%): you did this 13 of 16 times"), true)
+
 setup() -- keep is not reported; a rule covers the item; protected items are left alone
 Sim.put(0, 1, 1); record(ns.char.history, 3, 1, "keep"); recommend(); check("keep", said("No recommendations"), true)
 setup(); Sim.put(0, 1, 1); record(ns.char.history, 3, 1, "sell"); SlashCmdList.BAGBRAIN("b d cloth always"); recommend(); check("rule", said("No recommendations"), true)
@@ -64,6 +73,14 @@ record(ns.char.history, 40, 1, "bank"); record(ns.char.history, 40, 2, "sell", n
 Sim.put(0, 1, 3); recommend(); check("not without guess", said("No recommendations"), true)
 recommend("guess"); check("marked", said("guess: "), true); check("silk like cloth", said("put into the bank"), true); check("reason", said("you did this 40 times with Cloth"), true)
 check("learning takes several frames", #ns.char.history, 80)
+
+local function mailed(to, n, more) -- history in which cloth is mailed and junk is sold
+	setup(); record(other(), n, 1, "mail", to); record(ns.char.history, 60, 2, "sell", nil, { quality = 0, type = "Miscellaneous", subtype = "Junk", stack = 1, price = 7 })
+	if more then record(ns.char.history, more, 1, "mail", "Kate") end
+	Sim.put(0, 1, 3); recommend("guess")
+end
+mailed("Kate", 60); check("guess: whom", said("mail to Kate"), true); check("guess: how often", said("Cloth was mailed to Kate 60 times"), true)
+mailed("Tester", 50, 10); check("guess: similar ones come here", said("No recommendations"), true)
 
 setup() -- too little history for the model
 record(ns.char.history, 40, 1, "bank"); Sim.put(0, 1, 3); recommend("g"); check("too few", said("40 of 50 entries"), true)

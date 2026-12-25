@@ -245,8 +245,12 @@ is something to do. It never moves anything.
 
 - Output: action, confidence and a reason from the history, e.g. "Linen Cloth ->
   mail to Bankalt (91%): you did this 10 of 11 times".
-- The recipient comes from the history of the item, else of items of the same
-  subtype or type, never from the model and never the current character.
+- Mailing an item to different characters counts as different actions, so the numbers
+  are those of the named recipient.
+- If the model says "mail", the recipient is who got most of the items of the same
+  subtype, else type.
+- If the recipient is the current character, the item has arrived: say nothing, and do
+  not look for someone else.
 - If "trash" is predicted for an item with a vendor price, recommend selling.
 - Protected items (see Rules) never get a recommendation.
 
