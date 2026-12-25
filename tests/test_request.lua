@@ -53,13 +53,13 @@ Sim.messages = {}; SlashCmdList.BAGBRAIN("bank deposit " .. link(2)); check("not
 -- the name is completed for groups as well, and "never" goes first
 setup(); SlashCmdList.BAGBRAIN("rule add mail sellb quality=white"); check("completed", ns.char.rules[1].to, "Sellbert")
 SlashCmdList.BAGBRAIN("rule add mail sel quality=grey"); check("unclear", #ns.char.rules, 1); check("asks", said("Which one do you mean: Sellbert, Selma?"), true)
-local never = Request.read("never quality=white"); never.first = true; Request.save(never); check("first", ns.char.rules[1].action, "never")
+local never = ns.Reader.group("never quality=white"); never.first = true; Request.save(never); check("first", ns.char.rules[1].action, "never")
 
 -- groups: the text, the fields of the tab and the form for one item are refused with the same words
 local ANY = { { "quality", "=", 1 } }
 local function group(want, words, fields)
 	setup(); fields.conditions = fields.conditions or ANY; local rule, problem = Request.rule(fields); check("fields: " .. want, rule and ns.Rules.text(rule) or problem, want); check("only looks", #ns.char.rules, 0)
-	local request, unread = Request.read(words); rule, problem = nil, unread; if request then rule, problem = Request.rule(request) end; check("text: " .. want, rule and ns.Rules.text(rule) or problem, want)
+	local request, unread = ns.Reader.group(words); rule, problem = nil, unread; if request then rule, problem = Request.rule(request) end; check("text: " .. want, rule and ns.Rules.text(rule) or problem, want)
 end
 group("bank keep 3 quality=white", "bank keep 3 quality=white", { action = "bank", keep = 3 }); group("guild tab 1 quality=white", "guild quality=white", { action = "guild" }); group("stock 5 quality=white", "stock 5 quality=white", { action = "stock", amount = 5 })
 group("mail Sellbert keep 2 quality=white", "mail sellb keep 2 quality=white", { action = "mail", to = "sellb", keep = 2 }); group("fetch 5 tab 2 quality=white", "fetch 5 tab 2 quality=white", { action = "fetch", amount = 5, tab = 2 }); group("keep quality=white", "keep quality=white", { action = "keep" })
@@ -67,7 +67,7 @@ group("Enter the name of the recipient.", "mail quality=white", { action = "mail
 group("The number must be at least 1.", "reserve 0 quality=white", { action = "reserve", amount = 0 }); group("There is no tab 0.", "guild tab 0 quality=white", { action = "guild", tab = 0 }); group("Choose at least one condition.", "bank", { action = "bank", conditions = {} })
 group("Choose at least one condition.", "mail Bob", { action = "mail", to = "Bob", conditions = {} }); group("Only single items can be sold, use /bb vendor sell <item link>.", "sell quality=white", { action = "sell" })
 refuses("Enter the name of the recipient.", { what = "mail" }); refuses("There is no tab 0.", { what = "guild deposit", tab = 0 }); refuses("Enter the number.", { what = "bank reserve" })
-setup(); check("cannot be read", select(2, Request.read("bank colour=red")), "Cannot read 'colour=red'."); check("cannot be compared", select(2, Request.read("bank type<Armor")), "type cannot be used with <."); check("no such value", select(2, Request.read("bank quality=shiny")), "Cannot read the value of quality.")
+setup(); check("cannot be read", select(2, ns.Reader.group("bank colour=red")), "Cannot read 'colour=red'."); check("cannot be compared", select(2, ns.Reader.group("bank type<Armor")), "type cannot be used with <."); check("no such value", select(2, ns.Reader.group("bank quality=shiny")), "Cannot read the value of quality.")
 SlashCmdList.BAGBRAIN("rule add mail quality=white"); check("told", said("Rule not added: Enter the name of the recipient."), true)
 setup(); Request.save({ action = "bank", conditions = ANY, account = true }); check("for the account", #ns.db.rules, 1)
 

@@ -7,7 +7,7 @@ Sim.defineItem(1, { name = "Cloth", stack = 20, price = 5 }); Sim.setBag(0, 4)
 local ns = Test.load()
 local Actions, Rules, Request = ns.Actions, ns.Rules, ns.Request
 local function parse(text) -- the rule, or nil and why not
-	local request, problem = Request.read(text)
+	local request, problem = ns.Reader.group(text)
 	if not request then return nil, problem end
 	return Request.rule(request)
 end

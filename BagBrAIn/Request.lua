@@ -1,5 +1,5 @@
 -- What the player asks for, before it is a rule, see "Request" in GLOSSARY.md. The
--- commands and the window only fill in a request, for one item or for a group of items. It
+-- commands (Reader.lua) and the window only fill in a request, for one item or for a group. It
 -- is checked, saved and, if the player is already there, carried out here. Nothing is
 -- printed: the caller gets the result or why there is none, as a sentence.
 --
@@ -130,55 +130,4 @@ function Request.save(request)
 	local replaced = Rules.setForItem(rule, request.account)
 	ns.Visit.again(place)
 	return { rule = rule, replaced = replaced }
-end
-
--- text to request ------------------------------------------------------------
--- Takes one value off the front of the text: an item link, "quoted" or a word.
-local function takeValue(text)
-	for _, pattern in ipairs({ "^(|c%x+|H.-|h.-|h|r)%s*(.*)$", "^(|H.-|h.-|h)%s*(.*)$", '^"([^"]*)"%s*(.*)$', "^(%S+)%s*(.*)$" }) do
-		local value, rest = text:match(pattern)
-		if value then return value, rest end
-	end
-end
-
-local function actionNames()
-	local names = {}
-	for _, action in ipairs(Actions.list) do if not action.internal then table.insert(names, action.name) end end
-	return table.concat(names, ", ", 1, #names - 1) .. " or " .. names[#names]
-end
-
--- Reads a request for a group of items, such as
---   keep 20 item=[Link]   bank quality<=green type=Armor level<100
--- Returns it, or nil and what cannot be read. Whether it makes sense is not checked here.
-function Request.read(text)
-	local name, rest = (text .. " "):match("^%s*(%a+)%s*(.*)$")
-	local action = name and Actions.get(name:lower())
-	if not action or action.internal then return nil, "The action must be " .. actionNames() .. "." end
-	local request = { action = action.name, conditions = {} }
-	local function take(pattern)
-		local number, after = rest:match(pattern)
-		if number then rest = after end
-		return tonumber(number)
-	end
-	if action.to then
-		local word, after = rest:match("^(%S+)%s*(.*)$")
-		if word and not word:find("[=<>~]") then request.to, rest = word, after end -- otherwise it is a condition
-	end
-	if action.number then
-		request.amount = take("^(%d+)%s+(.*)$")
-		if request.amount then request.action = Actions.of({ action = action.name, keep = request.amount }).name end -- "keep 20" is stock
-	end
-	if action.tab then request.tab = take("^tab%s+(%d+)%s+(.*)$") end
-	if action.allBut then request.keep = take("^keep%s+(%d+)%s+(.*)$") end
-	while rest ~= "" do
-		local field, op, after = rest:match("^(%a+)%s*([<>=~]+)%s*(.*)$")
-		field = field and field:lower()
-		if not field or not Rules.isField(field) then return nil, "Cannot read '" .. rest:match("^(.-)%s*$") .. "'." end
-		local value, remaining = takeValue(after)
-		local condition, problem = Rules.condition(field, op, value or "")
-		if not condition then return nil, problem end
-		table.insert(request.conditions, condition)
-		rest = remaining
-	end
-	return request
 end

@@ -22,7 +22,7 @@ local function last() return history[#history] or {} end
 
 -- rules ---------------------------------------------------------------------
 setup()
-local function ruleOf(text) local request, problem = ns.Request.read(text); if not request then return nil, problem end return ns.Request.rule(request) end
+local function ruleOf(text) local request, problem = ns.Reader.group(text); if not request then return nil, problem end return ns.Request.rule(request) end
 local function parse(text) local rule, problem = ruleOf(text); return rule and ns.Rules.text(rule) or problem end
 check("no rules at first", #ns.char.rules, 0)
 check("guild", parse("guild tab 2 keep 5 type=Cloth"), "guild tab 2 keep 5 type=cloth"); check("guild, first tab", parse("guild type=Cloth"), "guild tab 1 type=cloth")

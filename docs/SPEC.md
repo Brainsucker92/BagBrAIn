@@ -138,12 +138,14 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   something.
 - The names of what is in the bank and the guild bank are saved for each character at
   every visit, so that they can be used while it is closed. That includes every tab a rule
-  goes through, and the last change before closing. A tab that looks empty erases nothing. Withdrawing looks there first, everything else first in the bags.
+  goes through, and the last change before closing. A tab that looks empty erases nothing.
+  Withdrawing looks there first, everything else first in the bags.
 - Rules added with `/bb rule add` are permanent.
 - Subcommands and the words keep, tab, always and account can be abbreviated to their first
   letters (`/bb b w` = `/bb bank withdraw`). `s` is sort, `sp` split, `st` stop,
-  `b` bank, `bu` button. `/bb` alone opens the window, `/bb help` the help. What follows `/bb rule add` is written in full, and so are
-  `on`, `off`, `delete` and `yes` for the history.
+  `b` bank, `bu` button. `/bb` alone opens the window, `/bb help` the help. What follows
+  `/bb rule add` is written in full, and so are `on`, `off`, `delete` and `yes` for the
+  history. Numbers and options can be in any order everywhere.
 - The rules are carried out half a second after the window has opened. `/bb stop`
   ends it. If there is nothing to do, nothing is printed.
 - Right before every move the rule is looked at again, at every place and also after the

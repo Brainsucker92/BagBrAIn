@@ -30,6 +30,7 @@ GuildSort.lua
 Mail.lua
 Split.lua
 Request.lua
+Reader.lua
 Button.lua
 Widgets.lua
 UI.lua

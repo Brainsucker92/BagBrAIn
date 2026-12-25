@@ -79,7 +79,8 @@ function Names.list(place)
 end
 
 -- Returns the link of the item with this name. A part of the name is enough if only
--- one item contains it, unless exact is true. Otherwise prints why and returns nil.
+-- one item contains it, unless exact is true. Otherwise returns nil and why, as a list of
+-- lines.
 function Names.find(text, place, exact)
 	text = text:lower()
 	local all = lists(place)
@@ -96,15 +97,15 @@ function Names.find(text, place, exact)
 					if list[a].name ~= list[b].name then return list[a].name < list[b].name end
 					return a < b
 				end)
-				ns.print(#ids == 1 and "Please write the full name, or shift-click the item:" or "Several items match. Write more of the name, or shift-click one:")
-				for i = 1, math.min(#ids, SHOWN) do ns.print("    %s", linkOf(ids[i], list[ids[i]])) end
-				if #ids > SHOWN then ns.print("    and %d more", #ids - SHOWN) end
-				return
+				local lines = { #ids == 1 and "Please write the full name, or shift-click the item:" or "Several items match. Write more of the name, or shift-click one:" }
+				for i = 1, math.min(#ids, SHOWN) do table.insert(lines, "    " .. linkOf(ids[i], list[ids[i]])) end
+				if #ids > SHOWN then table.insert(lines, ("    and %d more"):format(#ids - SHOWN)) end
+				return nil, lines
 			end
 		end
 		-- The game knows the full names of items it has seen recently.
 		local _, link = GetItemInfo(text)
 		if whole and link then return link end
 	end
-	ns.print('No item found for "%s". To find what is in the bank or guild bank, BagBrAIn has to see it once: open it.', text)
+	return nil, { ('No item found for "%s". To find what is in the bank or guild bank, BagBrAIn has to see it once: open it.'):format(text) }
 end

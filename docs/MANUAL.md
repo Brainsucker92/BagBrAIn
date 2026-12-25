@@ -350,8 +350,8 @@ Write everything after `add` in full, without abbreviations.
 | `fetch 20 tab 2` | fetch from tab 2 of the guild bank what is missing to 20; without `tab` from any tab |
 | `mail Name` | mail to Name |
 
-`bank`, `guild` and `mail` can be followed by `keep 5`. Groups of items cannot be
-sold.
+`bank`, `guild` and `mail` can be followed by `keep 5`. Numbers, `keep 5` and `tab 2` can
+be in any order, but before the conditions. Groups of items cannot be sold.
 
 | Condition | Example | Values |
 |---|---|---|

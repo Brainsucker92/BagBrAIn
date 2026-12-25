@@ -35,6 +35,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Brain.lua` | the model that learns from those records, without touching the game |
 | `Recommend.lua` | `/bb recommend` |
 | `Request.lua` | makes a rule out of what the player asks for, or says why not |
+| `Reader.lua` | reads the text of a command: names, numbers, options and conditions |
 | `Widgets.lua` | what the window is built from: buttons, boxes, menus, rows |
 | `UI.lua` | the window: frame, tabs, the line at the bottom |
 | `RuleUI.lua` | its tab for the rules, with the form for single items |
@@ -56,8 +57,8 @@ mail popup.
 
 ### From a command to a move
 
-1. `Commands.lua` reads `/bb bank deposit [item] 5` and hands it to `Request.save`, which
-   checks it and saves the rule.
+1. `Reader.lua` makes a request out of `/bb bank deposit [item] 5`, and `Commands.lua` hands
+   it to `Request.save`, which checks it and saves the rule.
 2. When the bank opens, `Visit.lua` runs the phases that `Bank.lua` has registered.
 3. `Quota.surplus` and `Quota.missing` turn the rules into tasks: which item, how many.
 4. `Transfer.lua` carries out the tasks and asks `Moves.lua` what has become of each move.
@@ -67,17 +68,17 @@ mail popup.
 The window uses `Request.lua` as well, for single items and for groups, so there is one way
 into the rules: checks belong there, not into `Commands.lua`, `RuleUI.lua` or `GroupUI.lua`.
 `Request.lua` prints nothing and returns the rule or the reason why there is none.
-`Request.read` only turns the text after `/bb rule add` into a request, and
-`Request.rule` makes the rule without saving it, for the preview. A single condition is
-made and checked by `Rules.condition`.
+`Request.rule` makes the rule without saving it, for the preview. `Reader.lua` only reads
+and does not check whether it makes sense: `Reader.item` for one item, `Reader.group` for
+what follows `/bb rule add`. A single condition is made and checked by `Rules.condition`.
 
 ### Adding an action
 
 1. An entry in `Actions.lua`: where it happens, what can be given, how many items go in
    or out, what it refuses. The rules, the numbers and the tab for groups follow from it.
 2. An entry in `Request.kinds`, if there is a command for a single item. The form in the
-   window follows from it, and where the item is looked for first. The command itself
-   needs its word and help in `Commands.lua`.
+   window and the word of the command follow from it, and where the item is looked for
+   first. Only its help is written in `Commands.lua`.
 3. Only for a new place: a file that registers its phases with `Visit.lua`.
 
 `tests/test_actions.lua` checks every entry by itself.
