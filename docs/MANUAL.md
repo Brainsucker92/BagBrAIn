@@ -124,11 +124,13 @@ Type and subtype are chosen from the lists of the auction house.
 
 ### Suggestions
 
-When you open the tab, it does what [`/bb recommend`](#recommendations) does; tick "also
-guess" for `guess`. "Check my bags" looks again. The line at the bottom says
-[why the other items are not listed](#recommendations). **Use** copies a suggestion to
-sell, mail or deposit into the form. Nothing is saved until you press **Add rule**. There
-is no rule for destroying.
+The tab does what [`/bb recommend`](#recommendations) does; tick "also guess" for `guess`.
+It looks at your bags again by itself when something in them has changed. Moving and
+sorting items is no change. "Check my bags" looks again in any case. The line at the bottom
+says [why the other items are not listed](#recommendations).
+
+**Use** copies a suggestion to sell, mail or deposit into the form. Nothing is saved until
+you press **Add rule**. There is no rule for destroying.
 
 **Reject** removes a suggestion you do not want. It comes back only if you do the same by
 hand much more often afterwards: about four times as often as before. Other suggestions
@@ -422,7 +424,7 @@ usually did with each item, for example:
 - Mailing counts for each recipient separately. What you usually mail to the character
   you are playing has arrived and is not listed.
 - `/bb recommend guess` also guesses for new items, marked "guess:". So far only about a
-  quarter of these guesses are right. With many records it takes some seconds.
+  quarter of these guesses are right. With many records the first time takes some seconds.
 - It never moves, sells or destroys anything. To act on a suggestion, do it by hand
   or create a rule, for example with "Use" in [the window](#suggestions).
 - What you have recorded with all your characters counts, so new characters benefit.

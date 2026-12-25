@@ -288,7 +288,8 @@ is something to do. It never moves anything.
   item level and required level relative to the character, price, stack size,
   number owned, usable, equippable. Softmax output: keep, bank, mail, sell, trash.
 - Trained when asked for, from the history of all characters, a few examples per
-  frame. Nothing is saved.
+  frame. Nothing is saved. Until the next login or `/reload` the trained model is used
+  again, unless more than 2% of the entries have been added or removed since.
 - Labels are not balanced: in tests with the first 424 entries balancing made every
   result worse.
 
@@ -350,8 +351,14 @@ the minimap). Tabs:
   a switch between character and account, and a tooltip with what a rule matches.
 - "Group rule": conditions from dropdowns and fields, with a preview of the matching
   items before the rule is added.
-- "Suggestions": looks at the bags when it is opened and shows the summary below the list.
-  A suggestion only fills the form.
+- "Suggestions": the list, and the summary below it. A suggestion only fills the form.
+  - It looks at the bags again only if their contents have changed: which items, and how
+    many of each. Moving and sorting is no change. While the tab is shown this happens by
+    itself, otherwise when it is opened.
+  - When it is opened, a changed rule and a rejection count as well. While it is shown they
+    do not, so that a rejection can be undone.
+  - "Check my bags" and "also guess" always look.
+  - If something changes while the model is learning, it looks again right after.
 
 The window and the slash commands make rules in the same way: what one of them refuses,
 the other refuses as well, with the same reason. The window says "Rule saved." only if

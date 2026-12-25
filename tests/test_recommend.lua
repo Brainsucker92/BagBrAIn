@@ -162,6 +162,15 @@ parts(60, 0); record(ns.char.history, 60, 13, "bank", nil, PARTS) -- the model l
 Sim.put(0, 1, 14); Sim.put(0, 2, 12); recommend("guess")
 check("ink into the bank", table.concat(Sim.messages, "\n"):match("Blue Ink[^\n]*bank") ~= nil, true); check("a pipe in the mail", table.concat(Sim.messages, "\n"):match("Pipe[^\n]*mail to Engineer") ~= nil, true)
 
+-- what the model has learned is used again
+mailed("Kate", 60); local learned, new = 0, ns.Brain.new
+ns.Brain.new = function(...) learned = learned + 1; return new(...) end
+check("same guess", ask(true).to, "Kate"); check("not learned again", learned, 0)
+Sim.put(0, 2, 1); UseContainerItem(0, 2); check("one more entry", #ns.char.history, 61); ask(true); check("changes little", learned, 0)
+Sim.put(0, 3, 2); Sim.put(0, 4, 5); UseContainerItem(0, 3); UseContainerItem(0, 4); ask(true); check("many do", learned, 1)
+ask(true); check("only once", learned, 1)
+SlashCmdList.BAGBRAIN("history delete yes"); ask(true); check("deleted: forgotten", learned, 2)
+
 setup() -- too little history for the model
 record(ns.char.history, 40, 1, "bank"); Sim.put(0, 1, 3); recommend("g"); check("too few", said("40 of 50 entries"), true)
 

@@ -15,8 +15,9 @@ local TOGETHER = 600 -- the same again within this time counts as once, such as 
 local SURE = 0.7    -- how sure the model has to be
 local EXAMPLES = 50 -- entries it needs to say anything
 local PER_FRAME = 100 -- examples learned in one frame
+local RELEARN = 0.02 -- learn again once so large a part of the examples has changed
 
-local job -- { model, everyone, lines, items, counts, report } while the model is learning
+local job -- { model, everyone, lines, items, counts, note, report } while the model is learning
 local frame = CreateFrame("Frame")
 frame:Hide()
 
@@ -215,10 +216,21 @@ local function finish()
 		end
 	end
 	local text = summary(done.lines, done.counts)
+	if done.note then text = text .. " " .. done.note end
 	if done.report then return done.report(done.lines, text) end
 	for _, found in ipairs(done.lines) do ns.print("%s", found.line) end
 	ns.print("%s", text)
 	if #done.lines > 0 then ns.print("These are only suggestions, nothing was moved.") end
+end
+
+-- Learning takes many seconds, and a few more examples hardly change the model. So the last
+-- one is used again as long as possible.
+local learned -- { model, changes }: History.changes when it was made
+local function modelFrom(all)
+	if not learned or History.changes - learned.changes > RELEARN * #all then
+		learned = { model = Brain.new(all), changes = History.changes }
+	end
+	return learned.model
 end
 
 frame:SetScript("OnUpdate", function()
@@ -252,8 +264,8 @@ function Recommend.start(guess, report)
 	end)
 	for id in pairs(ruled) do if not judged[id] then add(counts, "rule") end end
 	job = { everyone = everyone, lines = lines, items = items, counts = counts, report = report }
-	if guess and #all < EXAMPLES then ns.print("Too little recorded for guesses: %d of %d entries.", #all, EXAMPLES) end
-	if guess and anyNew and #all >= EXAMPLES then job.model = Brain.new(all) end
+	if guess and #all < EXAMPLES then job.note = ("Too little recorded for guesses: %d of %d entries."):format(#all, EXAMPLES) end
+	if guess and anyNew and #all >= EXAMPLES then job.model = modelFrom(all) end
 	frame:Show()
 end
 

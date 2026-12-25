@@ -78,30 +78,61 @@ Sim.click(use.use); check("only fills the form", #ns.char.rules, 0)
 ns.UI.add(); check("then adds", rule().to, "Kate")
 
 -- the tab looks by itself, and says why there is nothing
-local function status() for _, text in ipairs({ "No recommendations for 1 item: 1 new.", "Thinking...", "1 recommendation for 1 item." }) do if Sim.shows(text) then return text end end end
-local function wait() assert(Sim.run(function() return not ns.Recommend.active() end, 10)) end
-setup(); ns.UI.show("suggestions"); check("starts by itself", ns.Recommend.active(), true); wait()
+local function status() for _, text in ipairs({ "No recommendations for 1 item: 1 new.", "No recommendations for 2 items: 2 new.", "Thinking...", "1 recommendation for 1 item." }) do if Sim.shows(text) then return text end end end
+local function wait() assert(Sim.run(function() return not ns.Recommend.active() end, 60)) end
+local function pass(seconds) local stop = Sim.now + seconds; Sim.run(function() return Sim.now >= stop end) end
+local looks
+local function open(history) -- opens the tab and counts how often it looks at the bags
+	setup(); looks = 0
+	for _, e in ipairs(history or {}) do table.insert(ns.char.history, e) end
+	local start = ns.Recommend.start
+	ns.Recommend.start = function(...) looks = looks + 1; return start(...) end
+	ns.UI.show("suggestions")
+end
+local function put(slot, id, count) Sim.put(0, slot, id, count); Sim.fire("BAG_UPDATE", 0) end
+local function reopen() ns.UI.show("rules"); ns.UI.show("suggestions"); wait() end
+open(); check("starts by itself", ns.Recommend.active(), true); wait()
 check("says why not", status(), "No recommendations for 1 item: 1 new.")
-table.insert(ns.char.history, { id = 1, label = "mail", to = "Kate", time = 1, count = 1, f = { v = 1 } })
-ns.UI.show("rules"); ns.UI.show("suggestions"); wait(); check("looks again", status(), "1 recommendation for 1 item.")
-Sim.messages = {}; ns.UI.show("suggestions"); ns.UI.show("suggestions"); check("twice is fine", #Sim.messages, 0)
-ns.UI.show("rules"); wait(); check("does not speak on another tab", status(), nil)
-setup(); ns.UI.show("suggestions"); wait(); BagBrAInGuess:SetChecked(true); BagBrAInGuess.scripts.OnClick(BagBrAInGuess)
-check("guess looks again", ns.Recommend.active(), true); wait()
-setup(); SlashCmdList.BAGBRAIN("rec"); ns.UI.show("suggestions"); check("waits for the command", Sim.shows("Busy with /bb recommend"), true); wait()
-ns.UI.check(); wait(); check("then looks", status(), "No recommendations for 1 item: 1 new.")
+
+-- but only if something has changed
+reopen(); pass(2); check("same bags", looks, 1); check("still says it", status(), "No recommendations for 1 item: 1 new.")
+PickupContainerItem(0, 1); PickupContainerItem(0, 5); pass(2); check("moved within the bags", Sim.get(0, 5), 1); check("is no change", looks, 1)
+put(2, 1, 3); pass(2); check("more of an item", looks, 2)
+put(3, 2, 1); pass(2); check("another item", looks, 3); check("the new result", status(), "No recommendations for 2 items: 2 new.")
+put(3); put(4, 2, 1); pass(2); check("changed and back", looks, 3)
+ns.UI.show("rules"); put(4); pass(2); check("not while another tab is shown", looks, 3); check("nor speaks there", status(), nil)
+ns.UI.show("suggestions"); wait(); check("but after that", looks, 4); check("one item left", status(), "No recommendations for 1 item: 1 new.")
+SlashCmdList.BAGBRAIN("b d cloth always"); reopen(); check("a new rule", looks, 5); reopen(); check("once", looks, 5)
+ns.UI.check(); wait(); check("the button always looks", looks, 6)
+BagBrAInGuess:SetChecked(true); BagBrAInGuess.scripts.OnClick(BagBrAInGuess); wait(); check("guess looks again", looks, 7)
+check("too few for guesses", Sim.shows("Too little recorded for guesses: 0 of 50 entries."), true)
+Sim.messages = {}; ns.UI.check(); ns.UI.check(); check("twice is fine", #Sim.messages, 0); wait()
+
+setup(); SlashCmdList.BAGBRAIN("rec"); ns.UI.show("suggestions"); check("waits for the command", status(), "Thinking..."); pass(2)
+check("then looks", status(), "No recommendations for 1 item: 1 new.")
+
+-- a guess takes long: what changes in the meantime counts
+local function sold(n) -- n sales of swords, and once cloth into the bank
+	local list = { { id = 1, label = "bank", time = 1, count = 1, f = { v = 1, quality = 1, type = "Trade Goods", subtype = "Cloth", equip = "", bind = "none", level = 1, required = 0, charLevel = 80, price = 5, stack = 20, owned = 1, usable = true } } }
+	for i = 1, n do list[i + 1] = { id = 99, label = "sell", time = i * 3600, count = 1, f = list[1].f } end
+	return list
+end
+local row
+local function findRow() row = nil; for _, f in ipairs(Sim.frames()) do if f.reject and f:IsShown() then row = f end end return row end
+open(sold(400)); wait(); put(2, 2, 1); BagBrAInGuess:SetChecked(true); BagBrAInGuess.scripts.OnClick(BagBrAInGuess); Sim.step()
+check("still learning", ns.Recommend.active(), true); check("the list stays", findRow() ~= nil, true)
+Sim.click(row.reject); put(2); wait(); check("rejected in the meantime: gone", findRow(), nil); check("up to date", Sim.shows("No recommendations for 1 item: 1 rejected."), true)
 
 -- rejecting a suggestion
-setup(); table.insert(ns.char.history, { id = 1, label = "bank", time = 1, count = 1, f = { v = 1 } })
-ns.UI.show("suggestions"); wait()
-local row
-for _, f in ipairs(Sim.frames()) do if f.reject and f:IsShown() then row = f end end
+open({ { id = 1, label = "bank", time = 1, count = 1, f = { v = 1 } } }); wait(); findRow()
 check("reject", row.reject:GetText(), "Reject")
 Sim.click(row.reject); check("saved", #ns.char.rejected, 1); check("stays in its place", row:IsShown(), 1); check("says so", row.text:GetText():find("^Rejected: ") ~= nil, true)
 check("cannot be used", row.use:IsShown(), nil); check("undo", row.reject:GetText(), "Undo"); check("no rule", #ns.char.rules, 0)
 Sim.click(row.reject); check("undone", #ns.char.rejected, 0); check("can be used again", row.use:IsShown(), 1); check("as before", row.text:GetText():find("Rejected") == nil, true)
 row.reject.scripts.OnEnter(row.reject); check("explains", #GameTooltip.lines > 0, true)
-Sim.click(row.reject); ns.UI.show("suggestions"); check("empty while looking", row:IsShown(), nil); wait(); check("gone", row:IsShown(), nil)
+reopen(); check("undone: no change", looks, 1)
+Sim.click(row.reject); Sim.fire("BAG_UPDATE", 0); pass(2); check("does not disappear by itself", row:IsShown(), 1)
+reopen(); check("looks again", looks, 2); check("gone", row:IsShown(), nil)
 
 -- the minimap button
 setup(); ns.UI.toggle()

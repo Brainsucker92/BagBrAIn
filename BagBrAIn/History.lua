@@ -33,11 +33,13 @@ local function describe(info, bag, slot)
 end
 
 History.describe = describe
+History.changes = 0 -- how many entries have been added or removed since login
 
 local function add(id, label, count, features, to)
 	if not ns.char.recording then return end
 	local entry = { id = id, label = label, count = count, to = to, time = time(), f = features }
 	table.insert(ns.char.history, entry)
+	History.changes = History.changes + 1
 	while #ns.char.history > LIMIT do table.remove(ns.char.history, 1) end
 	return entry
 end
@@ -58,6 +60,7 @@ end
 function History.unreject(rejection) remove(ns.char.rejected, rejection) end
 
 function History.clear()
+	History.changes = History.changes + #ns.char.history
 	wipe(ns.char.history)
 	wipe(ns.char.carried)
 	wipe(ns.char.rejected)
@@ -136,7 +139,10 @@ hook("BuybackItem", function(index)
 	local _, _, _, count = GetBuybackItemInfo(index)
 	for i = #sales, 1, -1 do
 		if sales[i].id == id and sales[i].count == count then
-			if sales[i].entry then remove(ns.char.history, sales[i].entry) end
+			if sales[i].entry then
+				remove(ns.char.history, sales[i].entry)
+				History.changes = History.changes + 1
+			end
 			table.remove(sales, i)
 			return
 		end
