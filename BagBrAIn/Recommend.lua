@@ -46,6 +46,13 @@ end
 
 local function ownRecord() return collect(newRecord(), ns.char.history, ns.char.rejected) end
 
+-- The profession bags an item fits into, as a bit mask: 0 for none, nil if the client does
+-- not know the item. Not part of the recorded features, so older entries have it as well.
+local function familyOf(e)
+	if e.f.equip == "INVTYPE_BAG" or e.f.equip == "INVTYPE_QUIVER" then return 0 end -- it would say what they hold
+	return GetItemFamily(e.id)
+end
+
 -- The record of the account, from the entries with the current features, and all of these
 -- entries as examples for the model.
 local function accountRecord()
@@ -55,7 +62,7 @@ local function accountRecord()
 		for _, e in ipairs(char.history or {}) do
 			if e.f and e.f.v == History.FEATURES then
 				table.insert(entries, e)
-				table.insert(all, e)
+				table.insert(all, { label = e.label, f = e.f, family = familyOf(e) })
 			end
 		end
 		collect(record, entries, char.rejected)
@@ -110,11 +117,17 @@ local function byHistory(own, everyone, id)
 	return nil, select(2, tally(everyone, id)) > 0 and "unclear" or "new"
 end
 
+-- The type alone is too coarse: ink and engineering parts are both "Parts". Items for
+-- different professions are never similar.
+local function sameProfession(a, b)
+	return not a or not b or a == 0 or b == 0 or bit.band(a, b) ~= 0
+end
+
 local function similar(everyone, info, label)
 	for _, fields in ipairs({ { "type", "subtype" }, { "type" } }) do
 		local found = {}
 		for _, e in ipairs(everyone.times) do
-			local same = e.label == label
+			local same = e.label == label and sameProfession(familyOf(e), info.family)
 			for _, field in ipairs(fields) do same = same and e.f[field] == info[field] end
 			if same then table.insert(found, e) end
 		end
@@ -184,7 +197,7 @@ local function finish()
 	for _, item in ipairs(done.items) do
 		local found
 		if done.model and item.reason == "new" then
-			local label, sure = done.model.predict(History.describe(item.info, item.bag, item.slot))
+			local label, sure = done.model.predict(History.describe(item.info, item.bag, item.slot), item.info.family)
 			if sure >= SURE then
 				local action, reason = byModel(done.everyone, item.info, label)
 				if done.everyone.rejected[keyOf(item.info.id, action)] then

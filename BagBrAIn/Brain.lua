@@ -14,11 +14,19 @@ local EPOCHS = 60
 local RATE = 0.03
 local DECAY = 0.001 -- keeps the weights small, so that few examples do not convince too much
 
--- The inputs of one item. types: item type -> position, from the examples.
-local function inputs(f, types, count)
+-- The kinds of an item: its type, and with it the profession bags it fits into, because the
+-- type does not tell ink from engineering parts. family is nil if it is not known.
+local function kinds(f, family)
+	return f.type, family and family ~= 0 and f.type .. " " .. family or nil
+end
+
+-- The inputs of one item. types: kind of item -> position, from the examples.
+local function inputs(f, family, types, count)
 	local v = {}
 	for i = 1, count do v[i] = 0 end
-	if types[f.type] then v[types[f.type]] = 1 end
+	local kind, special = kinds(f, family)
+	if types[kind] then v[types[kind]] = 1 end
+	if special and types[special] then v[types[special]] = 1 end
 	for _, bind in ipairs(BINDS) do v[#v + 1] = f.bind == bind and 1 or 0 end
 	v[#v + 1] = f.quality / 7
 	v[#v + 1] = f.level / 80
@@ -51,17 +59,19 @@ local function probabilities(weights, v)
 	return p
 end
 
--- examples: list of { label, f }. Returns a model that has to be trained with step().
+-- examples: list of { label, f, family }. Returns a model that has to be trained with step().
 function Brain.new(examples)
 	local types, typeCount = {}, 0
 	for _, e in ipairs(examples) do
-		if not types[e.f.type] then
-			typeCount = typeCount + 1
-			types[e.f.type] = typeCount
+		for _, kind in ipairs({ kinds(e.f, e.family) }) do
+			if not types[kind] then
+				typeCount = typeCount + 1
+				types[kind] = typeCount
+			end
 		end
 	end
 	local data = {}
-	for i, e in ipairs(examples) do data[i] = { v = inputs(e.f, types, typeCount), k = INDEX[e.label] } end
+	for i, e in ipairs(examples) do data[i] = { v = inputs(e.f, e.family, types, typeCount), k = INDEX[e.label] } end
 	local weights = {}
 	for k = 1, #Brain.LABELS do
 		weights[k] = {}
@@ -86,8 +96,8 @@ function Brain.new(examples)
 	end
 
 	-- Returns the most likely label and how sure the model is (0..1).
-	function model.predict(f)
-		local p = probabilities(weights, inputs(f, types, typeCount))
+	function model.predict(f, family)
+		local p = probabilities(weights, inputs(f, family, types, typeCount))
 		local best = 1
 		for k = 2, #p do if p[k] > p[best] then best = k end end
 		return Brain.LABELS[best], p[best]

@@ -254,7 +254,10 @@ is something to do. It never moves anything.
 - Mailing an item to different characters counts as different actions, so the numbers
   are those of the named recipient.
 - If the model says "mail", the recipient is who got most of the items of the same
-  subtype, else type.
+  subtype, else type. Items for different professions do not count as similar: ink and
+  engineering parts are both "Parts", but fit into different profession bags
+  (`GetItemFamily`). An item for no profession, or unknown to the client, is compared as
+  if there were no professions.
 - If the recipient is the current character, the item has arrived: say nothing, and do
   not look for someone else.
 - If "trash" is predicted for an item with a vendor price, recommend selling. The reason
@@ -280,7 +283,8 @@ is something to do. It never moves anything.
 
 ### Model
 
-- A linear model (a network without a hidden layer): item type, bind type, quality,
+- A linear model (a network without a hidden layer): item type, item type together with
+  the profession bags it fits into, bind type, quality,
   item level and required level relative to the character, price, stack size,
   number owned, usable, equippable. Softmax output: keep, bank, mail, sell, trash.
 - Trained when asked for, from the history of all characters, a few examples per
@@ -317,6 +321,18 @@ The finished code in the simulator, the model with four random seeds:
 | history | 13 of 22 |
 | guess, items never handled | 43 of 156 |
 | guess, items with an unclear history | 4 of 34 |
+
+With the profession bags (1847 entries, four random seeds, items never handled, bag types
+from a list instead of the client; not comparable with the numbers above):
+
+| Variant | Right |
+|---|---|
+| without profession bags | 58 of 169 |
+| only for the similar items | 58 of 166 |
+| for the similar items and the model, as now | 63 of 185 |
+
+So the share of right guesses stays about a third. The gain is that ink is no longer
+recommended to the character who gets engineering parts.
 
 - What is carried for a week therefore stays an example for "keep", and the model is not
   asked about items with an unclear history.

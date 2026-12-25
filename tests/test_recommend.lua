@@ -139,6 +139,29 @@ setup(); Sim.put(0, 1, 1); record(ns.char.history, 1, 1, "bank"); SlashCmdList.B
 mailed("Kate", 60); ns.Recommend.reject((ask(true))); check("a guess", select(2, ask(true)), "No recommendations for 1 item: 1 rejected.")
 check("not asked for a guess", select(2, ask()), "No recommendations for 1 item: 1 new.")
 
+-- Ink and engineering parts have the same type; only the profession bags tell them apart.
+-- Bolt and Pipe are for engineering, Red, Blue and Green Ink for inscription, Gear for neither.
+local PARTS = { stack = 20, price = 5, type = "Trade Goods", subtype = "Parts" }
+local function parts(engineering, ink)
+	setup()
+	for id, item in pairs({ [11] = { "Bolt", 128 }, [12] = { "Pipe", 128 }, [13] = { "Red Ink", 16 }, [14] = { "Blue Ink", 16 }, [15] = { "Green Ink", 16 }, [16] = { "Gear", 0 } }) do
+		local d = { name = item[1], family = item[2] }
+		for k, v in pairs(PARTS) do d[k] = v end
+		Sim.defineItem(id, d)
+	end
+	record(other(), engineering, 11, "mail", "Engineer", PARTS); record(ns.db.chars["Bob-Realm"].history, ink, 13, "mail", "Scribe", PARTS)
+end
+parts(60, 8); Sim.put(0, 1, 14); recommend("guess"); check("ink to the scribe", said("Parts was mailed to Scribe 8 times"), true)
+parts(8, 60); Sim.put(0, 1, 12); recommend("guess"); check("parts to the engineer", said("Parts was mailed to Engineer 8 times"), true)
+parts(60, 0); Sim.put(0, 1, 14); recommend("guess"); check("ink not to the engineer", said("mail to"), false)
+parts(60, 8); Sim.put(0, 1, 16); recommend("guess"); check("for no profession: as before", said("Parts was mailed to Engineer 60 times"), true)
+setup(); record(other(), 60, 99, "mail", "Kate", PARTS); Sim.defineItem(14, { name = "Blue Ink", family = 16, stack = 20, price = 5, type = "Trade Goods", subtype = "Parts" })
+Sim.put(0, 1, 14); recommend("guess"); check("unknown to the client: as before", said("Parts was mailed to Kate 60 times"), true)
+
+parts(60, 0); record(ns.char.history, 60, 13, "bank", nil, PARTS) -- the model learns it, too
+Sim.put(0, 1, 14); Sim.put(0, 2, 12); recommend("guess")
+check("ink into the bank", table.concat(Sim.messages, "\n"):match("Blue Ink[^\n]*bank") ~= nil, true); check("a pipe in the mail", table.concat(Sim.messages, "\n"):match("Pipe[^\n]*mail to Engineer") ~= nil, true)
+
 setup() -- too little history for the model
 record(ns.char.history, 40, 1, "bank"); Sim.put(0, 1, 3); recommend("g"); check("too few", said("40 of 50 entries"), true)
 
