@@ -367,11 +367,11 @@ the minimap). Tabs:
   - If something changes while the model is learning, it looks again right after. The same
     goes for `/bb recommend`.
 
-The window and the slash commands make rules in the same way: what one of them refuses,
-the other refuses as well, with the same reason. The window says "Rule saved." only if
-there is a new rule. Otherwise it says why there is none and keeps what was entered. A
-"never" rule made in the window goes to the front of its group. The window keeps its
-position.
+The window and the slash commands make rules in the same way, for single items and for
+groups: what one of them refuses, the other refuses as well, with the same reason. The
+window says "Rule saved." only if there is a new rule. Otherwise it says why there is none
+and keeps what was entered. A "never" rule made in the window goes to the front of its
+group. The window keeps its position.
 
 ## Updates
 

@@ -215,6 +215,9 @@ pick(BagBrAInGroupType, "Armor"); check("subtype reset", BagBrAInGroupSubtype.va
 group(); pick(BagBrAInGroupQuality, "Common (white)"); pick(BagBrAInGroupCompare, "or lower")
 type_("GroupName", "silk"); type_("GroupMinPrice", "2s 50c"); type_("GroupMaxLevel", "80")
 preview(); check("all conditions", matched(), 1); addGroup(); check("four", #rule().conditions, 4)
+group(); for name, text in pairs({ MinPrice = "2s", MaxPrice = "3s", MinLevel = "1", MaxLevel = "80", Name = "silk" }) do type_("Group" .. name, text) end; addGroup()
+local made = {}; for i, c in ipairs(rule().conditions) do made[i] = table.concat(c) end
+check("from and to", table.concat(made, " "), "name=silk level>=1 level<=80 price>=200 price<=300"); preview(); check("in between", matched(), 1); type_("GroupMaxPrice", "x"); preview(); check("says what is wrong", Sim.shows("Cannot read the value of price."), true)
 group(); pick(BagBrAInGroupAction, "Mail to"); type_("GroupName", "silk"); addGroup(); check("needs recipient", #ns.char.rules, 0)
 type_("GroupTo", "Bob"); BagBrAInGroupAccount:SetChecked(true); addGroup(); check("account mail", ns.db.rules[1].to, "Bob")
 group(); pick(BagBrAInGroupAction, "Stock in bags"); type_("GroupName", "silk"); addGroup(); check("needs number", #ns.char.rules, 0)

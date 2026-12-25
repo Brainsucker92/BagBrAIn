@@ -49,10 +49,39 @@ BagBrAInTo:SetText("Selm"); ns.UI.add(); check("item kept, now saved", ns.char.r
 -- the name is completed for groups as well, and "never" goes first
 setup(); SlashCmdList.BAGBRAIN("rule add mail sellb quality=white"); check("completed", ns.char.rules[1].to, "Sellbert")
 SlashCmdList.BAGBRAIN("rule add mail sel quality=grey"); check("unclear", #ns.char.rules, 1); check("asks", said("Which one do you mean: Sellbert, Selma?"), true)
-Request.add((ns.Rules.parse("never quality=white")), nil, true); check("first", ns.char.rules[1].action, "never")
+local never = Request.read("never quality=white"); never.first = true; Request.save(never); check("first", ns.char.rules[1].action, "never")
+
+-- groups: the text, the fields of the tab and the form for one item are refused with the same words
+local ANY = { { "quality", "=", 1 } }
+local function group(want, words, fields)
+	setup(); fields.conditions = fields.conditions or ANY; local rule, problem = Request.rule(fields); check("fields: " .. want, rule and ns.Rules.text(rule) or problem, want); check("only looks", #ns.char.rules, 0)
+	local request, unread = Request.read(words); rule, problem = nil, unread; if request then rule, problem = Request.rule(request) end; check("text: " .. want, rule and ns.Rules.text(rule) or problem, want)
+end
+group("bank keep 3 quality=white", "bank keep 3 quality=white", { action = "bank", keep = 3 }); group("guild tab 1 quality=white", "guild quality=white", { action = "guild" }); group("stock 5 quality=white", "stock 5 quality=white", { action = "stock", amount = 5 })
+group("mail Sellbert keep 2 quality=white", "mail sellb keep 2 quality=white", { action = "mail", to = "sellb", keep = 2 }); group("fetch 5 tab 2 quality=white", "fetch 5 tab 2 quality=white", { action = "fetch", amount = 5, tab = 2 }); group("keep quality=white", "keep quality=white", { action = "keep" })
+group("Enter the name of the recipient.", "mail quality=white", { action = "mail" }); group("Which one do you mean: Sellbert, Selma?", "mail sel quality=white", { action = "mail", to = "sel" }); group("Enter the number.", "stock quality=white", { action = "stock" })
+group("The number must be at least 1.", "reserve 0 quality=white", { action = "reserve", amount = 0 }); group("There is no tab 0.", "guild tab 0 quality=white", { action = "guild", tab = 0 }); group("Choose at least one condition.", "bank", { action = "bank", conditions = {} })
+group("Choose at least one condition.", "mail Bob", { action = "mail", to = "Bob", conditions = {} }); group("Only single items can be sold, use /bb vendor sell <item link>.", "sell quality=white", { action = "sell" })
+refuses("Enter the name of the recipient.", { what = "mail" }); refuses("There is no tab 0.", { what = "guild deposit", tab = 0 }); refuses("Enter the number.", { what = "bank reserve" })
+setup(); check("cannot be read", select(2, Request.read("bank colour=red")), "Cannot read 'colour=red'."); check("cannot be compared", select(2, Request.read("bank type<Armor")), "type cannot be used with <."); check("no such value", select(2, Request.read("bank quality=shiny")), "Cannot read the value of quality.")
+SlashCmdList.BAGBRAIN("rule add mail quality=white"); check("told", said("Rule not added: Enter the name of the recipient."), true)
+setup(); Request.save({ action = "bank", conditions = ANY, account = true }); check("for the account", #ns.db.rules, 1)
+
+-- without a tab: the open one for an item, always the first one for a group
+setup(); Sim.setGuildTab(1, { canDeposit = true, remaining = -1 }); Sim.setGuildTab(2, { canDeposit = true, remaining = -1 }); Sim.guildTab = 2; Sim.openGuildBank()
+check("item: open tab", Request.rule({ what = "guild deposit", id = 1 }).tab, 2); check("group: first tab", Request.rule({ action = "guild", conditions = ANY }).tab, 1); Sim.closeGuildBank()
+
+-- every kind knows where its item is: withdrawing looks there first, everything else in the bags
+Sim.defineItem(3, { name = "Fel Cloth", stack = 20 }); Sim.defineItem(4, { name = "Fel Bar", stack = 20 })
+for words, want in pairs({ ["bank stock fel 5"] = 3, ["bank reserve fel 5"] = 3, ["bank deposit fel"] = 3, ["bank withdraw fel 5"] = 4 }) do
+	setup(); Sim.defineItem(3, { name = "Fel Cloth", stack = 20 }); Sim.defineItem(4, { name = "Fel Bar", stack = 20 })
+	Sim.put(0, 2, 3); Sim.put(-1, 1, 4); local stop = Sim.now + 3; Sim.openBank(); Sim.run(function() return Sim.now >= stop end); Sim.closeBank()
+	SlashCmdList.BAGBRAIN(words); check(words, ns.char.rules[1].conditions[1][3], want)
+end
 
 -- commands say why
-for words, why in pairs({ ["bank withdraw " .. link(1)] = "Enter the number", ["bank deposit " .. link(1) .. " tab 2"] = "only be used for the guild bank", ["guild deposit " .. link(1) .. " tab 0"] = "no tab 0" }) do
+for words, why in pairs({ ["bank withdraw " .. link(1)] = "Enter the number", ["bank deposit " .. link(1) .. " tab 2"] = "only be used for the guild bank", ["guild deposit " .. link(1) .. " tab 0"] = "no tab 0",
+	["mail " .. link(1)] = "Enter the name of the recipient", ["mail 5 " .. link(1)] = "Enter the name of the recipient", ["mail Bob2 " .. link(1)] = "Enter the name of the recipient" }) do
 	setup(); SlashCmdList.BAGBRAIN(words); check(words, Sim.messages[#Sim.messages]:find(why, 1, true) ~= nil, true); check("not saved", #ns.char.rules, 0)
 end
 

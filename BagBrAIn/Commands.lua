@@ -99,10 +99,12 @@ local ruleCommands = {
 	end,
 	add = function(text)
 		local account = text:match("^%a+") and text:match("^%a+"):lower() == "account"
-		local rule, problem = Rules.parse(account and text:match("^%a+%s*(.*)$") or text)
-		if not rule then return ns.print("Rule not added: %s.", problem) end
+		local wanted, problem = Request.read(account and text:match("^%a+%s*(.*)$") or text)
 		local saved
-		saved, problem = Request.add(rule, account)
+		if wanted then
+			wanted.account = account
+			saved, problem = Request.save(wanted)
+		end
 		if not saved then return ns.print("Rule not added: %s", problem) end
 		report(saved)
 	end,
@@ -185,8 +187,8 @@ end
 
 -- Lets a command accept the name of an item or "mo" (mouseover) instead of a link.
 -- The first word is never meant: it is one of the verbs or, without verbs, the
--- recipient, who may be called Mo. places: verb -> where to look first.
-local function withNames(command, verbs, places, exact)
+-- recipient, who may be called Mo.
+local function withNames(command, place, verbs)
 	return function(text)
 		local first, rest = text:match("^(%S*)(.*)$")
 		local verb = verbs and complete(verbs, first)
@@ -198,7 +200,8 @@ local function withNames(command, verbs, places, exact)
 			link = hoveredLink()
 			if not link then return ns.print("There is no item under the mouse.") end
 		else
-			link = ns.Names.find(name, places and places[verb] or "bags", exact)
+			local kind = Request.kind(verb and place .. " " .. verb or place)
+			link = ns.Names.find(name, kind.from, kind.exact)
 		end
 		if link then command(first .. " " .. link .. " " .. options) end
 	end
@@ -273,8 +276,8 @@ local function placeCommand(place, verbs)
 end
 
 local function mailCommand(text)
-	local to, rest = text:match("^([^%s%d|=<>~]+)%s*(.*)$")
-	request("mail", "mail", to and read(rest), to)
+	local to, rest = text:match("^([^%s|]*)%s*(.*)$") -- a link can follow without a space
+	request("mail", "mail", read(rest), to)
 end
 
 local commands = {
@@ -282,10 +285,10 @@ local commands = {
 	stop = function() if not ns.Turn.stop() then ns.print("Not sorting.") end end,
 	recommend = function(text) ns.Recommend.start(complete({ "guess" }, text) == "guess") end,
 	split = function(text) ns.Split.command(text) end,
-	bank = withNames(placeCommand("bank", BANK_VERBS), BANK_VERBS, { withdraw = "bank", stock = "bank", reserve = "bank" }),
-	guild = withNames(placeCommand("guild", GUILD_VERBS), GUILD_VERBS, { withdraw = "guild" }),
-	vendor = withNames(placeCommand("vendor", VENDOR_VERBS), VENDOR_VERBS, nil, true), -- selling needs the full name
-	mail = withNames(mailCommand),
+	bank = withNames(placeCommand("bank", BANK_VERBS), "bank", BANK_VERBS),
+	guild = withNames(placeCommand("guild", GUILD_VERBS), "guild", GUILD_VERBS),
+	vendor = withNames(placeCommand("vendor", VENDOR_VERBS), "vendor", VENDOR_VERBS),
+	mail = withNames(mailCommand, "mail"),
 	button = function() ns.toggleButton() end,
 	rule = function(text)
 		local name, rest = text:match("^(%S*)%s*(.-)%s*$")

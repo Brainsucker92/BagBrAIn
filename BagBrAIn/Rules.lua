@@ -192,8 +192,9 @@ function Rules.sharing(info, bag, slot)
 	return rules
 end
 
--- text to rule --------------------------------------------------------------
+-- conditions as text --------------------------------------------------------
 local function parsePrice(text)
+	text = text:gsub("%s", "")
 	local number = tonumber(text)
 	if number then return number end
 	local gold, silver, copper = text:match("(%d+)g"), text:match("(%d+)s"), text:match("(%d+)c")
@@ -211,62 +212,18 @@ local PARSERS = {
 }
 local NUMERIC = { quality = true, level = true, price = true }
 
--- Takes one value off the front of the text: an item link, "quoted" or a word.
-local function takeValue(text)
-	for _, pattern in ipairs({ "^(|c%x+|H.-|h.-|h|r)%s*(.*)$", "^(|H.-|h.-|h)%s*(.*)$", '^"([^"]*)"%s*(.*)$', "^(%S+)%s*(.*)$" }) do
-		local value, rest = text:match(pattern)
-		if value then return value, rest end
-	end
-end
+function Rules.isField(field) return PARSERS[field] ~= nil end
 
-local function actionNames()
-	local names = {}
-	for _, action in ipairs(Actions.list) do if not action.internal then table.insert(names, action.name) end end
-	return table.concat(names, ", ", 1, #names - 1) .. " or " .. names[#names]
-end
-
--- Example: keep 20 item=[Link]   bank quality<=green type=Armor level<100
--- Returns the rule, or nil and what is wrong.
-function Rules.parse(text)
-	local name, rest = text:match("^%s*(%a+)%s*(.*)$")
-	local action = name and Actions.get(name:lower())
-	if not action or action.internal then return nil, "the action must be " .. actionNames() end
-	local rule = { action = action.saved or action.name, conditions = {} }
-	if action.to then
-		rule.to, rest = rest:match("^([^%s=<>~]+)%s+(.*)$")
-		if not rule.to then return nil, action.name .. " needs a recipient" end
+-- Makes a condition out of what the player has written or chosen, such as "quality", "<=",
+-- "green". Returns it, or nil and what is wrong.
+function Rules.condition(field, op, text)
+	if field == "name" and op == "~" then op = "=" end
+	if op ~= "=" and not (NUMERIC[field] and (op == "<" or op == ">" or op == "<=" or op == ">=")) then
+		return nil, field .. " cannot be used with " .. op .. "."
 	end
-	if action.number then
-		local number, after = rest:match("^(%d+)%s+(.*)$")
-		if number then rule.keep, rest = tonumber(number), after end
-		if action.number == "needed" and not number then return nil, action.name .. " needs a number" end
-	end
-	if action.tab then
-		local tab, after = rest:match("^tab%s+(%d+)%s+(.*)$")
-		rule.tab, rest = tab and tonumber(tab) or action.defaultTab, after or rest
-		if rule.tab and rule.tab < 1 then return nil, "there is no tab 0" end
-	end
-	if action.allBut then
-		local number, after = rest:match("^keep%s+(%d+)%s+(.*)$")
-		if number then rule.keep, rest = tonumber(number), after end
-	end
-	while rest ~= "" do
-		local field, op, after = rest:match("^(%a+)%s*([<>=~]+)%s*(.*)$")
-		field = field and field:lower()
-		if not PARSERS[field or ""] then return nil, "cannot read '" .. rest .. "'" end
-		if field == "name" and op == "~" then op = "=" end
-		if op ~= "=" and not (NUMERIC[field] and (op == "<" or op == ">" or op == "<=" or op == ">=")) then
-			return nil, field .. " cannot be used with " .. op
-		end
-		local word, remaining = takeValue(after)
-		local value = word and word ~= "" and PARSERS[field](word)
-		if not value then return nil, "cannot read the value of " .. field end
-		table.insert(rule.conditions, { field, op, value })
-		rest = remaining
-	end
-	if #rule.conditions == 0 then return nil, "a rule needs at least one condition" end
-	if action.single and not (#rule.conditions == 1 and rule.conditions[1][1] == "item") then return nil, action.single end
-	return rule
+	local value = text ~= "" and PARSERS[field](text)
+	if not value then return nil, "Cannot read the value of " .. field .. "." end
+	return { field, op, value }
 end
 
 function Rules.text(rule)
@@ -290,14 +247,15 @@ function Rules.text(rule)
 end
 
 -- rules for single items ----------------------------------------------------
--- Puts a rule for one item first and removes the previous one for this item,
+-- Puts a rule for one item, its only condition, first and removes the previous one for this item,
 -- otherwise the new one would never be reached. Returns the removed rule.
 -- A rule with once replaces only another such rule: the permanent one behind it
 -- applies again when it is done. Rules of the other group (character or account) are
 -- not touched. Numbers for different recipients do not replace each other, and are
 -- served in the order they were given.
-function Rules.setForItem(rule, id, account)
+function Rules.setForItem(rule, account)
 	local removed
+	local id = rule.conditions[1][3]
 	local rules = groupOf(account)
 	local position = 1
 	for i = #rules, 1, -1 do
@@ -311,7 +269,6 @@ function Rules.setForItem(rule, id, account)
 			if position > i then position = position - 1 end
 		end
 	end
-	rule.conditions = { { "item", "=", id } }
 	table.insert(rules, position, rule)
 	return removed
 end

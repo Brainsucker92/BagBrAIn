@@ -176,7 +176,6 @@ end
 
 -- the items to choose from ---------------------------------------------------
 local SOURCES = { { "bags", "In my bags" }, { "bank", "In the bank" }, { "guild", "In the guild bank" } }
-local SOURCE_OF = { ["bank withdraw"] = "bank", ["guild withdraw"] = "guild" } -- action -> where its items are
 
 local function updatePicker()
 	local place, find = pickArea.source.value, BagBrAInPickFind:GetText():lower()
@@ -257,7 +256,7 @@ function UI.add()
 end
 
 local function select_(value)
-	if value ~= selected then setSource(SOURCE_OF[value] or "bags") end
+	if value ~= selected then setSource(Request.kind(value).from) end
 	selected = value
 	if form.menu.value ~= value then form.menu.set(value) end
 	showFields()
@@ -437,8 +436,6 @@ local function buildList(parent)
 end
 
 -- recommendations ------------------------------------------------------------
-local ACTION_FOR = { bank = "bank deposit", sell = "vendor sell", mail = "mail" }
-
 local function updateSuggestions()
 	for i, row in ipairs(suggestRows) do
 		local s = suggestions[i]
@@ -447,7 +444,7 @@ local function updateSuggestions()
 			row.suggestion = s
 			row.icon:SetTexture(GetItemIcon(s.id))
 			row.text:SetText((s.rejection and "Rejected: " or "") .. s.line)
-			setShown(row.use, ACTION_FOR[s.label] and not s.rejection)
+			setShown(row.use, Request.kindFor(s.label) and not s.rejection)
 			row.reject:SetText(s.rejection and "Undo" or "Reject")
 			row:Show()
 		else
@@ -461,7 +458,7 @@ local function use(s)
 	UI.show("rules")
 	showPicker(false)
 	setItem(s.id, s.link)
-	select_(ACTION_FOR[s.label])
+	select_(Request.kindFor(s.label).what)
 	fields.to:SetText(s.to or "")
 	say("Check the rule and press Add rule.")
 end

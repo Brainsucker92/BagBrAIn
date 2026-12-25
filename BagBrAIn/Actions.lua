@@ -44,7 +44,7 @@ Actions.list = {
 	{ name = "fetch", label = "Take from guild bank", place = "guild", tab = true, number = "needed", fills = true,
 		into = function(rule, carried) return rule.keep - carried end },
 	{ name = "sell", label = "Sell to vendor", place = "vendor", allBut = true, byStack = true, out = allBut,
-		single = "only single items can be sold, use /bb vendor sell <item link>", -- never all grey items or the like
+		single = "Only single items can be sold, use /bb vendor sell <item link>.", -- never all grey items or the like
 		refuses = function(info) if info.price <= 0 then return "vendors do not buy it" end end },
 	{ name = "mail", label = "Mail to", place = "mail", to = true, allBut = true, byStack = true, out = allBut, refuses = bound },
 }

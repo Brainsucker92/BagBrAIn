@@ -35,7 +35,8 @@ local function last() return history[#history] or {} end
 
 -- rules ---------------------------------------------------------------------
 setup()
-local function parse(text) local rule, problem = ns.Rules.parse(text); return rule and ns.Rules.text(rule) or problem end
+local function ruleOf(text) local request, problem = ns.Request.read(text); if not request then return nil, problem end return ns.Request.rule(request) end
+local function parse(text) local rule, problem = ruleOf(text); return rule and ns.Rules.text(rule) or problem end
 check("no rules at first", #ns.char.rules, 0)
 check("guild", parse("guild tab 2 keep 5 type=Cloth"), "guild tab 2 keep 5 type=cloth"); check("guild, first tab", parse("guild type=Cloth"), "guild tab 1 type=cloth")
 check("fetch", parse("fetch 20 tab 3 item=6"), "fetch 20 tab 3 item=" .. link(6)); check("mail, keep", parse("mail Bob keep 5 item=2"), "mail Bob keep 5 item=" .. link(2)); check("bank, keep", parse("bank keep 5 type=Cloth"), "bank keep 5 type=cloth")
@@ -45,13 +46,13 @@ check("mail", parse("mail Bankalt subtype=Cloth"), "mail Bankalt subtype=cloth")
 check("never", parse("never name~sword"), "never name=sword")
 for _, bad in ipairs({ "", "burn quality=grey", "sell quality=grey", "sell item=1 quality=grey", "fetch item=1", "guild tab 0 item=1", "bank", "mail type=Cloth", "bank colour=red", "bank quality=shiny", "bank type<Armor",
 	"bank price=1x", "bank bind=tight", 'bank name=""', "bank quality=grey nonsense", "bank level=" }) do
-	check("rejected: " .. bad, (ns.Rules.parse(bad)), nil)
+	check("rejected: " .. bad, (ruleOf(bad)), nil)
 end
 
 setup() -- each condition, first match wins
 Sim.put(0, 1, 3)
 local function found(text)
-	ns.char.rules = { (assert(ns.Rules.parse(text))) }
+	ns.char.rules = { (assert(ruleOf(text))) }
 	local info = ns.Items.read(0, 1)
 	return ns.Rules.find(info, 0, 1, {}) == 1
 end
@@ -83,7 +84,7 @@ local function sell(id, more) bb("vendor sell " .. link(id) .. " " .. (more or "
 
 setup() -- only items the player has named, greys are not sold as a group
 for slot = 1, 5 do Sim.put(0, slot, slot) end; visit(); check("nothing sold", Sim.stats.requests, 0); check("silent", #Sim.messages, 0)
-bb("rule add sell quality=grey"); check("no groups", said("only single items"), true); check("no rule", #ns.char.rules, 0)
+bb("rule add sell quality=grey"); check("no groups", said("Only single items"), true); check("no rule", #ns.char.rules, 0)
 
 setup() -- specified anywhere, sold at every visit
 Sim.put(0, 1, 1, 3); Sim.put(0, 2, 2, 7); Sim.put(0, 5, 1, 5); sell(1); check("rule", ns.Rules.text(ns.char.rules[1]), "sell item=" .. link(1)); check("nothing yet", Sim.stats.requests, 0)

@@ -2,17 +2,12 @@
 -- is being put together.
 local _, ns = ...
 ns.GroupUI = true -- nobody uses it, but Core.lua checks that this file is there
-local UI, Rules = ns.UI, ns.Rules
+local UI, Rules, Request = ns.UI, ns.Rules, ns.Request
 
 local ROWS = 7
 
--- value, label and what else the action needs, see Actions.lua
-local ACTIONS = {}
-for _, action in ipairs(ns.Actions.list) do
-	if not action.single and not action.internal then
-		table.insert(ACTIONS, { action.name, action.label, number = action.number == "needed", keep = action.allBut, tab = action.tab, to = action.to })
-	end
-end
+local ACTIONS = {} -- value and label for the menu
+for _, kind in ipairs(Request.groupKinds) do table.insert(ACTIONS, { kind.action, kind.label }) end
 local QUALITIES = { { "", "any" }, { "grey", "Poor (grey)" }, { "white", "Common (white)" }, { "green", "Uncommon (green)" },
 	{ "blue", "Rare (blue)" }, { "epic", "Epic (purple)" }, { "legendary", "Legendary" }, { "heirloom", "Heirloom" } }
 local COMPARE = { { "=", "exactly" }, { "<=", "or lower" }, { ">=", "or higher" } }
@@ -22,10 +17,6 @@ local BINDS = { { "", "any" }, { "none", "not bound" }, { "soulbound", "soulboun
 local pane, menus, boxes, account, header
 local rows = {}
 local changed = true -- the preview has to be made again
-
-local function actionOf(value)
-	for _, action in ipairs(ACTIONS) do if action[1] == value then return action end end
-end
 
 local function types()
 	local list = { { "", "any" } }
@@ -43,50 +34,41 @@ local function subtypes()
 	return list
 end
 
-local function text(name) return (boxes[name]:GetText():gsub('"', ""):match("^%s*(.-)%s*$")) end
+local function text(name) return boxes[name]:GetText():match("^%s*(.-)%s*$") end
 
--- Returns the words for Rules.parse, or nil and what is missing.
-local function compose()
-	local action = actionOf(menus.action.value)
-	local words = { action[1] }
-	if action.to then
-		local to = text("to")
-		if to == "" or to:find("[%s%d|=<>~]") then return nil, "Enter the name of the recipient." end
-		table.insert(words, to)
+-- Returns what has been entered as a request, or nil and what cannot be read.
+local function entered()
+	local action = menus.action.value
+	local used = Request.groupKind(action).fields
+	local function number(name) return used[name] and tonumber(text(name)) or nil end
+	local request = { action = action, conditions = {}, amount = number("amount"), keep = number("keep"), tab = number("tab"),
+		to = used.to and text("to") or nil, account = account:GetChecked() and true or false,
+		first = action == "never" } -- it only helps before all others that match
+	for _, condition in ipairs({
+		{ "type", "=", menus.type.value }, { "subtype", "=", menus.subtype.value },
+		{ "quality", menus.compare.value, menus.quality.value }, { "bind", "=", menus.bind.value },
+		{ "name", "=", text("name") }, { "level", ">=", text("minLevel") }, { "level", "<=", text("maxLevel") },
+		{ "price", ">=", text("minPrice") }, { "price", "<=", text("maxPrice") },
+	}) do
+		if condition[3] ~= "" then
+			local made, problem = Rules.condition(unpack(condition))
+			if not made then return nil, problem end
+			table.insert(request.conditions, made)
+		end
 	end
-	if action.number then
-		if text("number") == "" then return nil, "Enter the number." end
-		table.insert(words, text("number"))
-	end
-	if action.tab and text("tab") ~= "" then table.insert(words, "tab " .. text("tab")) end
-	if action.keep and text("keep") ~= "" then table.insert(words, "keep " .. text("keep")) end
-	local before = #words
-	local function add(condition) table.insert(words, condition) end
-	if menus.type.value ~= "" then add('type="' .. menus.type.value .. '"') end
-	if menus.subtype.value ~= "" then add('subtype="' .. menus.subtype.value .. '"') end
-	if menus.quality.value ~= "" then add("quality" .. menus.compare.value .. menus.quality.value) end
-	if menus.bind.value ~= "" then add("bind=" .. menus.bind.value) end
-	if text("name") ~= "" then add('name="' .. text("name") .. '"') end
-	if text("minLevel") ~= "" then add("level>=" .. text("minLevel")) end
-	if text("maxLevel") ~= "" then add("level<=" .. text("maxLevel")) end
-	for _, price in ipairs({ { "minPrice", ">=" }, { "maxPrice", "<=" } }) do
-		local value = text(price[1]):gsub("%s", "")
-		if value ~= "" then add("price" .. price[2] .. value) end
-	end
-	if #words == before then return nil, "Choose at least one condition." end
-	return table.concat(words, " ")
+	return request
 end
 
 local function preview()
 	changed = false
-	local words, problem = compose()
+	local request, problem = entered()
 	local rule
-	if words then rule, problem = Rules.parse(words) end
+	if request then rule, problem = Request.rule(request) end
 	local found = rule and Rules.matching(rule) or {}
 	if not rule then header:SetText(problem)
 	elseif #found > ROWS then header:SetText(("Matches in your bags now: %d, showing %d"):format(#found, ROWS))
 	else header:SetText("Matches in your bags now: " .. #found) end
-	local number = rule and Rules.nextNumber(account:GetChecked(), rule.action == "never")
+	local number = rule and Rules.nextNumber(request.account, request.first)
 	for i, row in ipairs(rows) do
 		local match = found[i]
 		if match then
@@ -104,18 +86,14 @@ local function preview()
 end
 
 local function showFields()
-	local action = actionOf(menus.action.value)
-	for name, used in pairs({ number = action.number, keep = action.keep, tab = action.tab, to = action.to }) do
-		UI.setShown(boxes[name], used)
-	end
+	local used = Request.groupKind(menus.action.value).fields
+	for _, name in ipairs({ "amount", "keep", "tab", "to" }) do UI.setShown(boxes[name], used[name]) end
 end
 
 local function add()
-	local words, problem = compose()
-	local rule, saved
-	if words then rule, problem = Rules.parse(words) end
-	-- "never" only helps before all others that match
-	if rule then saved, problem = ns.Request.add(rule, account:GetChecked(), rule.action == "never") end
+	local request, problem = entered()
+	local saved
+	if request then saved, problem = Request.save(request) end
 	if not saved then return UI.say(problem) end
 	ns.Commands.report(saved)
 	UI.say("Rule saved. It is in the list on the Rules tab.")
@@ -138,7 +116,7 @@ local function build(parent)
 		boxes[key]:SetScript("OnTextChanged", function() changed = true end)
 	end
 	menu("action", "Action", "Action", 120, 0, -16, function() return ACTIONS end, "never", function() showFields() end)
-	box("number", "Number", "Number", 50, 190, -18, true)
+	box("amount", "Number", "Number", 50, 190, -18, true)
 	box("keep", "Keep", "Keep", 50, 256, -18, true)
 	box("tab", "Tab", "Tab", 30, 322, -18, true)
 	box("to", "To", "Recipient", 140, 374, -18)

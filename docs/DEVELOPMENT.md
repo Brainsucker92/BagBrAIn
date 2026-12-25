@@ -26,7 +26,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Layout.lua` | plans the sorted bags, without touching the game |
 | `Sort.lua` | carries out that plan |
 | `Actions.lua` | what each action of a rule means |
-| `Rules.lua` | reads, writes and matches rules, built-in protection |
+| `Rules.lua` | the list of rules, their conditions, built-in protection |
 | `Quota.lua` | what the rules still have to move, and when a rule is done |
 | `History.lua` | records what the player does by hand, and tells what has been done with an item |
 | `Moves.lua` | what has become of a move: confirmed, refused or unseen |
@@ -59,16 +59,20 @@ mail popup.
    That tells `Quota.lua` and `History.lua`.
 5. `Visit.settle` removes the one-time rules for which `Quota.done` is true.
 
-The window uses `Request.lua` as well, so there is one way into the rules: checks belong
-there, not into `Commands.lua` or `UI.lua`. `Request.lua` prints nothing and returns the
-rule or the reason why there is none.
+The window uses `Request.lua` as well, for single items and for groups, so there is one way
+into the rules: checks belong there, not into `Commands.lua`, `UI.lua` or `GroupUI.lua`.
+`Request.lua` prints nothing and returns the rule or the reason why there is none.
+`Request.read` only turns the text after `/bb rule add` into a request, and
+`Request.rule` makes the rule without saving it, for the preview. A single condition is
+made and checked by `Rules.condition`.
 
 ### Adding an action
 
 1. An entry in `Actions.lua`: where it happens, what can be given, how many items go in
    or out, what it refuses. The rules, the numbers and the tab for groups follow from it.
 2. An entry in `Request.kinds`, if there is a command for a single item. The form in the
-   window follows from it. The command itself needs its word and help in `Commands.lua`.
+   window follows from it, and where the item is looked for first. The command itself
+   needs its word and help in `Commands.lua`.
 3. Only for a new place: a file that registers its phases with `Visit.lua`.
 
 `tests/test_actions.lua` checks every entry by itself.
