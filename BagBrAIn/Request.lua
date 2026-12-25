@@ -61,9 +61,11 @@ end
 function Request.groupKind(action) return byAction[action] end
 
 -- Returns the full name, or nil and why not. The beginning of the name of one of the
--- player's characters is enough.
+-- player's characters is enough, unless it is the name of somebody else they know.
 local function recipient(text)
 	if not text or text == "" or text:find("[%s%d|=<>~]") then return nil, "Enter the name of the recipient." end
+	local known = ns.History.recipient(text)
+	if known then return known end
 	local alts = ns.Names.matching(text)
 	if #alts > 1 then return nil, ("Which one do you mean: %s?"):format(table.concat(alts, ", ")) end
 	return alts[1] or text
@@ -110,19 +112,19 @@ function Request.rule(request)
 	return rule
 end
 
--- Returns { rule, replaced }, or nil and the reason.
+-- Returns { rule, replaced }, or nil and the reason. replaced is a list of rules.
 function Request.save(request)
 	local rule, problem = Request.rule(request)
 	if not rule then return nil, problem end
 	if request.action then
 		Rules.add(rule, request.account, request.first)
-		return { rule = rule }
+		return { rule = rule, replaced = {} }
 	end
 	local place = Actions.of(rule).place
 	if not place then
 		-- "never" only helps before all others, and they apply again once it is removed.
 		Rules.add(rule, request.account, true)
-		return { rule = rule }
+		return { rule = rule, replaced = {} }
 	end
 	local replaced = Rules.setForItem(rule, request.account)
 	ns.Visit.again(place)

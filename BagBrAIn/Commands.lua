@@ -28,7 +28,7 @@ end
 
 -- Says what has become of a request, also for the window.
 local function report(saved)
-	if saved.replaced then ns.print("Replaced: %s", Rules.text(saved.replaced)) end
+	for _, rule in ipairs(saved.replaced) do ns.print("Replaced: %s", Rules.text(rule)) end
 	local number, entry = Rules.number(saved.rule)
 	if ns.Actions.of(saved.rule).out then
 		showMatches(number, entry, Rules.preview()[saved.rule])

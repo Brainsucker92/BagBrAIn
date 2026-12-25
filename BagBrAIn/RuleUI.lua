@@ -98,6 +98,14 @@ local function receive()
 	say()
 end
 
+-- Also "at every visit" and "for all characters": they must be chosen anew, because they are
+-- easy to overlook.
+local function clear()
+	for _, name in ipairs({ "amount", "keep", "tab" }) do fields[name]:SetText("") end
+	fields.always:SetChecked(false)
+	fields.account:SetChecked(false)
+end
+
 function RuleUI.add()
 	local used = Request.kind(selected).fields
 	local function text(name) return used[name] and fields[name]:GetText():match("^%s*(.-)%s*$") or nil end
@@ -111,9 +119,7 @@ function RuleUI.add()
 	ns.Commands.report(saved)
 	say("Rule saved.")
 	setItem()
-	for _, name in ipairs({ "amount", "keep", "tab" }) do fields[name]:SetText("") end
-	fields.always:SetChecked(false) -- must be chosen anew, "at every visit" is easy to overlook
-	fields.account:SetChecked(false)
+	clear()
 	UI.refresh()
 end
 
@@ -126,12 +132,14 @@ local function select_(value)
 end
 RuleUI.select = select_
 
--- Opens the tab with the form filled in. Only the player adds the rule.
+-- Opens the tab with the form filled in, without what was in it before. Only the player
+-- adds the rule.
 function RuleUI.fill(what, id, link, to)
 	UI.show(NAME)
 	showPicker(false)
 	setItem(id, link)
 	select_(what)
+	clear()
 	fields.to:SetText(to or "")
 	say("Check the rule and press Add rule.")
 end

@@ -18,6 +18,7 @@ local account, header
 local menus, boxes = {}, {}
 local rows = {}
 local changed = true -- the preview has to be made again
+local rules          -- as they were for the last one, see Rules.state
 
 local function types()
 	local list = { { "", "any" } }
@@ -61,7 +62,7 @@ local function entered()
 end
 
 local function preview()
-	changed = false
+	changed, rules = false, Rules.state()
 	local request, problem = entered()
 	local rule
 	if request then rule, problem = Request.rule(request) end
@@ -149,5 +150,6 @@ end
 
 UI.addTab({ name = "group", title = "Group rule", build = build,
 	shown = function() changed = true end,
-	refresh = function() if changed then preview() end end, -- not at every letter and bag event
+	-- not at every letter and bag event
+	refresh = function() if changed or rules ~= Rules.state() then preview() end end,
 })

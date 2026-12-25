@@ -116,8 +116,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 - "Sell" is possible only for single items that the player has named, never for a
   group such as all grey items.
 - Commands for a single item (`/bb bank`, `guild`, `vendor`, `mail`) work anywhere.
-  They put the rule first and replace the previous one for this item. If the
-  player is already at the place, it is carried out at once.
+  They put the rule first and replace the previous one for this item. Every rule that is
+  replaced is named. If the player is already at the place, it is carried out at once.
 - Such a command is carried out once: the rule is removed when nothing is left to
   do. If something is left (bank full, window closed), or the player does not have
   the item yet, it stays for the next visit. Without a number it also stays if the server
@@ -201,7 +201,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   as needed. Otherwise the newest rule for an item replaces the previous one.
 - The other characters of the player on this realm and faction are offered as
   recipients in the window. The beginning of their names is completed everywhere, also
-  in `/bb rule add mail`. If it fits several, nothing is saved.
+  in `/bb rule add mail`. If it fits several, nothing is saved. The name of somebody the
+  player has mailed to by hand is never taken for such a beginning.
 - Groups items by recipient, up to 12 attachments per mail.
 - The numbers are exact. If necessary one stack is split, after the player has
   agreed. This needs a free slot; without one the rest stays for the next visit.
@@ -356,8 +357,9 @@ the minimap). Tabs:
   a switch between character and account, and a tooltip with what a rule matches. A row acts
   only on the rule it shows. If that one has just been done and removed, nothing happens.
 - "Group rule": conditions from dropdowns and fields, with a preview of the matching
-  items before the rule is added.
-- "Suggestions": the list, and the summary below it. A suggestion only fills the form.
+  items before the rule is added. It is made again when the bags or the rules change.
+- "Suggestions": the list, and the summary below it. A suggestion only fills the form, and
+  clears what was in it.
   - It looks at the bags again only if their contents have changed: which items, and how
     many of each. Moving and sorting is no change. While the tab is shown this happens by
     itself, otherwise when it is opened.

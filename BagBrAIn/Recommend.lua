@@ -141,9 +141,7 @@ end
 
 -- Everything else: whether to guess, what is recorded and rejected, and the rules.
 local function choices(guess)
-	local parts = { guess and "guess" or "", History.state() }
-	for _, entry in ipairs(Rules.all()) do table.insert(parts, Rules.text(entry.rule)) end
-	return table.concat(parts, "\n")
+	return table.concat({ guess and "guess" or "", History.state(), Rules.state() }, "\n")
 end
 
 local look

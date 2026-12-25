@@ -95,6 +95,8 @@ for _, f in ipairs(Sim.frames()) do if f.use and f:IsShown() then use = f end en
 check("listed", use ~= nil, true)
 Sim.click(use.use); check("only fills the form", #ns.char.rules, 0)
 ns.RuleUI.add(); check("then adds", rule().to, "Kate")
+ns.UI.show("rules"); for _, name in ipairs({ "Amount", "Keep", "Tab" }) do type_(name, "3") end; BagBrAInAlways:SetChecked(true); BagBrAInAccount:SetChecked(true)
+Sim.click(use.use); check("nothing left from before", BagBrAInAmount:GetText() .. BagBrAInKeep:GetText() .. BagBrAInTab:GetText(), ""); check("once", BagBrAInAlways:GetChecked(), nil); check("only here", BagBrAInAccount:GetChecked(), nil)
 
 -- the tab looks by itself, and says why there is nothing
 local function status() for _, text in ipairs({ "No recommendations for 1 item: 1 new.", "No recommendations for 2 items: 2 new.", "Thinking...", "1 recommendation for 1 item." }) do if Sim.shows(text) then return text end end end
@@ -229,6 +231,7 @@ BagBrAInGroupAccount:SetChecked(true); Sim.click(BagBrAInGroupAccount); preview(
 group(); SlashCmdList.BAGBRAIN("r a bank name=silk"); type_("GroupName", "silk"); preview(); check("never goes before it", notes():find("goes first"), nil)
 BagBrAInGroupAccount:SetChecked(true); Sim.click(BagBrAInGroupAccount); preview(); check("but not for the account", notes():find("rule 1 goes first") ~= nil, true)
 ns.UI.show("rules"); SlashCmdList.BAGBRAIN("r r 1"); ns.UI.show("group"); check("up to date when opened again", notes():find("goes first"), nil)
+SlashCmdList.BAGBRAIN("r a bank name=silk"); preview(); check("a new rule while it is shown", notes():find("rule 1 goes first") ~= nil, true); SlashCmdList.BAGBRAIN("r r 1"); preview(); check("and gone again", notes():find("goes first"), nil)
 
 -- the window knows none of its tabs: a new one only has to be added
 Sim.reset(); BagBrAInDB = nil; Sim.setBag(0, 16); ns = Test.load()

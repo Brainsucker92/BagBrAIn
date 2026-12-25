@@ -40,6 +40,16 @@ setup(); window(); ns.RuleUI.select("mail"); BagBrAInTo:SetText("Sel"); Sim.mess
 check("not saved", #ns.char.rules, 0); check("the window says why", shows("Sellbert, Selma"), true); check("does not say saved", shows("Rule saved."), false); check("entry kept", BagBrAInTo:GetText(), "Sel")
 BagBrAInTo:SetText("Selm"); ns.RuleUI.add(); check("item kept, now saved", ns.char.rules[1].to, "Selma"); check("says saved", shows("Rule saved."), true)
 
+-- a friend whose name begins like that of an own character: known once something was mailed there by hand
+setup(); BagBrAInDB.chars["Bobby-" .. GetRealmName()] = { history = { { id = 1, label = "mail", to = "Bob", count = 1, time = 1 }, { id = 1, label = "sell", count = 1, time = 1 } } }
+check("the friend", Request.rule({ what = "mail", id = 1, to = "bob" }).to, "Bob"); check("the own character", Request.rule({ what = "mail", id = 1, to = "bobb" }).to, "Bobby"); check("in full", Request.rule({ what = "mail", id = 1, to = "bobby" }).to, "Bobby")
+
+-- every rule that is replaced is named, in the order they had
+setup(); for _, name in ipairs({ "Ann", "Bob", "Cid" }) do SlashCmdList.BAGBRAIN("mail " .. name .. " " .. link(1) .. " 2") end
+Sim.messages = {}; SlashCmdList.BAGBRAIN("vendor sell " .. link(1)); check("replaces all", #ns.char.rules, 1)
+for i, name in ipairs({ "Ann", "Bob", "Cid" }) do check("names " .. name, (Sim.messages[i] or ""):find("Replaced: mail " .. name, 1, true) ~= nil, true) end
+Sim.messages = {}; SlashCmdList.BAGBRAIN("bank deposit " .. link(2)); check("nothing replaced", said("Replaced"), false)
+
 -- the name is completed for groups as well, and "never" goes first
 setup(); SlashCmdList.BAGBRAIN("rule add mail sellb quality=white"); check("completed", ns.char.rules[1].to, "Sellbert")
 SlashCmdList.BAGBRAIN("rule add mail sel quality=grey"); check("unclear", #ns.char.rules, 1); check("asks", said("Which one do you mean: Sellbert, Selma?"), true)

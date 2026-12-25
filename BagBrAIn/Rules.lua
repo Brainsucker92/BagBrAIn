@@ -57,6 +57,13 @@ function Rules.nextNumber(account, first)
 	return (account and #ns.char.rules or 0) + (first and 1 or #groupOf(account) + 1)
 end
 
+-- The same text again means that the rules are the same, in the same order.
+function Rules.state()
+	local texts = {}
+	for _, entry in ipairs(Rules.all()) do table.insert(texts, (entry.account and "account " or "") .. Rules.text(entry.rule)) end
+	return table.concat(texts, "\n")
+end
+
 -- Adds a rule there.
 function Rules.add(rule, account, first)
 	local list = groupOf(account)
@@ -248,13 +255,13 @@ end
 
 -- rules for single items ----------------------------------------------------
 -- Puts a rule for one item, its only condition, first and removes the previous one for this item,
--- otherwise the new one would never be reached. Returns the removed rule.
+-- otherwise the new one would never be reached. Returns the removed rules.
 -- A rule with once replaces only another such rule: the permanent one behind it
 -- applies again when it is done. Rules of the other group (character or account) are
 -- not touched. Numbers for different recipients do not replace each other, and are
 -- served in the order they were given.
 function Rules.setForItem(rule, account)
-	local removed
+	local removed = {}
 	local id = rule.conditions[1][3]
 	local rules = groupOf(account)
 	local position = 1
@@ -265,7 +272,7 @@ function Rules.setForItem(rule, account)
 		if sameItem and counted(rule) and counted(old) and old.to:lower() ~= rule.to:lower() then
 			position = math.max(position, i + 1)
 		elseif sameItem and (old.once or not rule.once) then
-			removed = table.remove(rules, i)
+			table.insert(removed, 1, table.remove(rules, i))
 			if position > i then position = position - 1 end
 		end
 	end
