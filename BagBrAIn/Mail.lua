@@ -36,8 +36,8 @@ local function ownMail()
 end
 
 local function plan()
-	local mails, current, me = {}, {}, UnitName("player"):lower()
-	for _, stack in ipairs(Quota.stacks(function(rule) return ns.Actions.gives(rule, "mail") and rule.to:lower() ~= me end)) do
+	local mails, current = {}, {}
+	for _, stack in ipairs(Quota.stacks(function(rule) return ns.Actions.gives(rule, "mail") end)) do
 		local to = stack.rule.to
 		local mail = current[to:lower()]
 		if not mail or #mail.stacks == ATTACHMENTS_MAX_SEND then

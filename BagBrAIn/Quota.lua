@@ -64,10 +64,12 @@ function Quota.stacks(filter, evenLocked)
 	local shared, keys = {}, {} -- key -> { rules, stacks }, for numbers to several recipients
 	local quota = budget()
 	Items.each(ns.BAGS, function(bag, slot, info, count, locked)
-		local _, rule, protected = Rules.find(info, bag, slot, worn)
-		if not rule or protected or locked and not evenLocked then return end
-		local rules = Rules.sharing(info, bag, slot)
-		if #rules > 1 then
+		if locked and not evenLocked then return end
+		local sharing, rules = Rules.sharing(info, bag, slot, worn), {}
+		for _, found in ipairs(sharing) do if not found.protected then table.insert(rules, found.rule) end end
+		local rule = rules[1]
+		if not rule then return end
+		if #sharing > 1 then
 			local group = shared[info.key]
 			if not group then
 				group = { rules = rules, stacks = {} }
@@ -181,6 +183,7 @@ end
 function Quota.done(rule)
 	local function this(other) return other == rule end
 	local action = Actions.of(rule)
+	if Actions.impossible(rule) then return false end -- another character has to do it
 	if not action.out then return not Quota.lacking(rule) end
 	if action.fills then
 		if Quota.lacking(rule) then return false end

@@ -92,11 +92,11 @@ end
 -- to this character and could never be carried out here.
 function Rules.transfer(rule, toAccount)
 	local from, to = groupOf(not toAccount), groupOf(toAccount)
-	local moved, left, me = {}, {}, UnitName("player"):lower()
+	local moved, left = {}, {}
 	for _, other in ipairs(from) do
 		if not rule or other == rule then
-			local toMe = not rule and not toAccount and other.to and other.to:lower() == me
-			table.insert(toMe and left or moved, other)
+			local useless = not rule and not toAccount and Actions.impossible(other)
+			table.insert(useless and left or moved, other)
 		end
 	end
 	for _, other in ipairs(moved) do
@@ -158,14 +158,15 @@ function Rules.worn()
 	return worn
 end
 
--- Returns why this action (its name) must not be done with the item, or nil.
-function Rules.protected(action, info, bag, slot, worn)
+-- Returns why the item must not leave the bags by this rule, or nil. Of the rule only the
+-- action, and for mail the recipient, are needed.
+function Rules.protected(rule, info, bag, slot, worn)
 	if info.id == HEARTHSTONE then return "hearthstone" end
 	local isQuest, questId = GetContainerItemQuestInfo(bag, slot)
 	local bind = Items.tooltip(bag, slot)
 	if isQuest or questId or bind == "quest" then return "quest item" end
-	local refuses = Actions.get(action).refuses
-	return refuses and refuses(info, bind) or worn[info.id]
+	local refuses = Actions.of(rule).refuses
+	return refuses and refuses(info, bind) or worn[info.id] or Actions.impossible(rule)
 end
 
 -- Whether the rule can take the item out of the bags.
@@ -178,7 +179,7 @@ function Rules.find(info, bag, slot, worn)
 	for i = 1, own + #ns.db.rules do
 		local rule = ns.char.rules[i] or ns.db.rules[i - own]
 		if matches(rule, info, bag, slot) then
-			return i, rule, bag and canTake(rule) and Rules.protected(rule.action, info, bag, slot, worn) or nil
+			return i, rule, bag and canTake(rule) and Rules.protected(rule, info, bag, slot, worn) or nil
 		end
 	end
 end
@@ -186,17 +187,18 @@ end
 -- Rules that send an exact number to different people apply side by side.
 local function counted(rule) return rule.to and rule.once and rule.count ~= nil end
 
--- All rules that act on this item: the first match, and if that one sends an exact
--- number, the following ones that do so as well.
-function Rules.sharing(info, bag, slot)
-	local rules = {}
+-- All rules that act on this item in the bags: the first match, and if that one sends an
+-- exact number, the following ones that do so as well. Returns a list of { rule, protected }.
+function Rules.sharing(info, bag, slot, worn)
+	local found = {}
 	for _, entry in ipairs(Rules.all()) do
-		if matches(entry.rule, info, bag, slot) then
-			if #rules > 0 and not (counted(rules[1]) and counted(entry.rule)) then break end
-			table.insert(rules, entry.rule)
+		local rule = entry.rule
+		if matches(rule, info, bag, slot) then
+			if #found > 0 and not (counted(found[1].rule) and counted(rule)) then break end
+			table.insert(found, { rule = rule, protected = canTake(rule) and Rules.protected(rule, info, bag, slot, worn) or nil })
 		end
 	end
-	return rules
+	return found
 end
 
 -- conditions as text --------------------------------------------------------
@@ -288,7 +290,7 @@ function Rules.matching(rule)
 	Items.each(ns.BAGS, function(bag, slot, info, count)
 		if matches(rule, info, bag, slot) then
 			table.insert(result, { info = info, count = count, rule = (Rules.find(info, bag, slot, worn)),
-				protected = canTake(rule) and Rules.protected(rule.action, info, bag, slot, worn) or nil })
+				protected = canTake(rule) and Rules.protected(rule, info, bag, slot, worn) or nil })
 		end
 	end)
 	return result
@@ -298,10 +300,9 @@ end
 function Rules.preview()
 	local result, worn = {}, Rules.worn()
 	Items.each(ns.BAGS, function(bag, slot, info, count)
-		local _, _, protected = Rules.find(info, bag, slot, worn)
-		for _, rule in ipairs(Rules.sharing(info, bag, slot)) do
-			result[rule] = result[rule] or {}
-			table.insert(result[rule], { info = info, count = count, protected = protected })
+		for _, found in ipairs(Rules.sharing(info, bag, slot, worn)) do
+			result[found.rule] = result[found.rule] or {}
+			table.insert(result[found.rule], { info = info, count = count, protected = found.protected })
 		end
 	end)
 	return result

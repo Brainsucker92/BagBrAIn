@@ -30,6 +30,7 @@ for _, action in ipairs(Actions.list) do
 		if action.single then check(name .. " not for groups", select(2, parse(name .. " quality=grey")), action.single) end
 	end
 end
+check("to oneself", select(2, parse("mail Tester item=1")), "You cannot mail to yourself."); check("to oneself: no", Actions.impossible(parse("mail Bob item=1")), nil); check("only mail", Actions.impossible(parse("bank item=1")), nil)
 check("keep with a number is stock", Actions.of(parse("keep 5 item=1")).name, "stock"); check("saved as before", parse("stock 5 item=1").action, "keep")
 check("all of them are named", select(2, parse("xyz item=1")), "The action must be never, keep, stock, reserve, bank, guild, fetch, sell or mail.")
 

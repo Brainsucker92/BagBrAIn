@@ -5,7 +5,7 @@
 local _, ns = ...
 local Recommend = {}
 ns.Recommend = Recommend
-local Items, Rules, History, Brain = ns.Items, ns.Rules, ns.History, ns.Brain
+local Items, Actions, Rules, History, Brain = ns.Items, ns.Actions, ns.Rules, ns.History, ns.Brain
 
 -- The limits were measured, see "Acceptance" in docs/SPEC.md.
 local OWN = 1       -- so often this character has to have done it with an item
@@ -81,8 +81,8 @@ local function advise(item, action, sure, reason)
 	local info, label, to = item.info, action.label, action.to
 	if label == "trash" and info.price > 0 then label = "sell" end
 	if label == "keep" then return nil, "kept" end
-	if label == "mail" and (not to or to:lower() == UnitName("player"):lower()) then return nil, "kept" end -- it has arrived
-	local rule = label == "trash" and "bank" or label -- destroying: as protected as the bank
+	local rule = { action = label == "trash" and "bank" or label, to = to } -- destroying: as protected as the bank
+	if label == "mail" and (not to or Actions.impossible(rule)) then return nil, "kept" end -- it has arrived
 	if Rules.protected(rule, info, item.bag, item.slot, item.worn) then return nil, "protected" end
 	local text = label == "mail" and "mail to " .. to or TEXT[label]
 	local line = ("%s -> %s (%d%%): %s"):format(info.link, text, math.floor(sure * 100), reason)

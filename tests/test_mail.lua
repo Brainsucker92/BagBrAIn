@@ -28,9 +28,20 @@ check("three mails", #Sim.sentMail, 3); check("twelve, rest, other", Sim.sentMai
 setup() -- all but a number
 bb("mail Bankalt " .. link(1) .. " keep 20"); Sim.put(0, 1, 1, 20); Sim.put(0, 2, 1, 15); Sim.put(0, 3, 1, 8); visit(true); check("exactly twenty stay", GetItemCount(1), 20)
 
-setup() -- not to oneself, not bound, quest or conjured
-bb("mail tester " .. link(1)); Sim.put(0, 1, 1); visit(); check("not to oneself", Sim.popup, nil); Sim.closeMail()
-bb("rule add mail Bob type=Trade"); bb("rule remove 1"); Sim.put(0, 1, 6); Sim.put(0, 2, 5); Sim.put(0, 3, 6948); visit(); check("nothing to send", Sim.popup, nil); Sim.closeMail()
+setup() -- not to oneself
+bb("mail tester " .. link(1)); check("not to oneself", #ns.char.rules, 0); check("says why", said("You cannot mail to yourself."), true); bb("rule add mail Tester quality=white"); check("nor a group", #ns.char.rules, 0)
+bb("rule add account mail tester item=1"); Sim.put(0, 1, 1); visit(); check("for the account: not sent here", Sim.popup, nil); Sim.closeMail()
+bb("rule preview"); check("the preview says why", said("protected: you are the recipient"), true)
+Sim.openBank(); bb("rule add account bank item=1"); Sim.closeBank(); Sim.openBank(); finish(); check("it stays, also with a later rule", GetItemCount(1), 1); Sim.closeBank()
+bb("bank deposit " .. link(1)); Sim.openBank(); finish(); check("a rule of the character goes first", GetItemCount(1), 0); Sim.closeBank(); bb("rule remove 1"); bb("rule remove 1"); bb("rule remove 1"); check("clean", #ns.Rules.all(), 0)
+
+setup() -- numbers for several recipients, one of them is the player: the others still get theirs
+bb("mail Tester " .. link(1) .. " 5 account once"); bb("mail Bob " .. link(1) .. " 3 account once"); Sim.put(0, 1, 1, 20); bb("rule preview"); check("only that one is not carried out", said("protected"), true)
+Sim.openMail(); finish(); check("asks for the other", Sim.popup.text:find("Tester", 1, true), nil); Sim.answer(true); finish(); check("three are gone", GetItemCount(1), 17); check("the other one waits for its character", #ns.db.rules .. ns.db.rules[1].to, "1Tester")
+ns.db.rules[1].count, ns.db.rules[1].started = nil, true; Sim.put(0, 1); Sim.closeMail(); Sim.openMail(); finish(); check("this character cannot finish it", #ns.db.rules, 1); Sim.closeMail()
+
+setup() -- not bound, quest or conjured
+bb("rule add mail Bob type=Trade"); Sim.put(0, 1, 6); Sim.put(0, 2, 5); Sim.put(0, 3, 6948); visit(); check("nothing to send", Sim.popup, nil); Sim.closeMail()
 Sim.defineItem(7, { name = "Conjured Water", conjured = true, type = "Trade" }); Sim.put(0, 4, 7); Sim.put(0, 5, 1, 3); visit(true); check("conjured stays", Sim.get(0, 4), 7); check("told", said("Cannot be mailed: " .. link(7)), true); check("the other is sent", Sim.sentMail[1].count, 1); check("cursor empty", CursorHasItem(), nil)
 
 setup() -- the server refuses: stops, the items are free again

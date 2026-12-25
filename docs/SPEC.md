@@ -211,7 +211,9 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 - Sends only what is still in the same slot as when the player agreed.
 - Does not touch a mail the player is writing.
 - Skips soulbound and conjured items. Sends the next mail only after the server
-  has confirmed the previous one. Never mails to the current character.
+  has confirmed the previous one. Never mails to the current character: a rule for this
+  character alone is refused. A rule for the account means there that the item has arrived.
+  It stays in the bags, later rules do not apply, and the preview says why.
 - A refused mail has not left. Unless the reason cannot change (unknown recipient,
   full mailbox, no money, ...), it is sent again after 10, 30, 60 and 120 seconds, and
   the following mails go more slowly. The server's limit is not known.

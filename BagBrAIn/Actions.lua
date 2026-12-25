@@ -28,6 +28,7 @@ local function bound(_, bind) if BOUND[bind] then return "bound to you" end end
 -- into      into(rule, carried, there): how many should come into the bags, from the
 --           numbers in the bags and at the place
 -- refuses   refuses(info, bind): why it must not be done with this item, or nil
+-- impossible  impossible(rule): why the character the player is on can never do it, or nil
 Actions.list = {
 	{ name = "never", label = "Never touch" },
 	{ name = "keep", label = "Keep in bags", number = "optional" }, -- with a number it is stock
@@ -46,7 +47,8 @@ Actions.list = {
 	{ name = "sell", label = "Sell to vendor", place = "vendor", allBut = true, byStack = true, out = allBut,
 		single = "Only single items can be sold, use /bb vendor sell <item link>.", -- never all grey items or the like
 		refuses = function(info) if info.price <= 0 then return "vendors do not buy it" end end },
-	{ name = "mail", label = "Mail to", place = "mail", to = true, allBut = true, byStack = true, out = allBut, refuses = bound },
+	{ name = "mail", label = "Mail to", place = "mail", to = true, allBut = true, byStack = true, out = allBut, refuses = bound,
+		impossible = function(rule) if rule.to:lower() == UnitName("player"):lower() then return "you are the recipient" end end },
 }
 
 local byName = {}
@@ -58,6 +60,13 @@ function Actions.get(name) return byName[name] end
 function Actions.of(rule)
 	if rule.action == "keep" and rule.keep then return byName.stock end
 	return byName[rule.action]
+end
+
+-- Returns why this character can never carry out the rule, or nil. Such a rule can still
+-- make sense for the account: what it is about has arrived here, so it stays in the bags.
+function Actions.impossible(rule)
+	local action = Actions.of(rule)
+	return action.impossible and action.impossible(rule)
 end
 
 -- Whether the rule takes items out of the bags at this place, or brings some there.

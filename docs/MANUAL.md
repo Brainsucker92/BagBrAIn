@@ -296,7 +296,8 @@ mails is open, nothing is split and the chat says why.
   BagBrAIn then waits and sends the same mail again, after 10, 30, 60 and 120
   seconds. Leave the mailbox open. `/bb stop` ends it; what was not sent keeps its rule.
 - If you are writing a mail yourself, BagBrAIn leaves it alone.
-- Nothing is mailed to the character you are playing.
+- Nothing is mailed to the character you are playing. To send something there from all your
+  other characters, add `account` to the command.
 - To mail a part of a stack, it is split first. This needs a free bag slot.
 
 ## Rules
@@ -385,7 +386,9 @@ These items are never sold, mailed or deposited in the bank or guild bank by a r
 - items in an equipment set
 
 Items that are bound to you are not mailed or put in the guild bank either. If a rule
-matches a protected item, the list of matches says why it stays.
+matches a protected item, the list of matches says why it stays. So it does if a rule for
+all your characters mails an item to the one you are playing: the item has arrived and
+stays in the bags. A rule for this character alone goes before that one.
 
 ## Recording
 

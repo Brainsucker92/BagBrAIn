@@ -223,7 +223,7 @@ local function ruleTooltip(self)
 	if number and not found then GameTooltip:AddLine("Matches nothing in your bags", 1, 1, 1) end
 	for i, match in ipairs(found or {}) do
 		if i > 15 then GameTooltip:AddLine(("and %d more"):format(#found - 15), 1, 1, 1) break end
-		GameTooltip:AddLine(match.info.link .. " x" .. match.count .. (match.protected and " - protected" or ""), 1, 1, 1)
+		GameTooltip:AddLine(match.info.link .. " x" .. match.count .. (match.protected and " - protected: " .. match.protected or ""), 1, 1, 1)
 	end
 	GameTooltip:Show()
 end
