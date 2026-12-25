@@ -231,6 +231,8 @@ BagBrAInGroupAccount:SetChecked(true); Sim.click(BagBrAInGroupAccount); preview(
 group(); SlashCmdList.BAGBRAIN("r a bank name=silk"); type_("GroupName", "silk"); preview(); check("never goes before it", notes():find("goes first"), nil)
 BagBrAInGroupAccount:SetChecked(true); Sim.click(BagBrAInGroupAccount); preview(); check("but not for the account", notes():find("rule 1 goes first") ~= nil, true)
 ns.UI.show("rules"); SlashCmdList.BAGBRAIN("r r 1"); ns.UI.show("group"); check("up to date when opened again", notes():find("goes first"), nil)
+pick(BagBrAInGroupAction, "Put into the bank"); preview(); check("not protected", notes():find("protected"), nil)
+Sim.sets = { { name = "PvP", items = { [16] = 3 } } }; Sim.fire("EQUIPMENT_SETS_CHANGED"); preview(); check("in an equipment set now", notes():find("protected: equipment set") ~= nil, true); Sim.sets = {}; Sim.fire("EQUIPMENT_SETS_CHANGED"); preview()
 SlashCmdList.BAGBRAIN("r a bank name=silk"); preview(); check("a new rule while it is shown", notes():find("rule 1 goes first") ~= nil, true); SlashCmdList.BAGBRAIN("r r 1"); preview(); check("and gone again", notes():find("goes first"), nil)
 
 -- the window knows none of its tabs: a new one only has to be added

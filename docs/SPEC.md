@@ -275,7 +275,8 @@ is something to do. It never moves anything.
   not look for someone else.
 - If "trash" is predicted for an item with a vendor price, recommend selling. The reason
   still says that it was destroyed.
-- Protected items (see Rules) never get a recommendation.
+- Protected items (see Rules) never get a recommendation. If an item becomes protected
+  while a list is shown, the list is made again.
 
 ### Rejecting
 

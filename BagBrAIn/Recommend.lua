@@ -83,7 +83,7 @@ local function advise(item, action, sure, reason)
 	if label == "keep" then return nil, "kept" end
 	local rule = { action = label == "trash" and "bank" or label, to = to } -- destroying: as protected as the bank
 	if label == "mail" and (not to or Actions.impossible(rule)) then return nil, "kept" end -- it has arrived
-	if Rules.protected(rule, info, item.bag, item.slot, item.worn) then return nil, "protected" end
+	if item.protected(rule) then return nil, "protected" end
 	local text = label == "mail" and "mail to " .. to or TEXT[label]
 	local line = ("%s -> %s (%d%%): %s"):format(info.link, text, math.floor(sure * 100), reason)
 	return { line = line, id = info.id, link = info.link, label = label, to = to, action = action }
@@ -130,11 +130,12 @@ local function add(counts, reason) counts[reason] = (counts[reason] or 0) + 1 en
 
 -- What the list is made from -------------------------------------------------
 -- Whatever else is read for it one day has to be added here, then nobody shows an old list.
--- What is in the bags, no matter where: sorting them changes nothing.
+-- What is in the bags, no matter where: sorting them changes nothing. Also what of it is
+-- protected because the player wears it.
 local function contents()
-	local counts, parts = {}, {}
+	local counts, parts, worn = {}, {}, Rules.worn()
 	Items.each(ns.BAGS, function(_, _, info, count) counts[info.id] = (counts[info.id] or 0) + count end)
-	for id, count in pairs(counts) do table.insert(parts, id .. "x" .. count) end
+	for id, count in pairs(counts) do table.insert(parts, id .. "x" .. count .. (worn[id] or "")) end
 	table.sort(parts)
 	return table.concat(parts, " ")
 end
@@ -153,7 +154,7 @@ local function finish()
 	for _, item in ipairs(done.items) do
 		local found
 		if done.model and item.reason == "new" then
-			local label, sure = done.model.predict(History.describe(item.info, item.bag, item.slot), item.info.family)
+			local label, sure = done.model.predict(item.features, item.info.family)
 			if sure >= SURE then
 				local action, reason = byModel(done.everyone, item.info, label)
 				if done.everyone.rejected(item.info.id, action) then
@@ -201,6 +202,8 @@ end)
 
 function Recommend.active() return job ~= nil end
 
+-- Reads everything that depends on the slots at once. The model needs many frames, and until
+-- then the items can be somewhere else.
 function look(guess, report)
 	local bags, chosen = contents(), choices(guess)
 	local everyone, own = History.record(true), History.record()
@@ -212,21 +215,24 @@ function look(guess, report)
 		if judged[info.id] then return end
 		if Rules.find(info, bag, slot, worn) then ruled[info.id] = true return end
 		judged[info.id] = true
-		local item = { info = info, bag = bag, slot = slot, worn = worn }
+		local item = { info = info, protected = Rules.protection(info, bag, slot, worn) }
 		local action, share, reason = byHistory(own, everyone, info.id)
 		if action then
 			local found, why = advise(item, action, share, reason)
 			if found then table.insert(lines, found) else add(counts, why) end
 		else
 			item.reason = share
-			anyNew = anyNew or item.reason == "new"
+			if guess and item.reason == "new" then
+				anyNew = true
+				item.features = History.describe(info, bag, slot)
+			end
 			table.insert(items, item)
 		end
 	end)
 	for id in pairs(ruled) do if not judged[id] then add(counts, "rule") end end
 	job = { guess = guess, report = report, bags = bags, choices = chosen, everyone = everyone, lines = lines, items = items, counts = counts }
 	if guess and #all < EXAMPLES then job.note = ("Too little recorded for guesses: %d of %d entries."):format(#all, EXAMPLES) end
-	if guess and anyNew and #all >= EXAMPLES then job.model = modelFrom(all) end
+	if anyNew and #all >= EXAMPLES then job.model = modelFrom(all) end
 	frame:Show()
 end
 
@@ -249,9 +255,9 @@ function Recommend.get(guess, report)
 end
 
 -- Whether the bags contain something else than in the last list. Cheap enough to ask all
--- the time: it only looks after a bag event.
+-- the time: it only looks after a bag event, or when an equipment set was saved.
 local bagEvent = false
-ns.on("BAG_UPDATE", function() bagEvent = true end)
+for _, event in ipairs({ "BAG_UPDATE", "EQUIPMENT_SETS_CHANGED" }) do ns.on(event, function() bagEvent = true end) end
 function Recommend.bagsChanged()
 	if job or not last or not bagEvent then return false end
 	bagEvent = false

@@ -145,6 +145,7 @@ local function build(parent)
 	showFields()
 
 	parent:RegisterEvent("BAG_UPDATE")
+	parent:RegisterEvent("EQUIPMENT_SETS_CHANGED") -- what is in one is protected
 	parent:SetScript("OnEvent", function() changed = true end)
 end
 

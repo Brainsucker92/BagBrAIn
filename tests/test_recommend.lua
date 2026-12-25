@@ -209,4 +209,20 @@ SlashCmdList.BAGBRAIN("rec"); check("busy", said("Still thinking"), true); asser
 setup() -- r is still rule
 Sim.messages = {}; SlashCmdList.BAGBRAIN("r l"); check("r = rule", said("There are no rules"), true)
 
+-- Learning takes many frames. What depends on the slot of an item is read before that.
+for _, moves in ipairs({ false, true }) do
+	setup(); Sim.latency = 0.1; record(ns.char.history, 200, 1, "mail", "Kate"); Sim.put(0, 3, 4); Sim.put(0, 5, 3); Sim.messages = {}; SlashCmdList.BAGBRAIN("rec guess")
+	if moves then Sim.put(0, 5); Sim.put(0, 3, 3); Sim.put(0, 5, 4); Sim.fire("BAG_UPDATE", 0) end -- as if sorted
+	assert(ns.Recommend.active(), "too fast"); assert(Sim.run(function() return not ns.Recommend.active() end, 60))
+	local name = moves and "sorted meanwhile: " or "not sorted: "; check(name .. "nothing for the quest item", said("[Letter]"), false); check(name .. "but for the other", said("[Silk]|h|r -> mail to Kate"), true)
+end
+
+-- An item that has become part of an equipment set is protected, also in a list that is shown.
+setup(); Sim.put(0, 1, 2); record(ns.char.history, 3, 2, "sell"); local shown
+local function get() shown = nil; ns.Recommend.get(false, function(list, text) shown = #list .. " " .. text end); assert(Sim.run(function() return shown end, 30)); return shown end
+check("suggested", get():sub(1, 1), "1"); check("the same again", get():sub(1, 1), "1")
+Sim.sets = { { name = "PvP", items = { [16] = 2 } } }; Sim.fire("EQUIPMENT_SETS_CHANGED"); check("noticed", ns.Recommend.bagsChanged(), true); check("now protected", get(), "0 No recommendations for 1 item: 1 protected.")
+Sim.sets = { { name = "PvP", items = { [16] = 2, [17] = 77 } } }; Sim.fire("EQUIPMENT_SETS_CHANGED"); check("something else in the set", ns.Recommend.bagsChanged(), false)
+Sim.sets = {}; check("allowed again", get():sub(1, 1), "1")
+
 Test.done()

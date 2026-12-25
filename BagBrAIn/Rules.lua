@@ -158,16 +158,20 @@ function Rules.worn()
 	return worn
 end
 
--- Returns why the item must not leave the bags by this rule, or nil. Of the rule only the
+-- Looks at the item in this slot now. Returns a function that can be asked later, wherever
+-- the item is then: why it must not leave the bags by a rule, or nil. Of the rule only the
 -- action, and for mail the recipient, are needed.
-function Rules.protected(rule, info, bag, slot, worn)
-	if info.id == HEARTHSTONE then return "hearthstone" end
+function Rules.protection(info, bag, slot, worn)
 	local isQuest, questId = GetContainerItemQuestInfo(bag, slot)
 	local bind = Items.tooltip(bag, slot)
-	if isQuest or questId or bind == "quest" then return "quest item" end
-	local refuses = Actions.of(rule).refuses
-	return refuses and refuses(info, bind) or worn[info.id] or Actions.impossible(rule)
+	return function(rule)
+		if info.id == HEARTHSTONE then return "hearthstone" end
+		if isQuest or questId or bind == "quest" then return "quest item" end
+		local refuses = Actions.of(rule).refuses
+		return refuses and refuses(info, bind) or worn[info.id] or Actions.impossible(rule)
+	end
 end
+local function protected(rule, info, bag, slot, worn) return Rules.protection(info, bag, slot, worn)(rule) end
 
 -- Whether the rule can take the item out of the bags.
 local function canTake(rule) return Actions.of(rule).out ~= nil end
@@ -179,7 +183,7 @@ function Rules.find(info, bag, slot, worn)
 	for i = 1, own + #ns.db.rules do
 		local rule = ns.char.rules[i] or ns.db.rules[i - own]
 		if matches(rule, info, bag, slot) then
-			return i, rule, bag and canTake(rule) and Rules.protected(rule, info, bag, slot, worn) or nil
+			return i, rule, bag and canTake(rule) and protected(rule, info, bag, slot, worn) or nil
 		end
 	end
 end
@@ -196,7 +200,7 @@ function Rules.sharing(info, bag, slot, worn)
 		local rule = entry.rule
 		if matches(rule, info, bag, slot) then
 			if #found > 0 and not (counted(found[1].rule) and counted(rule)) then break end
-			table.insert(found, { rule = rule, protected = bag and canTake(rule) and Rules.protected(rule, info, bag, slot, worn) or nil })
+			table.insert(found, { rule = rule, protected = bag and canTake(rule) and protected(rule, info, bag, slot, worn) or nil })
 		end
 	end
 	return found
@@ -291,7 +295,7 @@ function Rules.matching(rule)
 	Items.each(ns.BAGS, function(bag, slot, info, count)
 		if matches(rule, info, bag, slot) then
 			table.insert(result, { info = info, count = count, rule = (Rules.find(info, bag, slot, worn)),
-				protected = canTake(rule) and Rules.protected(rule, info, bag, slot, worn) or nil })
+				protected = canTake(rule) and protected(rule, info, bag, slot, worn) or nil })
 		end
 	end)
 	return result
