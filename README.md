@@ -74,7 +74,7 @@ the suggestions are new and have only been tested in the simulator.
 
 **About the "AI":** suggestions for items you have handled before come straight from
 your history. For items never handled, a small model can guess
-(`/bb recommend guess`), but only about half of its guesses are right so far.
+(`/bb recommend guess`), but only about a quarter of its guesses are right so far.
 The records stay on your computer, and you can switch recording off or delete them.
 
 ## Documentation

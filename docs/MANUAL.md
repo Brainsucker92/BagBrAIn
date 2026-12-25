@@ -398,25 +398,32 @@ usually did with each item, for example:
 
 ```
 [Runecloth] -> mail to Bankalt (100%): you did this 3 of 3 times
+1 recommendation for 40 items. The others: 2 with a rule, 21 kept, 9 unclear, 7 new.
 ```
 
-- An item is mentioned if you did the same with it at least twice (or your characters
-  together three times), mostly the same way. Items you would keep are not listed.
+- An item is mentioned if you have handled it on this character before (or your
+  characters together twice), and nearly always the same way. Several stacks at one visit
+  count as one time.
+- The last line says why the other items are not mentioned:
+  - **with a rule**: a rule already covers it.
+  - **kept**: you usually keep it, or it was mailed to this character.
+  - **protected**: a quest item, worn or bound, see [What is protected](#what-is-protected).
+  - **unclear**: handled differently each time, or only once by another character.
+  - **new**: never handled by any of your characters.
 - Mailing counts for each recipient separately. What you usually mail to the character
   you are playing has arrived and is not listed.
-- `/bb recommend guess` also guesses for items nobody has handled, marked "guess:".
-  So far only about half of these guesses are right.
+- `/bb recommend guess` also guesses for new items, marked "guess:". So far only about a
+  quarter of these guesses are right. With many records it takes some seconds.
 - It never moves, sells or destroys anything. To act on a suggestion, do it by hand
   or create a rule, for example with "Use" in [the window](#suggestions).
 - What you have recorded with all your characters counts, so new characters benefit.
-- Protected items are never mentioned.
 
 ## Problems and solutions
 
 | Problem | Solution |
 |---|---|
 | There is no button at the minimap | It may be hidden: `/bb button`. It may also lie under another button: hide that addon's button for a moment and drag this one away. |
-| `/bb recommend` says nothing | It needs a few records first: handle items by hand, the same way at least twice. |
+| `/bb recommend` says nothing | The last line says why. Items have to be handled by hand first, nearly always the same way. |
 | "Please exit the game completely and start it again" | An update has brought new files, and `/reload` does not find them. Until you have restarted, BagBrAIn does nothing. Your rules are safe. |
 | A command only shows its help text | Something in it was not understood. Check the spelling, and that it names one item: with a link, its name or `mo`. |
 | Nothing happens at the bank | `/bb rule preview` shows whether the rule matches something, and whether the item is protected. |

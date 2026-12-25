@@ -236,12 +236,16 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 `/bb recommend` lists the items in the bags that no rule covers and for which there
 is something to do. It never moves anything.
 
-1. The history of this item: this character did the same at least 2 times, or all
-   characters together at least 3 times, in at least 80% of the cases.
+1. The history of this item: this character did the same at least once, or all
+   characters together at least 2 times, in at least 80% of the cases. The same action
+   again within 10 minutes is one time: several stacks in a mail say no more than one.
 2. `/bb recommend guess` also asks the model about items never handled by anyone, if
    there are at least 50 entries and it is at least 70% sure. Such lines start with
    "guess:".
-3. Otherwise say nothing. "Keep" is never reported, there is nothing to do.
+3. Otherwise there is no line for the item. "Keep" is never reported, there is nothing
+   to do.
+4. A summary says how many items there are and why the others have no line: with a rule,
+   kept, protected, unclear (handled differently, or too rarely), new (never handled).
 
 - Output: action, confidence and a reason from the history, e.g. "Linen Cloth ->
   mail to Bankalt (91%): you did this 10 of 11 times".
@@ -251,7 +255,8 @@ is something to do. It never moves anything.
   subtype, else type.
 - If the recipient is the current character, the item has arrived: say nothing, and do
   not look for someone else.
-- If "trash" is predicted for an item with a vendor price, recommend selling.
+- If "trash" is predicted for an item with a vendor price, recommend selling. The reason
+  still says that it was destroyed.
 - Protected items (see Rules) never get a recommendation.
 
 ### Model
@@ -274,6 +279,31 @@ Result on 2026-12-19 (424 entries), items not seen in training: most frequent
 action per subtype 43%, linear 64%, 12 hidden units 66%. Too close, so the linear
 model is used. Its suggestions other than "keep" were right only about half the
 time, so it speaks only with `guess`. Measure again with more data.
+
+Result on 2026-12-25 (1807 entries of one account). Each day was predicted from the days
+before it only, and a recommendation counts as right only if the recipient is right too:
+
+| Variant | Right |
+|---|---|
+| history, 2 entries (3 of all characters), as before | 5 of 11 |
+| history, 1 time (2 of all characters), as now | 14 of 26 |
+| history, 1 time, also of others | 18 of 45 |
+| model, items never handled | 12 of 33 |
+| the same, without what was carried for a week | 14 of 82 |
+
+The finished code in the simulator, the model with four random seeds:
+
+| Recommendation | Right |
+|---|---|
+| history | 13 of 22 |
+| guess, items never handled | 43 of 156 |
+| guess, items with an unclear history | 4 of 34 |
+
+- What is carried for a week therefore stays an example for "keep", and the model is not
+  asked about items with an unclear history.
+- Testing on random items instead gives over 90%, because many items of a kind are moved
+  on the same day. Do not test like that.
+- The numbers are small. Measure again with more data.
 
 ## Window
 

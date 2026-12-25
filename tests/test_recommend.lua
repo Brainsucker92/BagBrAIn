@@ -25,8 +25,12 @@ local function f(more)
 	for k, v in pairs(more or {}) do t[k] = v end
 	return t
 end
-local function record(history, n, id, label, to, more)
-	for _ = 1, n do table.insert(history, { id = id, label = label, to = to, count = 1, time = 1, f = f(more) }) end
+local clock = 0
+local function record(history, n, id, label, to, more, apart) -- each one an hour after the other
+	for _ = 1, n do
+		clock = clock + (apart or 3600)
+		table.insert(history, { id = id, label = label, to = to, count = 1, time = clock, f = f(more) })
+	end
 end
 local function other() ns.db.chars["Bob-Realm"] = { history = {} }; return ns.db.chars["Bob-Realm"].history end
 local function recommend(word)
@@ -41,13 +45,17 @@ setup() -- nothing recorded: nothing to say
 Sim.put(0, 1, 1); recommend(); check("nothing", said("No recommendations"), true)
 
 setup() -- the history of the item itself
-Sim.put(0, 1, 1); record(ns.char.history, 1, 1, "bank"); recommend(); check("once is not enough", said("No recommendations"), true)
+Sim.put(0, 1, 1); record(ns.char.history, 1, 1, "bank"); recommend(); check("once", said("put into the bank (100%): you did this 1 of 1 times"), true)
 record(ns.char.history, 1, 1, "bank"); recommend(); check("twice", said("put into the bank (100%): you did this 2 of 2 times"), true); check("nothing moved", Sim.stats.requests, 0)
 record(ns.char.history, 2, 1, "sell"); recommend(); check("mixed: silent", said("No recommendations"), true)
 
 setup() -- other characters need more; mail names whom, never oneself
-Sim.put(0, 1, 1); record(other(), 2, 1, "mail", "Kate"); recommend(); check("two of others", said("No recommendations"), true)
-record(ns.db.chars["Bob-Realm"].history, 1, 1, "mail", "Kate"); recommend(); check("three of others", said("mail to Kate"), true)
+Sim.put(0, 1, 1); record(other(), 1, 1, "mail", "Kate"); recommend(); check("one of others", said("No recommendations"), true)
+record(ns.db.chars["Bob-Realm"].history, 1, 1, "mail", "Kate"); recommend(); check("two of others", said("mail to Kate"), true)
+
+setup() -- several stacks at one visit are one time
+Sim.put(0, 1, 1); record(other(), 8, 1, "mail", "Kate", nil, 1); recommend(); check("one visit", said("No recommendations"), true)
+record(ns.db.chars["Bob-Realm"].history, 3, 1, "mail", "Kate"); recommend(); check("four visits", said("your characters did this 4 of 4 times"), true)
 setup(); Sim.put(0, 1, 1); record(ns.char.history, 2, 1, "mail", "Tester"); recommend(); check("not to oneself", said("No recommendations"), true)
 
 setup() -- it is mailed to this character: it has arrived, whoever gets similar items
@@ -65,7 +73,7 @@ setup(); Sim.put(0, 1, 1); record(ns.char.history, 3, 1, "sell"); SlashCmdList.B
 setup(); Sim.put(0, 1, 4); record(ns.char.history, 3, 4, "trash"); recommend(); check("quest item", said("No recommendations"), true)
 
 setup() -- destroying: sell instead if a vendor pays for it
-Sim.put(0, 1, 2); record(ns.char.history, 3, 2, "trash"); recommend(); check("sell, not destroy", said("-> sell (100%)"), true)
+Sim.put(0, 1, 2); record(ns.char.history, 3, 2, "trash"); recommend(); check("sell, not destroy", said("-> sell (100%): you destroyed it 3 of 3 times"), true)
 setup(); Sim.put(0, 1, 5); record(ns.char.history, 3, 5, "trash"); recommend(); check("destroy", said("-> destroy (100%)"), true)
 
 setup() -- a new item is judged by the model, learned from similar ones
@@ -81,6 +89,19 @@ local function mailed(to, n, more) -- history in which cloth is mailed and junk 
 end
 mailed("Kate", 60); check("guess: whom", said("mail to Kate"), true); check("guess: how often", said("Cloth was mailed to Kate 60 times"), true)
 mailed("Tester", 50, 10); check("guess: similar ones come here", said("No recommendations"), true)
+
+setup() -- the model does not judge items whose history is not clear
+record(ns.char.history, 40, 1, "bank"); record(ns.char.history, 40, 2, "sell", nil, { quality = 0, type = "Miscellaneous", subtype = "Junk", stack = 1, price = 7 })
+record(other(), 1, 3, "keep"); Sim.put(0, 1, 3); recommend(); check("unclear", said("No recommendations for 1 item: 1 unclear."), true)
+recommend("guess"); check("unclear, not guessed", said("No recommendations for 1 item: 1 unclear."), true)
+
+setup() -- why there is nothing: every item is counted once, under one reason
+for id, slot in pairs({ [1] = 1, [2] = 2, [3] = 3, [4] = 4, [5] = 5 }) do Sim.put(0, slot, id) end
+Sim.put(0, 6, 1) -- a second stack
+record(ns.char.history, 1, 1, "keep"); record(ns.char.history, 1, 2, "bank"); record(ns.char.history, 1, 2, "sell"); record(ns.char.history, 1, 4, "sell"); SlashCmdList.BAGBRAIN("b d silk always")
+recommend(); check("reasons", said("No recommendations for 5 items: 1 with a rule, 1 kept, 1 protected, 1 unclear, 1 new."), true)
+setup(); recommend(); check("empty bags", said("No recommendations, your bags are empty."), true)
+setup(); Sim.put(0, 1, 1); record(other(), 3, 1, "mail", "Tester"); recommend(); check("arrived counts as kept", said("1 item: 1 kept."), true)
 
 setup() -- too little history for the model
 record(ns.char.history, 40, 1, "bank"); Sim.put(0, 1, 3); recommend("g"); check("too few", said("40 of 50 entries"), true)
