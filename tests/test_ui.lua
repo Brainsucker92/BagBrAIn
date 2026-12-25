@@ -17,9 +17,9 @@ local function drag(bag, slot) PickupContainerItem(bag, slot); BagBrAInSlot.scri
 local function type_(name, text) _G["BagBrAIn" .. name]:SetText(text) end
 local function add(action, texts)
 	drag(0, 1)
-	ns.UI.select(action)
+	ns.RuleUI.select(action)
 	for name, text in pairs(texts or {}) do type_(name, text) end
-	ns.UI.add()
+	ns.RuleUI.add()
 end
 local function rule() return ns.char.rules[1] end
 
@@ -29,7 +29,7 @@ SlashCmdList.BAGBRAIN(""); check("closed", BagBrAInWindow:IsShown(), nil)
 SlashCmdList.BAGBRAIN(""); check("escape closes", UISpecialFrames[1], "BagBrAInWindow")
 BagBrAInAction.init(); check("menu", #Sim.menu, 9)
 
-ns.UI.add(); check("needs an item", #ns.char.rules, 0)
+ns.RuleUI.add(); check("needs an item", #ns.char.rules, 0)
 drag(0, 1); check("item goes back", CursorHasItem(), nil)
 
 setup(); add("bank deposit"); check("deposit", rule().action, "bank"); check("once", rule().once, true)
@@ -88,13 +88,13 @@ list[1].scripts.OnEnter(list[1]); check("tooltip of a rule that is gone", #GameT
 -- suggestions
 setup()
 for _ = 1, 2 do table.insert(ns.char.history, { id = 1, label = "mail", to = "Kate", time = 1, count = 1, f = { v = 1 } }) end
-ns.UI.show("suggestions"); ns.UI.check()
+ns.UI.show("suggestions"); ns.SuggestUI.check()
 assert(Sim.run(function() return not ns.Recommend.active() end, 10))
 local use
 for _, f in ipairs(Sim.frames()) do if f.use and f:IsShown() then use = f end end
 check("listed", use ~= nil, true)
 Sim.click(use.use); check("only fills the form", #ns.char.rules, 0)
-ns.UI.add(); check("then adds", rule().to, "Kate")
+ns.RuleUI.add(); check("then adds", rule().to, "Kate")
 
 -- the tab looks by itself, and says why there is nothing
 local function status() for _, text in ipairs({ "No recommendations for 1 item: 1 new.", "No recommendations for 2 items: 2 new.", "Thinking...", "1 recommendation for 1 item." }) do if Sim.shows(text) then return text end end end
@@ -121,10 +121,10 @@ put(3); put(4, 2, 1); pass(2); check("changed and back", looks, 3)
 ns.UI.show("rules"); put(4); pass(2); check("not while another tab is shown", looks, 3); check("nor speaks there", status(), nil)
 ns.UI.show("suggestions"); wait(); check("but after that", looks, 4); check("one item left", status(), "No recommendations for 1 item: 1 new.")
 SlashCmdList.BAGBRAIN("b d cloth always"); reopen(); check("a new rule", looks, 5); reopen(); check("once", looks, 5)
-ns.UI.check(); wait(); check("the button always looks", looks, 6)
+ns.SuggestUI.check(); wait(); check("the button always looks", looks, 6)
 BagBrAInGuess:SetChecked(true); BagBrAInGuess.scripts.OnClick(BagBrAInGuess); wait(); check("guess looks again", looks, 7)
 check("too few for guesses", Sim.shows("Too little recorded for guesses: 0 of 50 entries."), true)
-Sim.messages = {}; ns.UI.check(); ns.UI.check(); check("twice is fine", #Sim.messages, 0); wait()
+Sim.messages = {}; ns.SuggestUI.check(); ns.SuggestUI.check(); check("twice is fine", #Sim.messages, 0); wait()
 
 setup(); SlashCmdList.BAGBRAIN("rec"); ns.UI.show("suggestions"); check("waits for the command", status(), "Thinking..."); pass(2)
 check("then looks", status(), "No recommendations for 1 item: 1 new.")
@@ -189,7 +189,7 @@ local function addGroup()
 	end
 	error("no button")
 end
-local function preview() pane.scripts.OnUpdate(pane, 1) end
+local function preview() ns.UI.refresh() end
 local function matched()
 	local n = 0
 	for _, f in ipairs(Sim.frames()) do if f.parent == pane and f.icon and f:IsShown() then n = n + 1 end end
@@ -228,6 +228,17 @@ preview(); check("account rule comes later", notes():find("goes first"), nil)
 BagBrAInGroupAccount:SetChecked(true); Sim.click(BagBrAInGroupAccount); preview(); check("account rule goes first", notes():find("goes first") ~= nil, true)
 group(); SlashCmdList.BAGBRAIN("r a bank name=silk"); type_("GroupName", "silk"); preview(); check("never goes before it", notes():find("goes first"), nil)
 BagBrAInGroupAccount:SetChecked(true); Sim.click(BagBrAInGroupAccount); preview(); check("but not for the account", notes():find("rule 1 goes first") ~= nil, true)
+ns.UI.show("rules"); SlashCmdList.BAGBRAIN("r r 1"); ns.UI.show("group"); check("up to date when opened again", notes():find("goes first"), nil)
+
+-- the window knows none of its tabs: a new one only has to be added
+Sim.reset(); BagBrAInDB = nil; Sim.setBag(0, 16); ns = Test.load()
+local calls = { build = 0, shown = 0, refresh = 0 }
+local tab = { name = "new", title = "New" }
+for name in pairs(calls) do tab[name] = function(frame) calls[name] = calls[name] + 1; if name == "build" then tab.given = frame end end end
+ns.UI.addTab(tab); check("not before the window is opened", calls.build, 0); ns.UI.show(); check("the first tab", BagBrAInSlot.parent:IsShown(), 1); check("built", calls.build, 1); check("not shown", calls.shown + calls.refresh, 0); pass(2); check("nor refreshed", calls.refresh, 0)
+ns.UI.say("old"); Sim.click(BagBrAInWindow.tabs.new); check("opened", calls.shown, 1); check("its frame", tab.given:IsShown(), 1); check("the others are hidden", BagBrAInSlot.parent:IsShown(), nil); check("the line is empty", Sim.shows("old"), false)
+check("refreshed at once", calls.refresh, 1); pass(2); check("and twice a second", calls.refresh >= 4 and calls.refresh <= 5, true); ns.UI.toggle(); local before = calls.refresh; pass(2); ns.UI.refresh(); check("not while closed", calls.refresh, before)
+ns.UI.show("new"); check("opened again", calls.shown, 2); check("built once", calls.build, 1)
 
 -- choosing the item from a list
 local function choices()
@@ -244,15 +255,15 @@ local function wait() Test.wait(3) end
 BagBrAInSlot.scripts.OnClick(BagBrAInSlot)
 check("empty slot opens the list", #choices(), 2); check("sorted", choices()[1].entry.name, "Cloth"); check("count", choices()[1].entry.count, 5)
 type_("PickFind", "swo"); check("search", #choices(), 1); type_("PickFind", "")
-ns.UI.select("bank withdraw"); check("source follows", BagBrAInSource.value, "bank"); check("bank not seen", #choices(), 0)
+ns.RuleUI.select("bank withdraw"); check("source follows", BagBrAInSource.value, "bank"); check("bank not seen", #choices(), 0)
 Sim.openBank(); wait(); Sim.closeBank(); ns.UI.refresh()
 check("bank", #choices(), 1); check("summed", choices()[1].entry.count, 10)
-Sim.click(choices()[1]); check("list closed", #choices(), 0); check("in the slot", BagBrAInSlot.link:find("Apple") ~= nil, true)
-type_("Amount", "4"); ns.UI.add(); check("withdraw rule", rule().action, "take"); check("apple", rule().conditions[1][3], 4)
+check("the rules are hidden", BagBrAInFind.parent:IsShown(), nil); Sim.click(choices()[1]); check("list closed", #choices(), 0); check("the rules are back", BagBrAInFind.parent:IsShown(), 1); check("in the slot", BagBrAInSlot.link:find("Apple") ~= nil, true)
+type_("Amount", "4"); ns.RuleUI.add(); check("withdraw rule", rule().action, "take"); check("apple", rule().conditions[1][3], 4)
 Sim.guildTab = 1; Sim.openGuildBank(); QueryGuildBankTab(1); wait(); Sim.closeGuildBank()
-ns.UI.select("guild withdraw"); BagBrAInSlot.scripts.OnClick(BagBrAInSlot)
+ns.RuleUI.select("guild withdraw"); BagBrAInSlot.scripts.OnClick(BagBrAInSlot)
 check("guild", choices()[1].entry.name, "Ore"); check("guild count", choices()[1].entry.count, 9)
-ns.UI.select("vendor sell"); check("back to bags", BagBrAInSource.value, "bags"); check("bag items", #choices(), 2)
+ns.RuleUI.select("vendor sell"); check("back to bags", BagBrAInSource.value, "bags"); check("bag items", #choices(), 2)
 
 -- your other characters as recipients
 local function chars()
@@ -266,7 +277,7 @@ local function offered()
 	for _, row in ipairs(list.rows) do if row:IsShown() then names[#names + 1] = row.name end end
 	return table.concat(names, " ")
 end
-chars(); ns.UI.select("mail"); local to = BagBrAInTo
+chars(); ns.RuleUI.select("mail"); local to = BagBrAInTo
 to:SetFocus(); check("all alts, no other realm or faction", offered(), "Adabert Sellbert")
 to:SetText("se"); check("narrowed", offered(), "Sellbert")
 to.scripts.OnTabPressed(to); check("tab takes it", to:GetText(), "Sellbert"); check("list gone", offered(), "")

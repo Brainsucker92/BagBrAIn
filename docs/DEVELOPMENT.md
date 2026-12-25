@@ -33,8 +33,11 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Brain.lua` | the model that learns from those records, without touching the game |
 | `Recommend.lua` | `/bb recommend` |
 | `Request.lua` | makes a rule out of what the player asks for, or says why not |
-| `UI.lua` | the window |
+| `Widgets.lua` | what the window is built from: buttons, boxes, menus, rows |
+| `UI.lua` | the window: frame, tabs, the line at the bottom |
+| `RuleUI.lua` | its tab for the rules, with the form for single items |
 | `GroupUI.lua` | its tab for rules for groups, with the preview |
+| `SuggestUI.lua` | its tab for the recommendations |
 | `Visit.lua` | starts the rules when a window opens, removes finished rules |
 | `Vendor.lua` | selling |
 | `Transfer.lua` | moves items between bags and bank or guild bank |
@@ -60,7 +63,7 @@ mail popup.
 5. `Visit.settle` removes the one-time rules for which `Quota.done` is true.
 
 The window uses `Request.lua` as well, for single items and for groups, so there is one way
-into the rules: checks belong there, not into `Commands.lua`, `UI.lua` or `GroupUI.lua`.
+into the rules: checks belong there, not into `Commands.lua`, `RuleUI.lua` or `GroupUI.lua`.
 `Request.lua` prints nothing and returns the rule or the reason why there is none.
 `Request.read` only turns the text after `/bb rule add` into a request, and
 `Request.rule` makes the rule without saving it, for the preview. A single condition is
@@ -100,6 +103,9 @@ Everything is in `BagBrAInDB`:
 - **`Rules.all()`** gives the rules of the character and the account in one list. Its
   positions are the numbers the player sees. Only `Rules.lua` reads and changes the two
   lists themselves.
+- **A new tab** is a file that calls `UI.addTab`. `UI.lua` does not know which tabs there
+  are; their order is that of the `.toc`. It tells a tab when it is opened, and twice a
+  second as long as it is shown.
 - **Keep the rule, not its number.** A one-time rule can be done and removed at any moment,
   and all numbers after it change. `Rules.remove`, `move` and `transfer` take the rule and
   say whether it was still there; `Rules.number` tells its number now. Only `Commands.lua`
@@ -146,8 +152,9 @@ the addon.
 places, commands, messages, and `finish`, which waits until a visit is over. Every test
 file ends with `Test.done()`.
 
-Widgets are only stubs in the simulator: `tests/test_ui.lua` checks what the window does, not how
-it looks. A widget method that the addon starts to use has to be added to the stubs.
+Widgets are only stubs in the simulator: `tests/test_ui.lua` checks what the window does,
+not how it looks. A widget method that the addon starts to use has to be added to the
+stubs.
 
 Passing tests do not replace trying it in the game. The end of the
 [specification](SPEC.md) lists what still has to be checked there.

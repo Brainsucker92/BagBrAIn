@@ -2,7 +2,7 @@
 -- is being put together.
 local _, ns = ...
 ns.GroupUI = true -- nobody uses it, but Core.lua checks that this file is there
-local UI, Rules, Request = ns.UI, ns.Rules, ns.Request
+local UI, Widgets, Rules, Request = ns.UI, ns.Widgets, ns.Rules, ns.Request
 
 local ROWS = 7
 
@@ -14,7 +14,8 @@ local COMPARE = { { "=", "exactly" }, { "<=", "or lower" }, { ">=", "or higher" 
 local BINDS = { { "", "any" }, { "none", "not bound" }, { "soulbound", "soulbound" }, { "account", "account bound" },
 	{ "quest", "quest item" }, { "pickup", "on pickup" }, { "equip", "on equip" }, { "use", "on use" } }
 
-local pane, menus, boxes, account, header
+local account, header
+local menus, boxes = {}, {}
 local rows = {}
 local changed = true -- the preview has to be made again
 
@@ -87,7 +88,7 @@ end
 
 local function showFields()
 	local used = Request.groupKind(menus.action.value).fields
-	for _, name in ipairs({ "amount", "keep", "tab", "to" }) do UI.setShown(boxes[name], used[name]) end
+	for _, name in ipairs({ "amount", "keep", "tab", "to" }) do Widgets.setShown(boxes[name], used[name]) end
 end
 
 local function add()
@@ -102,17 +103,15 @@ local function add()
 end
 
 local function build(parent)
-	pane, menus, boxes = parent, {}, {}
-	wipe(rows)
 	local function menu(key, name, title, width, x, y, options, value, onSelect)
-		menus[key] = UI.dropdown("BagBrAInGroup" .. name, parent, title, width, x, y, options, value, function()
+		menus[key] = Widgets.dropdown("BagBrAInGroup" .. name, parent, title, width, x, y, options, value, function()
 			if onSelect then onSelect() end
 			changed = true
 			UI.say()
 		end)
 	end
 	local function box(key, name, title, width, x, y, numeric)
-		boxes[key] = UI.box("Group" .. name, parent, title, width, x, y, numeric)
+		boxes[key] = Widgets.box("Group" .. name, parent, title, width, x, y, numeric)
 		boxes[key]:SetScript("OnTextChanged", function() changed = true end)
 	end
 	menu("action", "Action", "Action", 120, 0, -16, function() return ACTIONS end, "never", function() showFields() end)
@@ -120,7 +119,7 @@ local function build(parent)
 	box("keep", "Keep", "Keep", 50, 256, -18, true)
 	box("tab", "Tab", "Tab", 30, 322, -18, true)
 	box("to", "To", "Recipient", 140, 374, -18)
-	UI.suggestAlts(boxes.to)
+	Widgets.suggestAlts(boxes.to)
 
 	menu("type", "Type", "Type", 140, 0, -60, types, "", function() menus.subtype.set("") end)
 	menu("subtype", "Subtype", "Subtype", 170, 190, -60, subtypes, "")
@@ -134,26 +133,21 @@ local function build(parent)
 	box("minPrice", "MinPrice", "Price from (1g20s)", 80, 300, -150)
 	box("maxPrice", "MaxPrice", "to", 80, 400, -150)
 
-	account = UI.checkbox("GroupAccount", parent, "for all characters", 4, -178)
+	account = Widgets.checkbox("GroupAccount", parent, "for all characters", 4, -178)
 	account:SetScript("OnClick", function() changed = true end)
-	UI.button(parent, "Add rule", 90, 434, -180, add)
-	header = UI.label(parent, "", 4, -214, "GameFontNormal")
+	Widgets.button(parent, "Add rule", 90, 434, -180, add)
+	header = Widgets.label(parent, "", 4, -214, "GameFontNormal")
 	for i = 1, ROWS do
-		rows[i] = UI.row(parent, i, -232)
+		rows[i] = Widgets.row(parent, i, -232)
 		rows[i]:Hide()
 	end
 	showFields()
 
 	parent:RegisterEvent("BAG_UPDATE")
 	parent:SetScript("OnEvent", function() changed = true end)
-	parent:SetScript("OnShow", function() changed = true end)
-	-- at most twice a second, so that typing and many bag events stay cheap
-	local since = 1
-	parent:SetScript("OnUpdate", function(_, elapsed)
-		since = since + elapsed
-		if changed and since >= 0.5 then since = 0; preview() end
-	end)
 end
 
-UI.addTab("group", "Group rule", build)
-UI.addTab("suggestions", "Suggestions", UI.buildSuggestions)
+UI.addTab({ name = "group", title = "Group rule", build = build,
+	shown = function() changed = true end,
+	refresh = function() if changed then preview() end end, -- not at every letter and bag event
+})

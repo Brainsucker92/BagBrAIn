@@ -36,9 +36,9 @@ refuses("Enter the name", { what = "mail" }); refuses("Sellbert, Selma", { what 
 -- the window does not say "saved" if nothing was, and keeps what was entered
 local function window() ns.UI.show("rules"); PickupContainerItem(0, 1); BagBrAInSlot.scripts.OnReceiveDrag(BagBrAInSlot) end
 local shows = Sim.shows -- also the line at the bottom of the window
-setup(); window(); ns.UI.select("mail"); BagBrAInTo:SetText("Sel"); Sim.messages = {}; ns.UI.add()
+setup(); window(); ns.RuleUI.select("mail"); BagBrAInTo:SetText("Sel"); Sim.messages = {}; ns.RuleUI.add()
 check("not saved", #ns.char.rules, 0); check("the window says why", shows("Sellbert, Selma"), true); check("does not say saved", shows("Rule saved."), false); check("entry kept", BagBrAInTo:GetText(), "Sel")
-BagBrAInTo:SetText("Selm"); ns.UI.add(); check("item kept, now saved", ns.char.rules[1].to, "Selma"); check("says saved", shows("Rule saved."), true)
+BagBrAInTo:SetText("Selm"); ns.RuleUI.add(); check("item kept, now saved", ns.char.rules[1].to, "Selma"); check("says saved", shows("Rule saved."), true)
 
 -- the name is completed for groups as well, and "never" goes first
 setup(); SlashCmdList.BAGBRAIN("rule add mail sellb quality=white"); check("completed", ns.char.rules[1].to, "Sellbert")

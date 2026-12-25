@@ -29,6 +29,9 @@ Mail.lua
 Split.lua
 Request.lua
 Button.lua
+Widgets.lua
 UI.lua
+RuleUI.lua
 GroupUI.lua
+SuggestUI.lua
 Commands.lua
