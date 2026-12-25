@@ -39,7 +39,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `RuleUI.lua` | its tab for the rules, with the form for single items |
 | `GroupUI.lua` | its tab for rules for groups, with the preview |
 | `SuggestUI.lua` | its tab for the recommendations |
-| `Visit.lua` | starts the rules when a window opens, removes finished rules |
+| `Visit.lua` | knows where the player is, starts the rules there, tells the others when it is over, removes finished rules |
 | `Vendor.lua` | selling |
 | `Transfer.lua` | moves items between bags and bank or guild bank |
 | `Bank.lua`, `Guild.lua` | what is to be moved there |
@@ -122,6 +122,11 @@ Everything is in `BagBrAInDB`:
 - **What the recommendations are made from** is listed at one place in `Recommend.lua`
   (`contents` and `choices`). If they read something new, add it there. Otherwise an old
   list is taken for the current one.
+- **Opening and closing** a bank, guild bank, vendor or mailbox is noticed only by
+  `Visit.lua`. Ask `Visit.at`, do not register the events again. When the player leaves, the
+  order matters: first the moves get their outcome, then `History.lua` looks at what is
+  left, then finished rules are removed. A job that has to end gives `Turn.join` a function
+  `left`.
 - **`Turn.lua`** is the only place that knows which jobs there are. A file that moves
   items joins with `Turn.join` and asks `Turn.mine` before it starts something, never
   while it already has its turn. Otherwise two jobs could wait for each other forever.

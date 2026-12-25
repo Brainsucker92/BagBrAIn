@@ -23,12 +23,6 @@ local job
 
 function Transfer.busy() return job ~= nil end
 
-ns.Turn.join({
-	active = Transfer.busy, holds = Transfer.busy,
-	stop = function() job.stop = true end, -- after the moves that are under way
-	over = function() return "the items have been moved" end,
-})
-
 -- An empty slot shows no lock while an item is on its way to it.
 local function inUse(slot)
 	for _, task in ipairs(job.tasks) do
@@ -161,15 +155,21 @@ end
 
 CreateFrame("Frame"):SetScript("OnUpdate", function() if job then step() end end)
 
--- For when the window was closed. A move that is under way can no longer be checked,
--- but the server normally still carries it out.
-function Transfer.cancel(kind, reason)
+-- A move that is under way can no longer be checked when the window is closed, but the
+-- server normally still carries it out.
+local function left(kind, reason)
 	if not job or job.kind ~= kind then return end
 	for _, task in ipairs(job.tasks) do
 		if task.move then Moves.conclude(task.move, "unseen") end
 	end
 	finish(reason)
 end
+
+ns.Turn.join({
+	active = Transfer.busy, holds = Transfer.busy, left = left,
+	stop = function() job.stop = true end, -- after the moves that are under way
+	over = function() return "the items have been moved" end,
+})
 
 function Transfer.start(newJob)
 	job = newJob

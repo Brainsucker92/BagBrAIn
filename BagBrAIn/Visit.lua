@@ -1,14 +1,33 @@
--- Carries out the rules when the player visits a bank, guild bank, vendor or
--- mailbox. Each place registers phases, which run one after the other.
+-- Knows when the player visits a bank, guild bank, vendor or mailbox, and carries out the
+-- rules there. Each place registers phases, which run one after the other.
 local _, ns = ...
 local Visit = {}
 ns.Visit = Visit
-local Rules, Quota, Turn = ns.Rules, ns.Quota, ns.Turn
+local Rules, Quota, Turn, Contents, History = ns.Rules, ns.Quota, ns.Turn, ns.Contents, ns.History
 
 local DELAY = 0.5 -- the window and its contents need a moment
 
-local places = {} -- kind -> { open, phases }
+local EVENTS = {
+	bank = { "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "the bank was closed" },
+	guild = { "GUILDBANKFRAME_OPENED", "GUILDBANKFRAME_CLOSED", "the guild bank was closed" },
+	vendor = { "MERCHANT_SHOW", "MERCHANT_CLOSED", "the vendor window was closed" },
+	mail = { "MAIL_SHOW", "MAIL_CLOSED", "the mailbox was closed" },
+}
+
+local places = {} -- kind -> { phases, opened }
+local open = {}   -- kind -> true
 local queue       -- { kind, phases, at }
+
+-- phases() returns a list of functions. A phase that returns true is not finished and is
+-- called again in the next frame. opened() is optional.
+function Visit.register(kind, phases, opened) places[kind] = { phases = phases, opened = opened } end
+
+-- Whether the player is at the "bank", "guild" bank, "vendor" or "mail" box, or at any of
+-- them without kind.
+function Visit.at(kind)
+	if kind then return open[kind] == true end
+	return next(open) ~= nil
+end
 
 local function begin(kind)
 	local phases = places[kind].phases()
@@ -16,21 +35,33 @@ local function begin(kind)
 	queue = { kind = kind, phases = phases, at = GetTime() + DELAY }
 end
 
--- phases() returns a list of functions. A phase that returns true is not finished
--- and is called again in the next frame. closed() is called when the window closes.
-function Visit.register(kind, openEvent, closeEvent, phases, closed)
-	places[kind] = { open = false, phases = phases }
-	ns.on(openEvent, function() places[kind].open = true; begin(kind) end)
-	ns.on(closeEvent, function()
-		places[kind].open = false
-		if queue and queue.kind == kind then queue = nil end
-		if closed then closed() end
-		Visit.settle(kind)
-	end)
+-- opening and closing ----------------------------------------------------------
+-- Everybody who has to know is told here, in this order. So nothing depends on which file
+-- was loaded first.
+local function enter(kind)
+	open[kind] = true
+	Contents.opened(kind)
+	History.opened(kind)
+	if places[kind].opened then places[kind].opened() end
+	begin(kind)
+end
+
+local function leave(kind, reason)
+	if not open[kind] then return end -- the event can come twice
+	open[kind] = nil
+	if queue and queue.kind == kind then queue = nil end
+	Turn.leave(kind, reason) -- every move under way gets its outcome,
+	History.closed(kind)     -- so now it is certain what was not done by hand,
+	Visit.settle(kind)       -- and which rules are done
+end
+
+for kind, event in pairs(EVENTS) do
+	ns.on(event[1], function() enter(kind) end)
+	ns.on(event[2], function() leave(kind, event[3]) end)
 end
 
 -- After a rule was changed: carries it out now if the player is already there.
-function Visit.again(kind) if places[kind].open then begin(kind) end end
+function Visit.again(kind) if open[kind] then begin(kind) end end
 
 function Visit.stop() queue = nil end
 function Visit.active() return queue ~= nil end

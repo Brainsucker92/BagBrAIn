@@ -233,10 +233,9 @@ hook("BuybackItem", function(index)
 end)
 
 -- using ---------------------------------------------------------------------
--- With one of these windows open, a right click does not use the item.
+-- With one of these windows open, or on a visit, a right click does not use the item.
 local windows = {}
-for _, pair in ipairs({ { "MAIL_SHOW", "MAIL_CLOSED" }, { "TRADE_SHOW", "TRADE_CLOSED" },
-	{ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }, { "GUILDBANKFRAME_OPENED", "GUILDBANKFRAME_CLOSED" } }) do
+for _, pair in ipairs({ { "TRADE_SHOW", "TRADE_CLOSED" }, { "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" } }) do
 	ns.on(pair[1], function() windows[pair[1]] = true end)
 	ns.on(pair[2], function() windows[pair[1]] = nil end)
 end
@@ -249,10 +248,10 @@ local function use(info, bag, slot)
 end
 
 hook("UseContainerItem", function(bag, slot)
-	if ns.merchantOpen then
+	if ns.Visit.at("vendor") then
 		local item = look(bag, slot)
 		if item and item.info.price > 0 then watch(item, soldByHand) end
-	elseif not ns.bankOpen and not next(windows) then
+	elseif not ns.Visit.at() and not next(windows) then
 		local info = Items.read(bag, slot)
 		if info then use(info, bag, slot) end
 	end
@@ -288,18 +287,17 @@ ns.on("MAIL_FAILED", function() mail = nil end)
 -- bank ----------------------------------------------------------------------
 -- Only what is in the bank at the end counts, so an item that is taken out again is not
 -- recorded.
-local atBank = false
 local byRule = {} -- item ID -> how many BagBrAIn has deposited by rule, less those withdrawn
 function History.bankedByRule(id, n) byRule[id] = (byRule[id] or 0) + n end
-ns.on("BANKFRAME_OPENED", function() atBank = true; wipe(byRule) end)
-ns.on("BANKFRAME_CLOSED", function()
-	if not atBank then return end -- the event can come twice
-	atBank = false
+-- Only for Visit.lua. When the bank is closed, all moves must have their outcome.
+function History.opened(kind) if kind == "bank" then wipe(byRule) end end
+function History.closed(kind)
+	if kind ~= "bank" then return end
 	for id, item in pairs(Contents.deposited()) do
 		local n = item.count - (byRule[id] or 0)
 		if n > 0 then add(id, "bank", n, describe(item.info)) end
 	end
-end)
+end
 
 -- carrying ------------------------------------------------------------------
 local function checkCarried()

@@ -133,15 +133,13 @@ local function changed() dirty = true end
 for _, event in ipairs({ "ITEM_LOCK_CHANGED", "BAG_UPDATE", "PLAYERBANKSLOTS_CHANGED", "PLAYER_REGEN_ENABLED" }) do
 	ns.on(event, changed)
 end
-ns.on("BANKFRAME_CLOSED", function()
-	if job and job.bank then finish("Sorting stopped: the bank was closed.") end
-end)
 
 -- Sorts the bank or the open guild bank tab while one of them is open, otherwise the bags.
 function Sort.start()
-	if ns.guildOpen then return ns.GuildSort.ask() end
+	if ns.Visit.at("guild") then return ns.GuildSort.ask() end
 	if job then return ns.print("Still sorting.") end
-	job = { bank = ns.bankOpen, bags = ns.bankOpen and ns.BANK or ns.BAGS, pending = {}, progress = GetTime(), count = 0 }
+	local bank = ns.Visit.at("bank")
+	job = { bank = bank, bags = bank and ns.BANK or ns.BAGS, pending = {}, progress = GetTime(), count = 0 }
 	dirty, wait = false, 0
 	frame:Show()
 	step()
@@ -153,5 +151,6 @@ turn = Turn.join({
 	sorting = true, active = Sort.active,
 	holds = function() return job ~= nil and #job.pending > 0 end,
 	stop = function() finish("Sorting stopped.") end,
+	left = function(kind, reason) if job and job.bank and kind == "bank" then finish("Sorting stopped: %s.", reason) end end,
 	over = function() return job.bank and "the bank is sorted" or "the bags are sorted" end,
 })

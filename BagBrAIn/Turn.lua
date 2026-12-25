@@ -19,6 +19,8 @@ local jobs = {}
 --   holds    returns whether it has its turn, so that all others have to wait. Without
 --            it the job only leads others, which hold the turn themselves.
 --   stop     ends it, returns false if there was nothing to stop; nil if it cannot be stopped
+--   left     optional, called with the kind of place the player has left, see Visit.lua, and
+--            the reason as text. A job there ends, and its moves get their outcome.
 --   over     returns what the others wait for, to complete "wait until ..."
 function Turn.join(job)
 	table.insert(jobs, job)
@@ -60,6 +62,11 @@ end
 function Turn.busy()
 	local job = blocker()
 	return job and job.over()
+end
+
+-- Only for Visit.lua: the player has left this place.
+function Turn.leave(kind, reason)
+	for _, job in ipairs(jobs) do if job.left then job.left(kind, reason) end end
 end
 
 -- Stops everything that can be stopped. Returns false if there was nothing.

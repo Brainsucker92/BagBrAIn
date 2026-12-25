@@ -145,5 +145,4 @@ local function phases()
 	return list
 end
 
-Visit.register("guild", "GUILDBANKFRAME_OPENED", "GUILDBANKFRAME_CLOSED", phases,
-	function() Transfer.cancel("guild", "the guild bank was closed") end)
+Visit.register("guild", phases)

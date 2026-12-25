@@ -203,15 +203,18 @@ ns.on("UI_ERROR_MESSAGE", function(text)
 	if text == ERR_MAIL_DATABASE_ERROR then refused() end
 end)
 
-Visit.register("mail", "MAIL_SHOW", "MAIL_CLOSED", function() return { propose } end, function()
+Visit.register("mail", function() return { propose } end)
+
+local function left(kind, reason)
+	if kind ~= "mail" then return end
 	prepared = nil
 	StaticPopup_Hide(POPUP)
 	if sending then
 		if sending.state == "sent" and sending.mails[1] then conclude(sending.mails[1], "unseen") end
 		sending.state = "closed" -- the game takes off the attachments itself
-		stop(#sending.mails > 0 and "the mailbox was closed" or nil)
+		stop(#sending.mails > 0 and reason or nil)
 	end
-end)
+end
 
 CreateFrame("Frame"):SetScript("OnUpdate", function() if sending then step() end end)
 
@@ -230,6 +233,6 @@ end
 -- places where the items are now.
 ns.Turn.join({
 	active = function() return sending ~= nil or prepared ~= nil end,
-	holds = Mail.busy, stop = interrupt,
+	holds = Mail.busy, stop = interrupt, left = left,
 	over = function() return sending and "the mails are sent" or "you have answered the question about the mails" end,
 })

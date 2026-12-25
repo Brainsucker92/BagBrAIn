@@ -63,22 +63,24 @@ local function lookAtTab(tab)
 	save(ns.char.names.guild, tab, found)
 end
 
-ns.on("BANKFRAME_OPENED", function() lookAtBank(); before = now end)
-for _, event in ipairs({ "BAG_UPDATE", "PLAYERBANKSLOTS_CHANGED" }) do ns.on(event, function() if ns.bankOpen then bankDue = 0 end end) end
+-- Only for Visit.lua.
+function Contents.opened(kind)
+	if kind == "bank" then lookAtBank(); before = now end
+	if kind == "guild" then wipe(tabsDue) end
+end
+for _, event in ipairs({ "BAG_UPDATE", "PLAYERBANKSLOTS_CHANGED" }) do ns.on(event, function() bankDue = 0 end) end
 -- The tab has to be noted now: the next one may be open by the time we look.
 ns.on("GUILDBANKBAGSLOTS_CHANGED", function() tabsDue[GetCurrentGuildBankTab()] = 0 end)
 
 -- Changes come in groups, so not at every event, but always before the next frame: the
 -- player can close the window at any moment.
 CreateFrame("Frame"):SetScript("OnUpdate", function()
-	if bankDue and ns.bankOpen and GetTime() >= bankDue then lookAtBank() end
-	if not ns.guildOpen or not next(tabsDue) then return end
+	if bankDue and ns.Visit.at("bank") and GetTime() >= bankDue then lookAtBank() end
+	if not ns.Visit.at("guild") or not next(tabsDue) then return end
 	for tab = 1, GetNumGuildBankTabs() do
 		if tabsDue[tab] and GetTime() >= tabsDue[tab] then lookAtTab(tab) end
 	end
 end)
-ns.on("BANKFRAME_CLOSED", function() bankDue = nil end)
-ns.on("GUILDBANKFRAME_CLOSED", function() wipe(tabsDue) end)
 
 -- asking ----------------------------------------------------------------------
 -- What is in "bags", "bank" or "guild", all tabs together: item ID -> { name, stack, count }.

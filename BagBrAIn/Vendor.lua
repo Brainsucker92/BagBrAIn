@@ -12,6 +12,7 @@ local selling -- { items, left = number, and by outcome: confirmed, refused, uns
 local visit = 0 -- stacks sold since the vendor window was opened
 
 function Vendor.busy() return selling ~= nil end
+-- It does not end when the player leaves: what the vendor takes can still be seen.
 ns.Turn.join({ active = Vendor.busy, holds = Vendor.busy, over = function() return "the items are sold" end })
 
 local function report()
@@ -31,7 +32,7 @@ end
 -- All requests are sent at once: without a vendor window, UseContainerItem would
 -- use the items instead.
 local function sell(items, left)
-	if not ns.merchantOpen then return end
+	if not Visit.at("vendor") then return end
 	for i = #items, 1, -1 do -- splitting took a moment
 		local problem = Quota.stale(items[i])
 		if problem then
@@ -76,7 +77,6 @@ local function check()
 	if #selling.items == 0 then report() end
 end
 
-ns.on("MERCHANT_SHOW", function() visit = 0 end)
-Visit.register("vendor", "MERCHANT_SHOW", "MERCHANT_CLOSED", phases)
+Visit.register("vendor", phases, function() visit = 0 end)
 
 CreateFrame("Frame"):SetScript("OnUpdate", function() if selling then check() end end)

@@ -113,14 +113,9 @@ frame:SetScript("OnUpdate", function(_, elapsed)
 	end
 end)
 
-ns.on("GUILDBANKFRAME_CLOSED", function()
-	StaticPopup_Hide("BAGBRAIN_SORT_GUILD")
-	if job then finish("Sorting stopped: the guild bank was closed.") end
-end)
-
 local function start(tab)
 	if job then return ns.print("Still sorting.") end
-	if not ns.guildOpen or GetCurrentGuildBankTab() ~= tab then
+	if not ns.Visit.at("guild") or GetCurrentGuildBankTab() ~= tab then
 		return ns.print("Not sorted: open tab %d of the guild bank again.", tab)
 	end
 	job, since = { tab = tab, load = Slots.load(tab), count = 0 }, 0
@@ -149,5 +144,10 @@ turn = Turn.join({
 	sorting = true, active = GuildSort.active,
 	holds = function() return job ~= nil and job.move ~= nil end,
 	stop = function() finish("Sorting stopped.") end,
+	left = function(kind, reason)
+		if kind ~= "guild" then return end
+		StaticPopup_Hide("BAGBRAIN_SORT_GUILD")
+		if job then finish("Sorting stopped: %s.", reason) end
+	end,
 	over = function() return "the guild bank tab is sorted" end,
 })

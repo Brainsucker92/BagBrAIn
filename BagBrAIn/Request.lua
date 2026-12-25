@@ -92,7 +92,7 @@ function Request.rule(request)
 		if not request.account and Actions.impossible(rule) then return nil, "You cannot mail to yourself." end
 	end
 	if action.tab then
-		local open = not group and ns.guildOpen and GetCurrentGuildBankTab()
+		local open = not group and ns.Visit.at("guild") and GetCurrentGuildBankTab()
 		rule.tab = tab or action.defaultTab and (open or action.defaultTab)
 	end
 

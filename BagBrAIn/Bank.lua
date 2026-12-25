@@ -31,5 +31,4 @@ local function withdraw()
 	start("withdraw", Quota.missing(stacks, function(rule) return Actions.brings(rule, "bank") end))
 end
 
-Visit.register("bank", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", function() return { deposit, withdraw } end,
-	function() Transfer.cancel("bank", "the bank was closed") end)
+Visit.register("bank", function() return { deposit, withdraw } end)
