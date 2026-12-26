@@ -181,6 +181,12 @@ Sim.openMerchant(); UseContainerItem(0, 2); Sim.run(function() return Sim.inFlig
 SlashCmdList.BAGBRAIN("history delete yes"); same("history deleted", false); check("nothing to say", #list, 0); check("why", text, "No recommendations for 2 items: 2 new.")
 list = nil; ns.Recommend.start(false, answer); Sim.step(); Sim.step(); check("start always looks", list ~= nil, true)
 
+-- also what is protected now, and which recommendations were rejected, not only how many
+setup(); put(1, 2); record(ns.char.history, 1, 2, "mail", "Kate"); get(); check("a sword to mail", list[1].to, "Kate"); Sim.put(0, 1, 2, 1, nil, ITEM_SOULBOUND); same("bound meanwhile", false); check("stays", text, "No recommendations for 1 item: 1 protected."); same("still bound", true)
+setup(); put(1, 1); record(ns.char.history, 1, 1, "bank"); get(); local info = GetContainerItemQuestInfo; GetContainerItemQuestInfo = function() return nil, 77 end; same("a quest needs it", false); check("stays as well", #list, 0); GetContainerItemQuestInfo = info
+setup(); put(1, 1); put(2, 2); record(ns.char.history, 1, 1, "bank"); record(ns.char.history, 1, 2, "bank"); get(); local one, two = list[1], list[2]; ns.Recommend.reject(one); get(); check("one left", #list, 1)
+ns.Recommend.unreject(one); ns.Recommend.reject(two); same("the other one instead", false); check("only the first", #list .. " " .. list[1].id, "1 " .. one.id)
+
 -- while it is shown only the bags count
 check("quiet", ns.Recommend.bagsChanged(), false); Sim.fire("BAG_UPDATE", 0); check("only sorted", ns.Recommend.bagsChanged(), false); put(3, 3); check("bags changed", ns.Recommend.bagsChanged(), true)
 get(); check("seen", ns.Recommend.bagsChanged(), false); SlashCmdList.BAGBRAIN("r a never item=2"); check("not the rules", ns.Recommend.bagsChanged(), false)

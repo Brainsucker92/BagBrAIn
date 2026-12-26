@@ -386,9 +386,9 @@ the minimap). Tabs:
   items before the rule is added. It is made again when the bags or the rules change.
 - "Suggestions": the list, and the summary below it. A suggestion only fills the form, and
   clears what was in it.
-  - It looks at the bags again only if their contents have changed: which items, and how
-    many of each. Moving and sorting is no change. While the tab is shown this happens by
-    itself, otherwise when it is opened.
+  - It looks at the bags again only if their contents have changed: which items, how many of
+    each, and what of them is protected or bound. Moving and sorting is no change. While the
+    tab is shown this happens by itself, otherwise when it is opened.
   - When it is opened, a changed rule, a rejection and a changed history count as well. While
     it is shown they do not, so that a rejection can be undone.
   - "Check my bags" and "also guess" always look.

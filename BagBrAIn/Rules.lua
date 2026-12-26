@@ -176,18 +176,47 @@ function Rules.worn()
 	return worn
 end
 
+-- What can change about an item in the bags and matters for the protection: whether a quest
+-- needs it, how it is bound, and why it counts as worn. Everything the protection looks at
+-- beside the item and the rule has to come from here, see Rules.bags.
+local function circumstances(info, bag, slot, worn)
+	local isQuest, questId = GetContainerItemQuestInfo(bag, slot)
+	local bind = Items.tooltip(bag, slot)
+	return (isQuest or questId or bind == "quest") and true or false, bind, worn[info.id]
+end
+
 -- Looks at the item in this slot now. Returns a function that can be asked later, wherever
 -- the item is then: why it must not leave the bags by a rule, or nil. Of the rule only the
 -- action, and for mail the recipient, are needed.
 function Rules.protection(info, bag, slot, worn)
-	local isQuest, questId = GetContainerItemQuestInfo(bag, slot)
-	local bind = Items.tooltip(bag, slot)
+	local quest, bind, wornAs = circumstances(info, bag, slot, worn)
 	return function(rule)
 		if info.id == HEARTHSTONE then return "hearthstone" end
-		if isQuest or questId or bind == "quest" then return "quest item" end
+		if quest then return "quest item" end
 		local refuses = Actions.of(rule).refuses
-		return refuses and refuses(info, bind) or worn[info.id] or Actions.impossible(rule)
+		return refuses and refuses(info, bind) or wornAs or Actions.impossible(rule)
 	end
+end
+
+-- The same text again means that the rules see the same in the bags: the same items, as many of
+-- each and as protected as before, no matter where they are. It reads every slot, so look first
+-- whether Rules.bagEvents has gone up.
+function Rules.bags()
+	local counts, parts, worn = {}, {}, Rules.worn()
+	Items.each(ns.BAGS, function(bag, slot, info, count)
+		local quest, bind, wornAs = circumstances(info, bag, slot, worn)
+		local kind = ("%d %s %s %s"):format(info.id, quest and "quest" or "", bind, wornAs or "")
+		counts[kind] = (counts[kind] or 0) + count
+	end)
+	for kind, count in pairs(counts) do table.insert(parts, kind .. " x" .. count) end
+	table.sort(parts)
+	return table.concat(parts, "\n")
+end
+
+-- Goes up with everything that can change what the rules see in the bags.
+Rules.bagEvents = 0
+for _, event in ipairs({ "BAG_UPDATE", "EQUIPMENT_SETS_CHANGED" }) do
+	ns.on(event, function() Rules.bagEvents = Rules.bagEvents + 1 end)
 end
 local function protected(rule, info, bag, slot, worn) return Rules.protection(info, bag, slot, worn)(rule) end
 

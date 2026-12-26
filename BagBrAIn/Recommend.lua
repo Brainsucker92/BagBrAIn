@@ -132,17 +132,8 @@ local function add(counts, reason) counts[reason] = (counts[reason] or 0) + 1 en
 
 -- What the list is made from -------------------------------------------------
 -- Whatever else is read for it one day has to be added here, then nobody shows an old list.
--- What is in the bags, no matter where: sorting them changes nothing. Also what of it is
--- protected because the player wears it.
-local function contents()
-	local counts, parts, worn = {}, {}, Rules.worn()
-	Items.each(ns.BAGS, function(_, _, info, count) counts[info.id] = (counts[info.id] or 0) + count end)
-	for id, count in pairs(counts) do table.insert(parts, id .. "x" .. count .. (worn[id] or "")) end
-	table.sort(parts)
-	return table.concat(parts, " ")
-end
-
--- Everything else: whether to guess, what is recorded and rejected, and the rules.
+-- What is in the bags is told by Rules.bags. This is everything else: whether to guess, what is
+-- recorded and rejected, and the rules.
 local function choices(guess)
 	return table.concat({ guess and "guess" or "", History.state(), Rules.state() }, "\n")
 end
@@ -152,7 +143,7 @@ local function finish()
 	local done = job
 	job = nil
 	frame:Hide()
-	if contents() ~= done.bags or choices(done.guess) ~= done.choices then return look(done.guess, done.report) end
+	if Rules.bags() ~= done.bags or choices(done.guess) ~= done.choices then return look(done.guess, done.report) end
 	for _, item in ipairs(done.items) do
 		local found
 		if done.model and item.reason == "new" then
@@ -207,7 +198,7 @@ function Recommend.active() return job ~= nil end
 -- Reads everything that depends on the slots at once. The model needs many frames, and until
 -- then the items can be somewhere else.
 function look(guess, report)
-	local bags, chosen = contents(), choices(guess)
+	local bags, chosen = Rules.bags(), choices(guess)
 	local everyone, own = History.record(true), History.record()
 	local all = everyone.examples
 	local lines, items, counts, judged, ruled = {}, {}, {}, {}, {}
@@ -250,20 +241,19 @@ end
 
 -- The same, but answers at once with the last list if that is still right.
 function Recommend.get(guess, report)
-	if not job and last and last.bags == contents() and last.choices == choices(guess) then
+	if not job and last and last.bags == Rules.bags() and last.choices == choices(guess) then
 		return report(last.lines, last.summary)
 	end
 	Recommend.start(guess, report)
 end
 
 -- Whether the bags contain something else than in the last list. Cheap enough to ask all
--- the time: it only looks after a bag event, or when an equipment set was saved.
-local bagEvent = false
-for _, event in ipairs({ "BAG_UPDATE", "EQUIPMENT_SETS_CHANGED" }) do ns.on(event, function() bagEvent = true end) end
+-- the time: it only looks if something can have changed.
+local seen = 0 -- Rules.bagEvents then
 function Recommend.bagsChanged()
-	if job or not last or not bagEvent then return false end
-	bagEvent = false
-	return contents() ~= last.bags
+	if job or not last or seen == Rules.bagEvents then return false end
+	seen = Rules.bagEvents
+	return Rules.bags() ~= last.bags
 end
 
 -- The player does not want a recommendation. This counts as often against it as the

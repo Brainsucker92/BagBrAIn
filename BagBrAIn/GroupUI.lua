@@ -17,8 +17,8 @@ local BINDS = { { "", "any" }, { "none", "not bound" }, { "soulbound", "soulboun
 local account, header
 local menus, boxes = {}, {}
 local rows = {}
-local changed = true -- the preview has to be made again
-local rules          -- as they were for the last one, see Rules.state
+local changed = true -- something was entered, so the preview has to be made again
+local rules, bags    -- as they were for the last one: Rules.state and Rules.bagEvents
 
 local function types()
 	local list = { { "", "any" } }
@@ -62,7 +62,7 @@ local function entered()
 end
 
 local function preview()
-	changed, rules = false, Rules.state()
+	changed, rules, bags = false, Rules.state(), Rules.bagEvents
 	local request, problem = entered()
 	local rule
 	if request then rule, problem = Request.rule(request) end
@@ -143,14 +143,10 @@ local function build(parent)
 		rows[i]:Hide()
 	end
 	showFields()
-
-	parent:RegisterEvent("BAG_UPDATE")
-	parent:RegisterEvent("EQUIPMENT_SETS_CHANGED") -- what is in one is protected
-	parent:SetScript("OnEvent", function() changed = true end)
 end
 
 UI.addTab({ name = "group", title = "Group rule", build = build,
 	shown = function() changed = true end,
 	-- not at every letter and bag event
-	refresh = function() if changed or rules ~= Rules.state() then preview() end end,
+	refresh = function() if changed or bags ~= Rules.bagEvents or rules ~= Rules.state() then preview() end end,
 })

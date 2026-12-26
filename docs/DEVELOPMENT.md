@@ -126,8 +126,11 @@ Everything is in `BagBrAInDB`:
 - **The recorded entries** are read only in `History.lua`. `History.record` tells how often
   something was done, by one character or all, and hides which entries are too old and
   which belong together.
-- **What the recommendations are made from** is listed at one place in `Recommend.lua`
-  (`contents` and `choices`). If they read something new, add it there. Otherwise an old
+- **What the protection looks at** is read at one place in `Rules.lua` (`circumstances`). So
+  `Rules.bags` can tell whether the rules still see the same in the bags, and
+  `Rules.bagEvents` whether it is worth asking. Do not register the bag events for that again.
+- **What the recommendations are made from** beside the bags is listed at one place in
+  `Recommend.lua` (`choices`). If they read something new, add it there. Otherwise an old
   list is taken for the current one.
 - **Opening and closing** a bank, guild bank, vendor or mailbox is noticed only by
   `Visit.lua`. Ask `Visit.at`, do not register the events again. When the player leaves, the

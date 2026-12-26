@@ -61,8 +61,13 @@ function History.reject(id, label, to, weight)
 end
 function History.unreject(rejection) remove(ns.char.rejected, rejection) end
 
--- The same text again means that nothing has been recorded, removed or rejected since.
-function History.state() return History.changes .. " " .. #ns.char.rejected end
+-- The same text again means that nothing has been recorded or removed since, and that the same
+-- is rejected.
+function History.state()
+	local parts = { History.changes }
+	for _, r in ipairs(ns.char.rejected) do table.insert(parts, table.concat({ r.id, r.label, r.to or "", r.weight }, " ")) end
+	return table.concat(parts, "\n")
+end
 
 function History.clear()
 	History.changes = History.changes + #ns.char.history
