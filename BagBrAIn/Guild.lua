@@ -10,9 +10,9 @@ local Slots, Tabs, Actions, Rules, Quota, Transfer, Visit = ns.Slots, ns.Tabs, n
 local TABS = 6 -- at most
 
 local function bags() return Slots.bags(ns.BAGS) end
--- search belongs to the whole round: the rules at its beginning, what was found in all tabs, see
--- conclude, and lost, see Tabs.watch, since the first tab was opened. A rule that comes later has
--- to wait for the next round: the tabs that are already done were not searched for it.
+-- search belongs to the whole round: the rules at its beginning, the book of what was found in all
+-- tabs, see Quota.search, and lost, see Tabs.watch, since the first tab was opened. A rule that comes
+-- later has to wait for the next round: the tabs that are already done were not searched for it.
 local function isDeposit(search, tab)
 	return function(rule) return search.rules[rule] and Actions.gives(rule, "guild") and (rule.tab or 1) == tab end
 end
@@ -35,7 +35,7 @@ end
 
 -- The tasks for fetching, once the tab can be read.
 local function missing(tab, search)
-	local stacks, worn, wanted = {}, Rules.worn(), isFetch(search, tab)
+	local stacks, worn = {}, Rules.worn()
 	for _, slot in ipairs(Slots.tab(tab)) do
 		local info, count = Slots.read(slot)
 		if info then
@@ -43,13 +43,7 @@ local function missing(tab, search)
 			table.insert(stacks, { info = info, count = count, rule = rule })
 		end
 	end
-	local tasks = Quota.missing(stacks, wanted, anyTab)
-	for _, stack in ipairs(stacks) do
-		if stack.rule and wanted(stack.rule) then search.found[stack.rule] = true end
-	end
-	for _, task in ipairs(tasks) do table.insert(search.tasks, task) end
-	search.read[tab] = true
-	return tasks
+	return search.book.look(stacks, isFetch(search, tab), anyTab)
 end
 
 -- Whether this tab has to be opened at all.
@@ -84,7 +78,7 @@ local function visitTab(tab, named, search)
 				state = "ready"
 			elseif loaded == false then
 				ns.print("Nothing moved: tab %d of the guild bank cannot be read.", tab)
-				search.incomplete = true
+				search.book.unread(isFetch(search, tab))
 				return
 			end
 		elseif state == "ready" then
@@ -98,30 +92,9 @@ local function visitTab(tab, named, search)
 	end
 end
 
--- After the last tab. One-time withdrawals: what was not there is not waited for,
--- what could not be moved is. Nothing changes if not every tab could be read.
-local function conclude(search)
-	if search.incomplete then return end
-	local left = {}
-	for _, task in ipairs(search.tasks) do left[task.rule] = (left[task.rule] or 0) + task.n end
-	for _, entry in ipairs(Rules.all()) do
-		local rule = entry.rule
-		if search.rules[rule] and Actions.brings(rule, "guild") and rule.count and rule.count > 0 then
-			if search.found[rule] then
-				Quota.atMost(rule, left[rule] or 0)
-			elseif rule.once and (not rule.tab or search.read[rule.tab]) then
-				local id = ns.Conditions.item(rule.conditions)
-				if id then
-					ns.print("%s is not in %s", ns.Names.link(id) or id, rule.tab and "tab " .. rule.tab .. " of the guild bank" or "the guild bank")
-				end
-			end
-		end
-	end
-end
-
 local function phases()
 	local named, list, searching = {}, {}, false
-	local search = { rules = {}, tasks = {}, found = {}, read = {} }
+	local search = { rules = {}, book = Quota.search() }
 	for _, entry in ipairs(Rules.all()) do
 		local rule = entry.rule
 		search.rules[rule] = true
@@ -137,7 +110,7 @@ local function phases()
 		return a < b
 	end)
 	for _, tab in ipairs(order) do table.insert(list, visitTab(tab, named[tab], search)) end
-	table.insert(list, function() conclude(search) end)
+	table.insert(list, function() search.book.close() end)
 	return list
 end
 

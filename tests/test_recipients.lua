@@ -76,7 +76,7 @@ play("Kate", "Alpha", "Horde", { chars = {} }); Sim.put(0, 1, 1, 5); Sim.openMai
 
 -- it is left alone there: neither replaced, nor done, nor given to a character
 play("Kate", "Alpha", "Horde", world()); Sim.put(0, 1, 1, 20); bb("mail Bankalt " .. link(1) .. " 5 account"); Sim.openMail(); wait(2); Sim.answer(true); wait(3); Sim.closeMail(); check("carried out", rules(), "")
-bb("mail Bankalt " .. link(1) .. " 9 account"); ns.db.rules[1].started = true
+bb("mail Bankalt " .. link(1) .. " 9 account"); ns.Quota.moved({ rule = ns.db.rules[1], n = 9 }, 0)
 play("Mia", "Beta", "Horde"); visit(); check("not done", rules(), "mail:Bankalt*"); bb("r character 1"); check("not given", rules(), "mail:Bankalt*"); check("says why", said("Left for the account, because Bankalt is not here: mail Bankalt 9"), true)
 bb("r character all"); check("nor with all", rules(), "mail:Bankalt*"); bb("mail Bobby " .. link(1) .. " account"); check("not replaced", rules(), "mail:Bobby* mail:Bankalt*"); check("nothing said about it", said("Replaced"), false)
 bb("mail Mina " .. link(1) .. " account"); check("one that applies is", rules(), "mail:Mina* mail:Bankalt*"); check("and named", said("Replaced: mail Bobby"), true)

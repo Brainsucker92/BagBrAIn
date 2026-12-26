@@ -99,9 +99,15 @@ function Visit.settle(kind)
 	local all = Rules.all()
 	for i = #all, 1, -1 do -- the last one first: the rules before it still hide items from it
 		local rule = all[i].rule
-		if rule.once and ns.Actions.of(rule).place == kind and Quota.done(rule) then
+		local done, others
+		if rule.once and ns.Actions.of(rule).place == kind then done, others = Quota.settle(rule) end
+		if done then
 			Rules.remove(rule)
 			ns.print(rule.unseen and "Rule removed, although the server has not confirmed everything: %s" or "Done, rule removed: %s", Rules.text(rule))
+		elseif others then
+			local realm = "-" .. GetRealmName()
+			for k, key in ipairs(others) do if key:sub(-#realm) == realm then others[k] = key:sub(1, -#realm - 1) end end
+			ns.print("Done here. The rule stays until %s %s finished as well: %s", table.concat(others, ", "), #others == 1 and "has" or "have", Rules.text(rule))
 		end
 	end
 end

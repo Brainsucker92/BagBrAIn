@@ -61,7 +61,7 @@ end
 
 -- no answer while the items are still there: the rule stays, also if it has already begun
 for _, place in ipairs({ "bank", "guild", "vendor", "mail" }) do
-	setup(); Sim.put(0, 1, 2); Sim.put(0, 2, 2); SlashCmdList.BAGBRAIN(places[place].command .. link(2)); ns.char.rules[1].started = true
+	setup(); Sim.put(0, 1, 2); Sim.put(0, 2, 2); SlashCmdList.BAGBRAIN(places[place].command .. link(2)); ns.Quota.moved({ rule = ns.char.rules[1], n = 9 }, 1)
 	visit(place, function() Sim.latency = 100 end)
 	check(place .. " begun, no answer: rule stays", #ns.char.rules, 1); check(place .. " begun, no answer: not done", said("ule removed"), false)
 	Sim.put(0, 1); Sim.put(0, 2); visit(place); check(place .. " nothing left: gone", #ns.char.rules, 0); check(place .. " nothing left: done", said("Done, rule removed"), true)

@@ -128,7 +128,15 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   do. If something is left (bank full, window closed), or the player does not have
   the item yet, it stays for the next visit. Without a number it also stays if the server
   has not answered, until nothing is left: there is no number it could exceed.
-  With `always` at the end the rule is permanent. A one-time rule goes in front of a
+  It also stays while another rule goes first for what is left.
+- With `account` it is done when every character who has begun has nothing left to do. Who does
+  not have the item changes nothing. If one has finished and another has not, the chat names who
+  is missing. A number is for all characters together and done when it is used up.
+- What a one-time rule takes out of the bank or the guild bank is only what is there: if there
+  are fewer than wanted, that is all, also if the server has not confirmed the last move. Not if
+  a tab could not be read. If nothing is found the rule waits, and the chat says at every
+  visit whether nothing is there or another rule goes first.
+- With `always` at the end the rule is permanent. A one-time rule goes in front of a
   permanent one for the same item, which applies again afterwards.
 - Instead of the item link the player can write:
   - `mo` or `mouseover`: the item under the mouse, wherever its tooltip is shown.
@@ -150,7 +158,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   `/bb rule add` is written in full, and so are `on`, `off`, `delete` and `yes` for the
   history. Numbers and options can be in any order everywhere.
 - The rules are carried out half a second after the window has opened. `/bb stop`
-  ends it. If there is nothing to do, nothing is printed.
+  ends it. If there is nothing to do, nothing is printed, except for a one-time withdrawal that
+  has found nothing.
 - Right before every move the rule is looked at again, at every place and also after the
   player has agreed to the mails. An item stays if its rule has been removed meanwhile, if
   another rule goes first now, or if it has become protected. The chat says why. Taking

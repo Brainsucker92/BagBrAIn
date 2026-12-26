@@ -78,7 +78,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
 end)
 
 -- saved variables -----------------------------------------------------------
--- ns.db is shared by the account, ns.char belongs to this character. Both exist
+-- ns.db is shared by the account, ns.char belongs to this character, who is ns.charKey. They exist
 -- from PLAYER_LOGIN on; Core.lua is loaded first, so its handler runs first.
 ns.on("PLAYER_LOGIN", function()
 	BagBrAInDB = BagBrAInDB or {}
@@ -87,7 +87,7 @@ ns.on("PLAYER_LOGIN", function()
 	ns.db.chars = ns.db.chars or {}
 	local key = UnitName("player") .. "-" .. GetRealmName()
 	ns.db.chars[key] = ns.db.chars[key] or {}
-	ns.char = ns.db.chars[key]
+	ns.char, ns.charKey = ns.db.chars[key], key
 end)
 
 -- state of the game ---------------------------------------------------------

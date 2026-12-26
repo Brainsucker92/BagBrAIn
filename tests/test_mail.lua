@@ -38,7 +38,7 @@ bb("bank deposit " .. link(1)); Sim.openBank(); finish(); check("a rule of the c
 setup() -- numbers for several recipients, one of them is the player: the others still get theirs
 bb("mail Tester " .. link(1) .. " 5 account once"); bb("mail Bob " .. link(1) .. " 3 account once"); Sim.put(0, 1, 1, 20); bb("rule preview"); check("only that one is not carried out", said("protected"), true)
 Sim.openMail(); finish(); check("asks for the other", Sim.popup.text:find("Tester", 1, true), nil); Sim.answer(true); finish(); check("three are gone", GetItemCount(1), 17); check("the other one waits for its character", #ns.db.rules .. ns.db.rules[1].to, "1Tester")
-ns.db.rules[1].count, ns.db.rules[1].started = nil, true; Sim.put(0, 1); Sim.closeMail(); Sim.openMail(); finish(); check("this character cannot finish it", #ns.db.rules, 1); Sim.closeMail()
+ns.db.rules[1].count = nil; ns.Quota.moved({ rule = ns.db.rules[1], n = 9 }, 1); Sim.put(0, 1); Sim.closeMail(); Sim.openMail(); finish(); check("this character cannot finish it", #ns.db.rules, 1); Sim.closeMail()
 
 setup() -- not bound, quest or conjured
 bb("rule add mail Bob type=Trade"); Sim.put(0, 1, 6); Sim.put(0, 2, 5); Sim.put(0, 3, 6948); visit(); check("nothing to send", Sim.popup, nil); Sim.closeMail()

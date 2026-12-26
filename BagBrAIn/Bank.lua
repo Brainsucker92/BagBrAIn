@@ -28,7 +28,7 @@ local function withdraw()
 		local _, rule = Rules.find(info, bag, slot, worn)
 		table.insert(stacks, { info = info, count = count, rule = rule })
 	end)
-	start("withdraw", Quota.missing(stacks, function(rule) return Actions.brings(rule, "bank") end))
+	start("withdraw", Quota.search().look(stacks, function(rule) return Actions.brings(rule, "bank") end))
 end
 
 Visit.register("bank", function() return { deposit, withdraw } end)

@@ -333,7 +333,11 @@ the character you are playing: there the name could belong to a stranger. The li
 "(account, Bankalt is not here)", and the next rule that matches applies. If you have a
 Bankalt on both realms, the rule applies on both.
 
-A one-time rule for the account is done once in total, by the first character that can.
+A one-time rule for the account stays until every character who has begun with it has nothing
+left to do. For example, if your bank was full and half of the items are still in your bags, the
+rule waits for you, even if another character has finished meanwhile. The chat then says who is
+missing. If you do not play that character any more, remove the rule yourself. A number such as
+`5` counts for all characters together.
 
 Rules from versions that had no rules for characters apply to the account. Log in with
 the character they are meant for and type `/bb rule character all`.

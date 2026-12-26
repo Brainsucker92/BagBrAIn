@@ -63,11 +63,12 @@ mail popup.
 1. `Reader.lua` makes a request out of `/bb bank deposit [item] 5`, and `Commands.lua` hands
    it to `Request.save`, which checks it and saves the rule.
 2. When the bank opens, `Visit.lua` runs the phases that `Bank.lua` has registered.
-3. `Quota.surplus` and `Quota.missing` turn the rules into tasks: which item, and how many at
-   most. Right before every move, `Quota.still` tells how many are left to move by then.
+3. `Quota.surplus` and, for what is taken out, `Quota.search` turn the rules into tasks: which
+   item, and how many at most. Right before every move, `Quota.still` tells how many are left to
+   move by then.
 4. `Transfer.lua` carries out the tasks and asks `Moves.lua` what has become of each move.
    That tells `Quota.lua` and `History.lua`.
-5. `Visit.settle` removes the one-time rules for which `Quota.done` is true.
+5. `Visit.settle` asks `Quota.settle` about every one-time rule and removes those that are done.
 
 The window uses `Request.lua` as well, for single items and for groups, so there is one way
 into the rules: checks belong there, not into `Commands.lua`, `RuleUI.lua` or `GroupUI.lua`.
@@ -170,6 +171,9 @@ Everything is in `BagBrAInDB`:
 - **The number left of a rule** (`rule.count`) is changed only in `Quota.lua`, and only there is
   calculated what "keep 5" or "always 20" mean for what is in the bags now. A plan is old as soon
   as it is made, so ask `Quota.still` and `Quota.refusal` right before every move.
+- **When a one-time rule is done** is decided only in `Quota.lua` as well. The places report what
+  they have seen (`Quota.search`), not what it means. `rule.started` lists the characters who
+  have begun, because a rule for the account can be carried out by several.
 - **A name is not a person.** Do not compare names of characters: `Recipients.key` is the same for
   the same one, `Recipients.reach` says whether somebody is here. A rule remembers in
   `rule.where` where its recipient was named.

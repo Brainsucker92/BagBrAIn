@@ -1,8 +1,8 @@
 -- The player's rules: an ordered list, the first match wins. It consists of the rules
 -- of this character (ns.char.rules), followed by those of the account (ns.db.rules).
 -- A rule is { action, keep, to, tab, once, count, conditions = { { field, op, value }, ... } }.
--- With once, Visit.lua removes the rule after it has been carried out; started
--- is set by the first confirmed move. count is how many are still to be moved,
+-- With once, Visit.lua removes the rule after it has been carried out; started lists the
+-- characters who have begun with it, see Quota.lua. count is how many are still to be moved,
 -- nil for all. Only rules for single items can have it. where is the place the recipient was
 -- named for, see Recipients.lua; rules saved before 2026-12-25 do not have it.
 -- What the actions mean is in Actions.lua, the conditions in Conditions.lua.
