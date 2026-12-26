@@ -71,7 +71,8 @@ check("switched", #Rules.transfer(two, true), 1); check("to the end", rules(), "
 local function item(action, id, more) local r = more or {}; r.action, r.conditions = action, { { "item", "=", id } }; return r end
 new({ version = 1, rules = { item("stock", 1, { keep = 1 }), item("mail", 2, { to = "kate", once = true }), item("bank", 3, { keep = 5 }) } })
 check("old data", rules(), "keep:1* mail:2* bank:3*"); bb("r c all"); check("moved", rules(), "keep:1 bank:3 mail:2*"); check("told", said("Moved 2, now for this character only") and said("because it mails to this character"), true)
-play("Bob"); check("Bob still has the mail", rules(), "mail:2*")
+bb("r c 3"); check("nor by its number", rules(), "keep:1 bank:3 mail:2*"); check("says why", said("because it mails to this character"), true); check("and nothing else", said("Moved"), false)
+play("Bob"); check("Bob still has the mail", rules(), "mail:2*"); bb("r c 1"); check("Bob can have it", rules(), "mail:2")
 
 new() -- together with names of items
 Sim.put(0, 1, 2, 9); Sim.put(0, 2, 3)

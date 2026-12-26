@@ -118,6 +118,8 @@ function Request.save(request)
 	local rule, problem = Request.rule(request)
 	if not rule then return nil, problem end
 	if request.action then
+		local number = Rules.twin(rule, request.account) -- the second one would never be reached
+		if number then return nil, ("You have this rule already, it is number %d."):format(number) end
 		Rules.add(rule, request.account, request.first)
 		return { rule = rule, replaced = {} }
 	end

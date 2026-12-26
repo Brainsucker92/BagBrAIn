@@ -104,7 +104,7 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   The rules of the character come before those of the account. A new rule replaces and
   `move` moves only within one of these groups.
 - `/bb rule character` and `/bb rule account`, with a number or `all`, move rules between
-  the groups. `all` leaves rules that mail to the current character for the account.
+  the groups. Rules that mail to the current character stay with the account.
 - Rules saved before version 0.1 was finished have no character. They stay with the
   account until the player moves them.
 - Conditions: item, quality, type/subtype, item level, name contains, bind type,
@@ -140,7 +140,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   every visit, so that they can be used while it is closed. That includes every tab a rule
   goes through, and the last change before closing. A tab that looks empty erases nothing.
   Withdrawing looks there first, everything else first in the bags.
-- Rules added with `/bb rule add` are permanent.
+- Rules added with `/bb rule add` are permanent. The same rule cannot be added twice for the
+  same character or the account, because the second one would never be reached.
 - Subcommands and the words keep, tab, always and account can be abbreviated to their first
   letters (`/bb b w` = `/bb bank withdraw`). `s` is sort, `sp` split, `st` stop,
   `b` bank, `bu` button. `/bb` alone opens the window, `/bb help` the help. What follows

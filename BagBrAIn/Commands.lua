@@ -61,7 +61,9 @@ end
 local function shift(rule, by)
 	local number = Rules.number(rule)
 	if not number then return ns.print("This rule is not there any more: %s", Rules.text(rule)) end
-	move(rule, tostring(number + by))
+	local target = number + by
+	if not Rules.all()[target] then return ns.print("Not moved: this is the %s rule already.", by < 0 and "first" or "last") end
+	move(rule, tostring(target))
 end
 
 -- rule: nil for all
@@ -74,7 +76,7 @@ local function transfer(rule, toAccount)
 		end
 	end
 	local moved, left = Rules.transfer(rule, toAccount)
-	ns.print("Moved %d, now for %s.", #moved, toAccount and "the whole account" or "this character only")
+	if not rule or #moved > 0 then ns.print("Moved %d, now for %s.", #moved, toAccount and "the whole account" or "this character only") end
 	for _, other in ipairs(left) do ns.print("Left for the account, because it mails to this character: %s", Rules.text(other)) end
 end
 ns.Commands = { report = report, remove = remove, shift = shift, transfer = transfer }

@@ -57,6 +57,13 @@ function Rules.nextNumber(account, first)
 	return (account and #ns.char.rules or 0) + (first and 1 or #groupOf(account) + 1)
 end
 
+-- The number of a rule in this group that says the same as this one, or nil.
+function Rules.twin(rule, account)
+	for number, entry in ipairs(Rules.all()) do
+		if entry.account == (account or false) and Rules.text(entry.rule) == Rules.text(rule) then return number end
+	end
+end
+
 -- The same text again means that the rules are the same, in the same order.
 function Rules.state()
 	local texts = {}
@@ -88,14 +95,14 @@ function Rules.move(rule, other)
 end
 
 -- Moves a rule from the account to this character or back, to the end of the list there, or
--- all of them without a rule. Returns the moved rules and those left out because they mail
--- to this character and could never be carried out here.
+-- all of them without a rule. Returns the moved rules and those left where they are because
+-- they mail to this character and could never be carried out here.
 function Rules.transfer(rule, toAccount)
 	local from, to = groupOf(not toAccount), groupOf(toAccount)
 	local moved, left = {}, {}
 	for _, other in ipairs(from) do
 		if not rule or other == rule then
-			local useless = not rule and not toAccount and Actions.impossible(other)
+			local useless = not toAccount and Actions.impossible(other)
 			table.insert(useless and left or moved, other)
 		end
 	end

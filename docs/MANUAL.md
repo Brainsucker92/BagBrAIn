@@ -322,7 +322,7 @@ own kind.
 
 `/bb rule character 2` and `/bb rule account 2` move a rule from one kind to the other.
 With `all` instead of the number they move all rules. Rules that mail to the character
-you are playing are then left for the account, because nobody can mail to themselves.
+you are playing stay with the account, because nobody can mail to themselves.
 
 A one-time rule for the account is done once in total, by the first character that can.
 

@@ -60,6 +60,8 @@ end
 check("two rows", #rows(), 2)
 type_("Find", "bbb"); check("search", #rows(), 1); check("keeps its number", rows()[1].text:GetText():find("^2%. ") ~= nil, true)
 Sim.click(rows()[1].up); check("moved", ns.char.rules[1].conditions[1][3], "bbb")
+Sim.messages = {}; type_("Find", ""); Sim.click(rows()[1].up); check("the first stays", ns.char.rules[1].conditions[1][3], "bbb"); check("up: says why", Sim.messages[1]:find("the first rule already", 1, true) ~= nil, true)
+Sim.messages = {}; Sim.click(rows()[2].down); check("the last stays", ns.char.rules[2].conditions[1][3], "aaa"); check("down: says why", Sim.messages[1]:find("the last rule already", 1, true) ~= nil, true); type_("Find", "bbb")
 Sim.click(rows()[1].remove); check("removed", #ns.char.rules, 1); check("row gone", #rows(), 0)
 
 -- a row belongs to its rule, also if the numbers have changed since it was drawn
@@ -208,6 +210,8 @@ pick(BagBrAInGroupType, "Trade Goods"); preview(); check("type matches", matched
 pick(BagBrAInGroupSubtype, "Metal & Stone"); pick(BagBrAInGroupAction, "Put into the bank"); type_("GroupKeep", "2")
 addGroup(); check("group rule", rule().action, "bank"); check("keep", rule().keep, 2); check("conditions", #rule().conditions, 2)
 check("subtype with spaces", rule().conditions[2][3], "metal & stone")
+addGroup(); check("a second click", #ns.char.rules, 1); check("says why", Sim.shows("You have this rule already, it is number 1."), true)
+type_("GroupKeep", "3"); addGroup(); check("a different one", #ns.char.rules, 2); BagBrAInGroupAccount:SetChecked(true); addGroup(); check("and for the account", #ns.db.rules, 1)
 pick(BagBrAInGroupType, "Armor"); check("subtype reset", BagBrAInGroupSubtype.value, "")
 group(); pick(BagBrAInGroupQuality, "Common (white)"); pick(BagBrAInGroupCompare, "or lower")
 type_("GroupName", "silk"); type_("GroupMinPrice", "2s 50c"); type_("GroupMaxLevel", "80")
