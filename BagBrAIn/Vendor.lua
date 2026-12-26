@@ -3,7 +3,7 @@
 local _, ns = ...
 local Vendor = {}
 ns.Vendor = Vendor
-local Quota, Moves, Visit = ns.Quota, ns.Moves, ns.Visit
+local Stacks, Moves, Visit = ns.Stacks, ns.Moves, ns.Visit
 
 local MAX_STACKS = 12 -- the vendor buys back only the last 12
 local TIMEOUT = 5
@@ -33,18 +33,8 @@ end
 -- use the items instead.
 local function sell(items, left)
 	if not Visit.at("vendor") then return end
-	for i = #items, 1, -1 do -- splitting took a moment
-		local problem = Quota.stale(items[i])
-		if problem then
-			ns.print("Not sold, %s: %s", problem, items[i].info.link)
-			table.remove(items, i)
-		end
-	end
 	selling = { items = items, left = left, confirmed = {}, refused = {}, unseen = {} }
-	for _, item in ipairs(items) do
-		item.move = Moves.start({ rule = item.rule, info = item.info, n = item.count, place = "vendor", out = true,
-			from = { bag = item.bag, slot = item.slot } })
-	end
+	for _, item in ipairs(items) do item.move = Stacks.start(item) end
 	ns.act(function() for _, item in ipairs(items) do UseContainerItem(item.bag, item.slot) end end)
 end
 
@@ -52,14 +42,14 @@ local function phases()
 	local items, left
 	return { function()
 		if not items then
-			items, left = Quota.stacks(function(rule, info) return ns.Actions.gives(rule, "vendor") and info.price > 0 end), 0
+			items, left = Stacks.plan("vendor"), 0
 			while #items > MAX_STACKS - visit do
 				table.remove(items)
 				left = left + 1
 			end
 			if #items == 0 and left == 0 then return end
 		end
-		if ns.Split.prepare(items, "sold") then return true end
+		if not Stacks.ready(items) then return true end
 		sell(items, left)
 	end }
 end

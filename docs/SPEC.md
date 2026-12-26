@@ -164,7 +164,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 
 - `/bb vendor sell <item link> [keep <number>]`: all, or all but this number
 - `/bb vendor sell <item link> <number>`: only this number, one time
-- The numbers are exact. If necessary one stack is split, which needs a free slot.
+- The numbers are exact. If necessary one stack is split, which needs a free slot. With
+  "keep" they are counted again after that, as for mail.
 - At most 12 stacks per visit, so everything can still be bought back.
 - Prints what was sold and the money earned. Never sells items without a price.
 - "Not sold" is said only if the server has refused: the item is free again and still there.
@@ -230,7 +231,9 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 - Shows recipients, items and postage, and asks once per visit before sending. Sent
   mail cannot be recalled.
 - Sends only what is still in the same slot as when the player agreed, and still has its
-  rule.
+  rule. The number to keep is counted again right before each mail: if the player has used
+  some meanwhile, fewer are sent, and the chat says how many stay. It never sends more than
+  the player has agreed to.
 - Does not touch a mail the player is writing.
 - Skips soulbound and conjured items. Sends the next mail only after the server
   has confirmed the previous one. Never mails to the current character: a rule for this

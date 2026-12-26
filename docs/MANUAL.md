@@ -304,6 +304,8 @@ mails is open, nothing is split and the chat says why.
 - Nothing is mailed to the character you are playing. To send something there from all your
   other characters, add `account` to the command.
 - To mail a part of a stack, it is split first. This needs a free bag slot.
+- With `keep 5` you still have 5 afterwards, also if you use some while the question is open:
+  then fewer are sent, and the chat says so.
 
 ## Rules
 

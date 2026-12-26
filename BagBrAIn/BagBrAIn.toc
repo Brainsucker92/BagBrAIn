@@ -20,6 +20,8 @@ Rules.lua
 Quota.lua
 History.lua
 Moves.lua
+Split.lua
+Stacks.lua
 Brain.lua
 Recommend.lua
 Visit.lua
@@ -29,7 +31,6 @@ Bank.lua
 Guild.lua
 GuildSort.lua
 Mail.lua
-Split.lua
 Request.lua
 Reader.lua
 Button.lua

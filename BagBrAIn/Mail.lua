@@ -3,7 +3,7 @@
 local _, ns = ...
 local Mail = {}
 ns.Mail = Mail
-local Items, Quota, Moves, Visit = ns.Items, ns.Quota, ns.Moves, ns.Visit
+local Items, Stacks, Moves, Visit = ns.Items, ns.Stacks, ns.Moves, ns.Visit
 
 local POSTAGE = 30 -- copper for each attachment
 local PAUSE = 0.3  -- between attaching and sending, and between two mails
@@ -37,7 +37,7 @@ end
 
 local function plan()
 	local mails, current = {}, {}
-	for _, stack in ipairs(Quota.stacks(function(rule) return ns.Actions.gives(rule, "mail") end)) do
+	for _, stack in ipairs(Stacks.plan("mail")) do
 		local to = stack.rule.to
 		local key = ns.Recipients.key(to)
 		local mail = current[key]
@@ -81,46 +81,31 @@ StaticPopupDialogs[POPUP] = {
 -- A mail leaves or stays as a whole, and the game says itself which of them.
 local function send(mail, subject)
 	mail.moves = {}
-	for i, stack in ipairs(mail.attached) do
-		mail.moves[i] = Moves.start({ rule = stack.rule, info = stack.info, n = stack.count, place = "mail", out = true,
-			from = { bag = stack.bag, slot = stack.slot } })
-	end
+	for i, stack in ipairs(mail.attached) do mail.moves[i] = Stacks.start(stack) end
 	ns.act(function() SendMail(mail.to, subject, "") end)
 end
 local function conclude(mail, outcome)
 	for _, move in ipairs(mail.moves) do Moves.conclude(move, outcome) end
 end
 
--- Attaches what may still go and is where it was when the player agreed. The rest is not
--- tried again.
+-- What the game does not take is not tried again.
 local function attach(mail)
 	mail.attached = {}
 	for _, stack in ipairs(mail.stacks) do
-		local problem = Quota.stale(stack)
-		if not problem then
-			local left
-			ns.act(function()
-				PickupContainerItem(stack.bag, stack.slot)
-				if CursorHasItem() then ClickSendMailItemButton(#mail.attached + 1) end
-				left = CursorHasItem()
-				if left then ClearCursor() end
-			end)
-			if left then
-				ns.print("Cannot be mailed: %s", stack.info.link)
-			else
-				table.insert(mail.attached, stack)
-			end
+		local left
+		ns.act(function()
+			PickupContainerItem(stack.bag, stack.slot)
+			if CursorHasItem() then ClickSendMailItemButton(#mail.attached + 1) end
+			left = CursorHasItem()
+			if left then ClearCursor() end
+		end)
+		if left then
+			ns.print("Cannot be mailed: %s", stack.info.link)
 		else
-			ns.print("Not mailed, %s: %s", problem, stack.info.link)
+			table.insert(mail.attached, stack)
 		end
 	end
 	mail.stacks = mail.attached
-end
-
--- Whether everything attached may still go.
-local function valid(mail)
-	for _, stack in ipairs(mail.attached) do if Quota.stale(stack, true) then return false end end
-	return true
 end
 
 local function complete(mail)
@@ -147,12 +132,12 @@ local function step()
 			if now > sending.deadline then stop("you are writing a mail yourself") end
 			return
 		end
-		if ns.Split.prepare(mail.stacks, "mailed") then return end
+		if not Stacks.ready(mail.stacks) then return end
 		attach(mail)
 		if #mail.attached == 0 then table.remove(sending.mails, 1) return end
 		sending.state, sending.at, sending.deadline = "attached", now + PAUSE, now + TIMEOUT
 	elseif sending.state == "attached" then
-		if not valid(mail) then -- without what has to stay
+		if not Stacks.valid(mail.attached) then -- without what has to stay
 			ClearSendMail()
 			sending.state, sending.at, sending.deadline = "attach", now + PAUSE, nil
 		elseif complete(mail) then

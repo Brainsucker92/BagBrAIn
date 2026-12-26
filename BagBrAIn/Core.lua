@@ -21,7 +21,7 @@ end
 -- after a restart. Without them BagBrAIn does nothing but say so.
 -- Every file puts something with its own name into ns, that is how we know it is there.
 local FILES = { "Turn", "Items", "Slots", "Tabs", "Contents", "Names", "Recipients", "Layout", "Sort", "Actions", "Rules", "Quota", "History", "Moves",
-	"Brain", "Recommend", "Visit", "Vendor", "Transfer", "Bank", "Guild", "GuildSort", "Mail", "Split", "Request", "Reader", "Button",
+	"Split", "Stacks", "Brain", "Recommend", "Visit", "Vendor", "Transfer", "Bank", "Guild", "GuildSort", "Mail", "Request", "Reader", "Button",
 	"Widgets", "UI", "RuleUI", "GroupUI", "SuggestUI", "Commands" }
 
 -- While loading, this takes the place of a missing file. It can be indexed and called,

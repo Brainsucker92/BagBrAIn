@@ -96,8 +96,8 @@ function Quota.surplus(filter)
 	return tasks
 end
 
--- The same for vendor and mail, stack by stack: a list of { bag, slot, info, count,
--- n, rule }. n is how many of the stack are to go, see Split.prepare. If several
+-- The same for vendor and mail, stack by stack, only for Stacks.lua: a list of { bag, slot, info,
+-- count, n, rule }. n is how many of the stack are to go, see Stacks.ready. If several
 -- rules share a stack, each gets an entry, with the same from = { count }.
 -- Locked stacks cannot be moved now and are left out, unless evenLocked is true.
 function Quota.stacks(filter, evenLocked)

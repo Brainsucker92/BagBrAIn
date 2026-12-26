@@ -48,7 +48,8 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Bank.lua`, `Guild.lua` | what is to be moved there |
 | `GuildSort.lua` | what is special about sorting a guild bank tab: the question, the open tab, the daily limit |
 | `Mail.lua` | preparing, confirming and sending mail |
-| `Split.lua` | splitting stacks, also for `Vendor.lua` and `Mail.lua` |
+| `Split.lua` | `/bb split`, and splitting a stack for `Stacks.lua` |
+| `Stacks.lua` | the stacks for a vendor or a mail: plans, splits and checks them until they may go |
 | `Button.lua` | the minimap button |
 | `Commands.lua` | `/bb` |
 
@@ -148,6 +149,9 @@ Everything is in `BagBrAInDB`:
 - **The guild bank looks empty** until the server has sent the tab. Moving something
   before that could swap items. `Tabs.open` waits for it. Only `Tabs.lua` opens a tab: so it
   can tell the player's choice from ours, see `Tabs.watch`.
+- **A stack for a vendor or a mail** comes from `Stacks.plan` and may go when `Stacks.ready` has
+  returned true. It is split, checked and counted there, and what must not go is taken off the
+  list with a word in the chat. Do not look into it before.
 - **`CursorHasItem` is nil** for items picked up in the guild bank. Use
   `Slots.cursorBusy`.
 - **The number left of a rule** (`rule.count`) is changed only in `Quota.lua`.
