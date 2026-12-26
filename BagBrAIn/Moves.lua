@@ -15,7 +15,7 @@ end
 
 -- Call this right before sending the move, while the slots still show how it was. If the
 -- game does not even start it, just forget it.
--- move: rule, info of the item, n
+-- move: entry, the task or stack from Quota.lua it belongs to; info of the item, n
 --   place     "bank", "guild", "vendor" or "mail"
 --   out       whether the items leave the bags
 --   from, to  slots, see Slots.lua; without to the items just disappear
@@ -63,7 +63,7 @@ function Moves.conclude(move, outcome)
 	move.outcome = outcome
 	if outcome == "refused" then return outcome end
 	local id, n, unseen = move.info.id, move.n, outcome == "unseen"
-	if unseen then Quota.unseen(move.rule, n) else Quota.moved(move.rule, n) end
+	if unseen then Quota.unseen(move.entry, n) else Quota.moved(move.entry, n) end
 	-- What the rules do must not look like the player's own choice. In doubt History has to
 	-- record too little: so a deposit without an answer counts, and a withdrawal does not.
 	if move.place == "vendor" then History.sold(id, n)

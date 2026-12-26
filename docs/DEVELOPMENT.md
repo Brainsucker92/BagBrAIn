@@ -63,7 +63,8 @@ mail popup.
 1. `Reader.lua` makes a request out of `/bb bank deposit [item] 5`, and `Commands.lua` hands
    it to `Request.save`, which checks it and saves the rule.
 2. When the bank opens, `Visit.lua` runs the phases that `Bank.lua` has registered.
-3. `Quota.surplus` and `Quota.missing` turn the rules into tasks: which item, how many.
+3. `Quota.surplus` and `Quota.missing` turn the rules into tasks: which item, and how many at
+   most. Right before every move, `Quota.still` tells how many are left to move by then.
 4. `Transfer.lua` carries out the tasks and asks `Moves.lua` what has become of each move.
    That tells `Quota.lua` and `History.lua`.
 5. `Visit.settle` removes the one-time rules for which `Quota.done` is true.
@@ -166,7 +167,9 @@ Everything is in `BagBrAInDB`:
   list with a word in the chat. Do not look into it before.
 - **`CursorHasItem` is nil** for items picked up in the guild bank. Use
   `Slots.cursorBusy`.
-- **The number left of a rule** (`rule.count`) is changed only in `Quota.lua`.
+- **The number left of a rule** (`rule.count`) is changed only in `Quota.lua`, and only there is
+  calculated what "keep 5" or "always 20" mean for what is in the bags now. A plan is old as soon
+  as it is made, so ask `Quota.still` and `Quota.refusal` right before every move.
 - **A name is not a person.** Do not compare names of characters: `Recipients.key` is the same for
   the same one, `Recipients.reach` says whether somebody is here. A rule remembers in
   `rule.where` where its recipient was named.

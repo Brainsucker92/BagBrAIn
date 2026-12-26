@@ -155,6 +155,12 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   player has agreed to the mails. An item stays if its rule has been removed meanwhile, if
   another rule goes first now, or if it has become protected. The chat says why. Taking
   something out of a bank is not affected by the protection.
+- Right before every move it is counted again as well. If the player uses some meanwhile or gets
+  more, the number to keep or to carry is still right at the end. Only what is already on its
+  way cannot be taken back.
+- "Keep n" counts enchanted copies of an item separately, so none of them is given away in place
+  of another. For a number the bags should have, all copies count together: if the player
+  carries an enchanted sword, "always one" is fulfilled.
 - Preview: list the items each rule matches right now, without acting.
 - Built in, always first: quest items, equipped items, items in equipment sets
   and the hearthstone are never sold, mailed or put in a bank. Bound items are not
@@ -164,8 +170,7 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 
 - `/bb vendor sell <item link> [keep <number>]`: all, or all but this number
 - `/bb vendor sell <item link> <number>`: only this number, one time
-- The numbers are exact. If necessary one stack is split, which needs a free slot. With
-  "keep" they are counted again after that, as for mail.
+- The numbers are exact. If necessary one stack is split, which needs a free slot.
 - At most 12 stacks per visit, so everything can still be bought back.
 - Prints what was sold and the money earned. Never sells items without a price.
 - "Not sold" is said only if the server has refused: the item is free again and still there.
@@ -185,7 +190,7 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 - Withdrawing, also from the guild bank, always leaves one slot of a normal bag
   free, because splitting a stack needs one. Existing stacks are still filled, and
   special-purpose bags may become full. The rest stays for the next visit.
-- Deposits first, then withdraws. Numbers count for each kind of item.
+- Deposits first, then withdraws. In a rule for a group, numbers count for each kind of item.
 - Fills existing stacks first. Reports items that did not fit.
 - Different items move at the same time, the stacks of one item one after the other.
 

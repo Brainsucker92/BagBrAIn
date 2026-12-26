@@ -26,8 +26,7 @@ local function bound(_, bind) if BOUND[bind] then return "bound to you" end end
 -- fills     the number is how many the bags should have
 -- out       out(rule, carried, banked()): how many should leave the bags, from the numbers in
 --           the bags and in the bank. Without it the action never takes anything from them.
--- into      into(rule, carried, there): how many should come into the bags, from the
---           numbers in the bags and at the place
+-- into      the same for how many should come into the bags. Only Quota.lua asks for these two.
 -- refuses   refuses(info, bind): why it must not be done with this item, or nil
 -- impossible  impossible(rule): why the character the player is on can never do it, or nil
 -- absent    absent(rule): why the rule does not apply to this character at all, or nil
@@ -39,10 +38,10 @@ Actions.list = {
 		into = function(rule, carried) return rule.keep - carried end },
 	{ name = "reserve", label = "Reserve in bank", place = "bank", number = "needed",
 		out = function(rule, _, banked) return rule.keep - banked() end,
-		into = function(rule, _, there) return there - rule.keep end },
+		into = function(rule, _, banked) return banked() - rule.keep end },
 	{ name = "bank", label = "Put into the bank", place = "bank", allBut = true, out = allBut },
 	{ name = "take", label = "Take out of the bank", place = "bank", internal = true,
-		into = function(_, _, there) return there end },
+		into = function(_, _, banked) return banked() end },
 	{ name = "guild", label = "Put into guild bank", place = "guild", tab = true, defaultTab = 1, allBut = true, out = allBut, refuses = bound },
 	{ name = "fetch", label = "Take from guild bank", place = "guild", tab = true, number = "needed", fills = true,
 		into = function(rule, carried) return rule.keep - carried end },

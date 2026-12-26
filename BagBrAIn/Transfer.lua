@@ -37,7 +37,7 @@ end
 -- planning -------------------------------------------------------------------
 -- The stack to take next: one of exactly the wanted size, otherwise the largest.
 -- Without one, returns nil and, if known, why.
-local function findSource(task, slots)
+local function findSource(task, want, slots)
 	local best, bestCount, reason
 	for _, slot in ipairs(slots) do
 		local info, count, locked = Slots.read(slot)
@@ -47,7 +47,7 @@ local function findSource(task, slots)
 				if not known then reason = refusal end
 			elseif locked then
 				reason = "it is locked"
-			elseif not best or bestCount ~= task.want and (count == task.want or count > bestCount) then
+			elseif not best or bestCount ~= want and (count == want or count > bestCount) then
 				best, bestCount = slot, count
 			end
 		end
@@ -101,22 +101,23 @@ end
 
 local function close(task, reason) task.done, task.reason = true, reason end
 
--- Starts the next move of a task or closes it. Returns whether a move was started.
-local function nextMove(task, pending)
-	if task.want <= 0 then return close(task) end
+-- Starts the next move of a task, which still has to move want items, or closes it. Returns
+-- whether a move was started.
+local function nextMove(task, want, pending)
+	if want <= 0 then return close(task) end
 	local deposit = job.verb == "deposit"
-	local from, count = findSource(task, job.from())
+	local from, count = findSource(task, want, job.from())
 	if not from then
 		return close(task, count)
 	end
 	local info = Slots.read(from)
-	local to, n = findTarget(info, job.to(), math.min(count, task.want))
+	local to, n = findTarget(info, job.to(), math.min(count, want))
 	if not to then
 		if pending > 0 then return end -- a slot can still become free or filled
 		return close(task, deposit and job.where .. " is full" or "your bags are full (one slot is kept free)")
 	end
 
-	local move = Moves.start({ rule = task.rule, info = info, n = n, place = job.kind, out = deposit, from = from, to = to })
+	local move = Moves.start({ entry = task, info = info, n = n, place = job.kind, out = deposit, from = from, to = to })
 	if not Slots.move(from, to, n < count and n or nil) then return close(task, "the item cannot be moved") end
 	task.move = move
 	return true
@@ -126,7 +127,7 @@ local function check(task)
 	local move = task.move
 	local outcome = Moves.check(move, TIMEOUT)
 	if outcome == "confirmed" then
-		task.moved, task.want, task.move = task.moved + move.n, task.want - move.n, nil
+		task.moved, task.move = task.moved + move.n, nil
 	elseif outcome then
 		task.move = nil
 		close(task, "the server did not confirm the last move")
@@ -137,20 +138,24 @@ local function check(task)
 end
 
 local function step()
-	local pending, open = 0, 0
+	local pending, idle = 0, false
 	for _, task in ipairs(job.tasks) do
 		if task.move then check(task) end
-		if task.move then pending = pending + 1 end
+		if task.move then pending = pending + 1 elseif not task.done then idle = true end
 	end
+	if pending == job.limit or pending > 0 and not idle then return end
 	local reason = job.stop and "as you asked" or job.forbidden and job.forbidden()
 		or Slots.cursorBusy() and "there is something on the cursor"
-	for _, task in ipairs(job.tasks) do
-		if not reason and not task.done and not task.move and pending < job.limit and nextMove(task, pending) then
+	local open = {}
+	for _, task in ipairs(job.tasks) do if not task.done then table.insert(open, task) end end
+	local still, waiting = Quota.still(open), false
+	for _, task in ipairs(open) do
+		if not reason and not task.move and pending < job.limit and nextMove(task, still[task], pending) then
 			pending = pending + 1
 		end
-		if not task.done and task.want > 0 then open = open + 1 end
+		if not task.done and still[task] > 0 then waiting = true end
 	end
-	if pending == 0 and (reason or open == 0) then finish(open > 0 and reason or nil) end
+	if pending == 0 and (reason or not waiting) then finish(waiting and reason or nil) end
 end
 
 CreateFrame("Frame"):SetScript("OnUpdate", function() if job then step() end end)

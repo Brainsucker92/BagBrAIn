@@ -66,4 +66,53 @@ Sim.mailFails, Sim.mailError, Sim.failTimes = true, ERR_MAIL_DATABASE_ERROR, 2; 
 ns = Test.places(); Sim.latency = 0.5; SlashCmdList.BAGBRAIN("rule add bank type=Trade"); bags(20, 20, 20); Sim.openBank(); run(moving)
 SlashCmdList.BAGBRAIN("bank deposit " .. link(1) .. " 5"); Test.finish(); check("one stack and five", carried(), 35); check("done", said("Done, rule removed"), true)
 
+-- The number to keep or to have is right at the end, at whatever moment the player uses some or gets
+-- more. Only what is already on its way then cannot be taken back.
+local function has(id) local n = 0; for slot = 1, 12 do local other, count = Sim.get(0, slot); if other == id then n = n + count end end return n end
+local function change(n) -- to the potions in the bags; false if the game does not let the player use any now
+	if n > 0 then for slot = 12, 1, -1 do if not Sim.get(0, slot) then Sim.put(0, slot, 4, n); Sim.fire("BAG_UPDATE", 0); return true end end end
+	for slot = 1, 12 do
+		local id, count = Sim.get(0, slot); local _, _, locked = GetContainerItemInfo(0, slot)
+		if id == 4 and not locked and count > -n then Sim.put(0, slot, 4, count + n); Sim.fire("BAG_UPDATE", 0); return true end
+	end
+	return false
+end
+local function stocked(bag) for slot = 1, 10 do Sim.put(bag, slot, 4, 10) end end
+local function carrying() for slot = 1, 5 do Sim.put(0, slot, 4, 20) end; Sim.put(0, 6, 4, 10); Sim.put(0, 7, 4, 10) end
+local counted = { -- the command, what is there, and how many the player should have at the end
+	{ "bank deposit", "bank deposit potion keep 20", carrying, Sim.openBank, 20 }, { "bank stock, too many", "bank stock potion 20", carrying, Sim.openBank, 20 },
+	{ "guild deposit", "guild deposit potion keep 20 always", carrying, Sim.openGuildBank, 20 }, { "vendor", "vendor sell potion keep 20", carrying, Sim.openMerchant, 20, sold = true },
+	{ "bank stock, too few", "bank stock potion 60", function() stocked(-1) end, Sim.openBank, 60, into = true },
+	{ "guild withdraw", "guild withdraw potion 60 always", function() stocked(101) end, Sim.openGuildBank, 60, into = true },
+}
+for _, case in ipairs(counted) do
+	local name, command, fill, open, want = unpack(case)
+	for _, n in ipairs({ -6, 20 }) do
+		local late, checked = 0, 0
+		for moment = 0, 16 do
+			ns = Test.places(); Sim.latency = 0.3; if case.into then Sim.put(0, 12, 4, 6) end; fill();
+			SlashCmdList.BAGBRAIN((command:gsub("potion", link(4)))); assert(ns.char.rules[1], command); open(); wait(moment * 0.15)
+			local start, sent, changed = ns.Moves.start, 0, change(n); ns.Moves.start = function(...) sent = sent + 1; return start(...) end
+			Test.finish()
+			-- Nothing was sent after that, and it had to be: it was too late.
+			local right = has(4) == want or case.sold and n > 0 and has(4) == want + n
+			if changed and not right and sent == 0 then late = late + 1 elseif changed then checked = checked + 1; check(name .. ", " .. n .. " after " .. moment * 0.15, right and want or has(4), want) end
+		end
+		check(name .. ", " .. n .. ": in time", checked >= (case.sold and 3 or 6), true) -- the vendor takes all at once
+	end
+end
+
+-- Stopped while the last items are on their way: nothing was left out, so there is nothing to say.
+ns = Test.places(); Sim.latency = 0.5; bags(20); SlashCmdList.BAGBRAIN("rule add bank keep 5 type=Trade"); Sim.openBank(); run(moving); SlashCmdList.BAGBRAIN("stop"); Sim.messages = {}; Test.finish()
+check("moved all the same", carried(), 5); check("not called stopped", said("Stopped"), false)
+
+-- A number that was asked for stays that number, and a kind of item is counted with all its copies.
+ns = Test.places(); Sim.latency = 0.5; carrying(); SlashCmdList.BAGBRAIN("bank deposit potion 50"); Sim.openBank(); run(moving); change(-6); Test.finish(); check("fifty", has(4), 120 - 6 - 50)
+for _, place in ipairs({ "bank", "guild" }) do
+	ns = Test.places(); Sim.put(0, 1, 2, 1, "9:0:0:0:0:0:0"); Sim.put(place == "bank" and -1 or 101, 1, 2); Sim.put(0, 2, 1, 5)
+	SlashCmdList.BAGBRAIN((place == "bank" and "bank stock " or "guild withdraw ") .. link(2) .. " 1 always"); SlashCmdList.BAGBRAIN(place .. " deposit " .. link(1))
+	if place == "bank" then Sim.openBank() else Sim.openGuildBank() end; Test.finish(); check(place .. ": the enchanted one is enough", has(2), 1); check(place .. ": it was looked at", has(1), 0)
+	Sim.put(0, 1); if place == "bank" then Sim.closeBank(); Sim.openBank() else Sim.closeGuildBank(); Sim.openGuildBank() end; Test.finish(); check(place .. ": now it is needed", has(2), 1)
+end
+
 Test.done()

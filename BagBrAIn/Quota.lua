@@ -17,9 +17,53 @@ local function budget()
 	}
 end
 
+-- how many -------------------------------------------------------------------
+-- How many of each item are in the bags (or in the bank): by key, which tells enchanted copies
+-- apart, and by ID for all copies together.
+local function count(bags)
+	local counts = {}
+	Items.each(bags, function(_, _, info, n)
+		counts[info.key], counts[info.id] = (counts[info.key] or 0) + n, (counts[info.id] or 0) + n
+	end)
+	return counts
+end
+
+-- Only here is it calculated how many a rule wants to move, from what is there: due(entry, carried)
+-- with the counts of the bags. What is given away is counted for each copy, so that "keep 1" does
+-- not give away the enchanted one. For what the player wants to have, any copy will do.
+local function calculator()
+	local inBank
+	return function(entry, carried)
+		local rule, info, action = entry.rule, entry.info, Actions.of(entry.rule)
+		local function banked()
+			inBank = inBank or count(ns.BANK)
+			return inBank[info.key] or 0
+		end
+		if not entry.into then return action.out(rule, carried[info.key] or 0, banked) end
+		return rule.count and math.huge or action.into(rule, carried[info.id] or 0, banked)
+	end
+end
+
 -- whether a plan still holds -------------------------------------------------
 -- Between the plan and a move the player may have removed the rule, put another one in front
--- of it, saved an equipment set or moved the item. So the jobs ask right before every move.
+-- of it, saved an equipment set, moved the item, used some or got more. So the jobs ask right before
+-- every move: Quota.still how many, and Quota.refusal whether from this slot.
+
+-- For a list of tasks or stacks, in the order they are to go: how many of each may go right now, as
+-- entry -> number. Never more than its n.
+function Quota.still(entries)
+	local numbers, carried, due = {}, count(ns.BAGS), calculator()
+	for _, entry in ipairs(entries) do
+		local n, info = math.max(math.min(due(entry, carried), entry.n), 0), entry.info
+		numbers[entry] = n
+		if entry.into then
+			carried[info.id] = (carried[info.id] or 0) + n
+		else
+			carried[info.key] = (carried[info.key] or 0) - n
+		end
+	end
+	return numbers
+end
 
 -- Returns why the rule of this entry must not move the item in this slot, or nil. bag is nil
 -- for the guild bank.
@@ -33,43 +77,27 @@ local function objection(entry, info, bag, slot)
 	return Rules.number(entry.rule) and "the rule does not apply any more" or "the rule has been removed"
 end
 
--- For a task from Quota.surplus or Quota.missing: returns why it must not take the item in
--- this slot, or nil. Also returns whether that was already so when the task was planned:
--- then it is no news for the player.
-function Quota.refusal(task, info, slot)
-	local reason = objection(task, info, slot.bag, slot.slot)
-	return reason, reason and task.known[reason] or false
-end
-
--- For an entry from Quota.stacks: returns why it must not be sold or mailed, or nil. Also
--- returns whether the reason is the stack itself. evenLocked: it is already attached.
-function Quota.stale(stack, evenLocked)
-	local info, count, locked = Items.read(stack.bag, stack.slot)
-	if not info or info.key ~= stack.info.key or count ~= stack.count or locked and not evenLocked then
-		return "it has been moved or changed", true
-	end
-	return objection(stack, info, stack.bag, stack.slot), false
+-- For a task or a stack: returns why it must not take the item in this slot, or nil. Also returns
+-- whether that was already so when a task was planned: then it is no news for the player.
+function Quota.refusal(entry, info, slot)
+	local reason = objection(entry, info, slot.bag, slot.slot)
+	return reason, reason and entry.known and entry.known[reason] or false
 end
 
 -- planning -------------------------------------------------------------------
--- How many of each kind of item are in the bags (or in the bank), by key.
-function Quota.carried(bags)
-	local carried = {}
-	Items.each(bags or ns.BAGS, function(_, _, info, count) carried[info.key] = (carried[info.key] or 0) + count end)
-	return carried
+-- Leaves out the tasks that have nothing to do.
+local function busy(tasks)
+	local numbers = Quota.still(tasks)
+	for i = #tasks, 1, -1 do if numbers[tasks[i]] <= 0 then table.remove(tasks, i) end end
+	return tasks
 end
 
 -- Tasks for Transfer.lua: everything whose rule passes the filter, except the number that
--- the rule says to keep. Each is { info, want, rule }, for all stacks of this item together.
--- What else is in it is only for Quota.refusal.
+-- the rule says to keep. Each is { info, rule, n }, for all stacks of this item together. n is how
+-- many it may move at most, what it has moved is taken off. How many it really has to move
+-- changes with what the player does: ask Quota.still. The rest is only for this file.
 function Quota.surplus(filter)
-	local tasks, known, carried, worn = {}, {}, Quota.carried(), Rules.worn()
-	local quota = budget()
-	local inBank
-	local function bankedOf(key)
-		inBank = inBank or Quota.carried(ns.BANK)
-		return inBank[key] or 0
-	end
+	local tasks, known, carried, worn, quota = {}, {}, count(ns.BAGS), Rules.worn(), budget()
 	local function ruleOf(info, bag, slot)
 		local _, rule, protected = Rules.find(info, bag, slot, worn)
 		if rule and not protected and filter(rule) then return rule end
@@ -77,14 +105,13 @@ function Quota.surplus(filter)
 	Items.each(ns.BAGS, function(bag, slot, info)
 		local rule = not known[info.key] and ruleOf(info, bag, slot)
 		if rule then
-			known[info.key] = { info = info, rule = rule, rules = {}, known = {} }
-			local want = Actions.of(rule).out(rule, carried[info.key], function() return bankedOf(info.key) end)
+			local task = { info = info, rule = rule, n = math.huge, rules = {}, known = {} }
 			if rule.count then
-				want = math.max(math.min(want, carried[info.key], quota.left(rule)), 0)
-				quota.take(rule, want)
+				task.n = math.max(math.min(carried[info.key], quota.left(rule)), 0)
+				quota.take(rule, task.n)
 			end
-			known[info.key].want = want
-			if want > 0 then table.insert(tasks, known[info.key]) end
+			known[info.key] = task
+			table.insert(tasks, task)
 		end
 	end)
 	Items.each(ns.BAGS, function(bag, slot, info) -- the stacks of an item can be bound differently
@@ -93,7 +120,7 @@ function Quota.surplus(filter)
 		local rule = ruleOf(info, bag, slot)
 		if rule then task.rules[rule] = true else task.known[objection(task, info, bag, slot)] = true end
 	end)
-	return tasks
+	return busy(tasks)
 end
 
 -- The same for vendor and mail, stack by stack, only for Stacks.lua: a list of { bag, slot, info,
@@ -101,7 +128,7 @@ end
 -- rules share a stack, each gets an entry, with the same from = { count }.
 -- Locked stacks cannot be moved now and are left out, unless evenLocked is true.
 function Quota.stacks(filter, evenLocked)
-	local all, stacks, left, worn = {}, {}, Quota.carried(), Rules.worn()
+	local all, stacks, left, due, worn = {}, {}, count(ns.BAGS), calculator(), Rules.worn()
 	local shared, keys = {}, {} -- key -> { rules, stacks }, for numbers to several recipients
 	local quota = budget()
 	Items.each(ns.BAGS, function(bag, slot, info, count, locked)
@@ -131,7 +158,7 @@ function Quota.stacks(filter, evenLocked)
 	end
 	for i, stack in ipairs(all) do
 		local key, rule = stack.info.key, stack.rule
-		local n = math.min(stack.count, Actions.of(rule).out(rule, left[key]), quota.left(rule))
+		local n = math.min(stack.count, due(stack, left), quota.left(rule))
 		if n == stack.count or n > 0 and not another(i, n) then
 			stack.n = n
 			left[key] = left[key] - n
@@ -166,7 +193,7 @@ end
 -- of { info, count, rule } of what is there, isWanted(rule) whether the rule applies.
 -- searching(rule): more may be elsewhere, so its count must not be reduced yet.
 function Quota.missing(stacks, isWanted, searching)
-	local tasks, known, carried, available, quota = {}, {}, Quota.carried(), {}, budget()
+	local tasks, known, available, quota = {}, {}, {}, budget()
 	for _, stack in ipairs(stacks) do
 		local key = stack.info.key
 		available[key] = (available[key] or 0) + stack.count
@@ -182,28 +209,22 @@ function Quota.missing(stacks, isWanted, searching)
 		local task = known[stack.info.key]
 		if task and not task.rules[stack.rule] then task.known["the rule does not apply any more"] = true end
 	end
-	for i = #tasks, 1, -1 do
-		local task = tasks[i]
-		local rule, there = task.rule, available[task.info.key]
-		if rule.count then
-			task.want = math.min(there, quota.left(rule))
-			quota.take(rule, task.want)
-		else
-			task.want = Actions.of(rule).into(rule, carried[task.info.key] or 0, there)
-		end
-		if task.want <= 0 then table.remove(tasks, i) end
+	for _, task in ipairs(tasks) do
+		task.n = math.min(available[task.info.key], quota.left(task.rule))
+		quota.take(task.rule, task.n)
 	end
 	-- Fewer there than asked for: that is all, do not wait for somebody to bring more.
 	for rule, n in pairs(quota.planned) do
 		if not (searching and searching(rule)) then Quota.atMost(rule, n) end
 	end
-	return tasks
+	return busy(tasks)
 end
 
 -- keeping count --------------------------------------------------------------
--- The server has confirmed that this rule has moved n items.
-function Quota.moved(rule, n)
-	rule.started = true
+-- The server has confirmed that n items of this task or stack have been moved.
+function Quota.moved(entry, n)
+	local rule = entry.rule
+	entry.n, rule.started = entry.n - n, true
 	if rule.count then rule.count = rule.count - n end
 end
 
@@ -211,9 +232,9 @@ end
 -- closed or the server does not answer. They count as moved: better move too few the
 -- next time than too many. Without a number there cannot be too many: the rule stays until
 -- nothing is left, and that can be seen.
-function Quota.unseen(rule, n)
-	if rule.count then rule.unseen = true end
-	Quota.moved(rule, n)
+function Quota.unseen(entry, n)
+	if entry.rule.count then entry.rule.unseen = true end
+	Quota.moved(entry, n)
 end
 
 -- There are only n items for this rule. The rest is not waited for.
@@ -224,7 +245,7 @@ function Quota.atMost(rule, n) if rule.count then rule.count = math.min(rule.cou
 function Quota.lacking(rule)
 	if rule.count then return rule.count > 0 end
 	local id, alone = ns.Conditions.item(rule.conditions)
-	return not alone or GetItemCount(id) < rule.keep
+	return not alone or calculator()({ rule = rule, info = { id = id }, into = true }, count(ns.BAGS)) > 0
 end
 
 -- Whether a rule with once has nothing left to do.

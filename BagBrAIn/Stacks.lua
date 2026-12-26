@@ -41,28 +41,24 @@ local function settling(stack)
 	return stack.from and stack.from.changed and GetTime() < stack.from.changed + TIMEOUT
 end
 
--- The number to keep is counted again. Returns how many of each stack may go if these are fewer
--- than planned, as stack -> n, or nil. It must not be asked while a split is under way.
-local function fewer(stacks)
-	local carried, result = Quota.carried(), nil
-	for _, stack in ipairs(stacks) do
-		local key = stack.info.key
-		local n = math.max(math.min(stack.n, Actions.of(stack.rule).out(stack.rule, carried[key] or 0)), 0)
-		if n < stack.n then
-			result = result or {}
-			result[stack] = n
-		end
-		carried[key] = (carried[key] or 0) - n
+-- Whether the stack still is what it was when it was planned, and may go. Returns nil, or why not and
+-- whether the stack itself has changed. attached: it is on a mail already, so it is locked.
+local function problem(stack, attached)
+	local info, count, locked = Items.read(stack.bag, stack.slot)
+	if not info or info.key ~= stack.info.key or count ~= stack.count or locked and not attached then
+		return "it has been moved or changed", true
 	end
-	return result
+	return (Quota.refusal(stack, info, stack)), false
 end
 
-local function reduce(stacks, numbers)
+-- Leaves out what has to stay by now, because of the number to keep.
+local function reduce(stacks)
+	local still = Quota.still(stacks)
 	local first, stay = {}, {} -- by kind of item: the stack to name it, and how many stay
 	for i = #stacks, 1, -1 do
 		local stack = stacks[i]
-		local n, key = numbers[stack], stack.info.key
-		if n then
+		local n, key = still[stack], stack.info.key
+		if n < stack.n then
 			first[key], stay[key] = stack, (stay[key] or 0) + stack.n - n
 			stack.n = n
 			if n == 0 then table.remove(stacks, i) end
@@ -89,15 +85,14 @@ function Stacks.ready(stacks)
 	for i = #stacks, 1, -1 do
 		local stack = stacks[i]
 		if stack.from then stack.count = stack.from.count end
-		local problem, changed = Quota.stale(stack)
-		if problem then
+		local reason, changed = problem(stack)
+		if reason then
 			if changed and settling(stack) then return false end
-			say(stack, problem)
+			say(stack, reason)
 			table.remove(stacks, i)
 		end
 	end
-	local numbers = fewer(stacks)
-	if numbers then reduce(stacks, numbers) end
+	reduce(stacks)
 	for i, stack in ipairs(stacks) do
 		if stack.n < stack.count then
 			stack.target, stack.deadline = Split.off(stack.info, stack.bag, stack.slot, stack.n, ns.BAGS), GetTime() + TIMEOUT
@@ -114,12 +109,13 @@ end
 
 -- Whether all of them may still go, after Stacks.ready. They can be attached to a mail already.
 function Stacks.valid(stacks)
-	for _, stack in ipairs(stacks) do if Quota.stale(stack, true) then return false end end
-	return fewer(stacks) == nil
+	local still = Quota.still(stacks)
+	for _, stack in ipairs(stacks) do if problem(stack, true) or still[stack] < stack.n then return false end end
+	return true
 end
 
 -- Call this right before the stack goes. Returns the move, see Moves.lua.
 function Stacks.start(stack)
-	return Moves.start({ rule = stack.rule, info = stack.info, n = stack.count, place = stack.place, out = true,
+	return Moves.start({ entry = stack, info = stack.info, n = stack.count, place = stack.place, out = true,
 		from = { bag = stack.bag, slot = stack.slot } })
 end

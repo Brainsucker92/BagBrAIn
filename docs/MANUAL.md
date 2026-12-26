@@ -67,7 +67,8 @@ With `always` at the end it is carried out at every visit.
 | `keep 5` | all but 5 |
 
 A plain number cannot be combined with `keep`, and with `always` only when
-withdrawing.
+withdrawing. `keep 5` is still right at the end if you use some of them or get more while
+the items are being moved.
 
 **For this character or for all.** A command applies to the character you are playing.
 With `account` at the end it applies to all your characters:

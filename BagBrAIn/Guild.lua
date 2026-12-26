@@ -103,7 +103,7 @@ end
 local function conclude(search)
 	if search.incomplete then return end
 	local left = {}
-	for _, task in ipairs(search.tasks) do left[task.rule] = (left[task.rule] or 0) + task.want end
+	for _, task in ipairs(search.tasks) do left[task.rule] = (left[task.rule] or 0) + task.n end
 	for _, entry in ipairs(Rules.all()) do
 		local rule = entry.rule
 		if search.rules[rule] and Actions.brings(rule, "guild") and rule.count and rule.count > 0 then
