@@ -10,13 +10,17 @@ local Slots, Tabs, Actions, Rules, Quota, Transfer, Visit = ns.Slots, ns.Tabs, n
 local TABS = 6 -- at most
 
 local function bags() return Slots.bags(ns.BAGS) end
-local function isDeposit(tab) return function(rule) return Actions.gives(rule, "guild") and (rule.tab or 1) == tab end end
+-- search belongs to the whole round: the rules at its beginning, what was found in all tabs, see
+-- conclude, and lost, see Tabs.watch, since the first tab was opened. A rule that comes later has
+-- to wait for the next round: the tabs that are already done were not searched for it.
+local function isDeposit(search, tab)
+	return function(rule) return search.rules[rule] and Actions.gives(rule, "guild") and (rule.tab or 1) == tab end
+end
 -- A fetch rule without a tab takes from any tab.
-local function isFetch(rule, tab) return Actions.brings(rule, "guild") and (rule.tab == nil or rule.tab == tab) end
+local function isFetch(search, tab)
+	return function(rule) return search.rules[rule] and Actions.brings(rule, "guild") and (rule.tab == nil or rule.tab == tab) end
+end
 local function anyTab(rule) return Actions.brings(rule, "guild") and not rule.tab end
-
--- search belongs to the whole visit: what was found in all tabs, see conclude, and lost, see
--- Tabs.watch, since the first tab was opened.
 local function start(verb, tab, tasks, search)
 	if #tasks == 0 then return end
 	local function slots() return Slots.tab(tab) end
@@ -31,7 +35,7 @@ end
 
 -- The tasks for fetching, once the tab can be read.
 local function missing(tab, search)
-	local stacks, worn = {}, Rules.worn()
+	local stacks, worn, wanted = {}, Rules.worn(), isFetch(search, tab)
 	for _, slot in ipairs(Slots.tab(tab)) do
 		local info, count = Slots.read(slot)
 		if info then
@@ -39,9 +43,9 @@ local function missing(tab, search)
 			table.insert(stacks, { info = info, count = count, rule = rule })
 		end
 	end
-	local tasks = Quota.missing(stacks, function(rule) return isFetch(rule, tab) end, anyTab)
+	local tasks = Quota.missing(stacks, wanted, anyTab)
 	for _, stack in ipairs(stacks) do
-		if stack.rule and isFetch(stack.rule, tab) then search.found[stack.rule] = true end
+		if stack.rule and wanted(stack.rule) then search.found[stack.rule] = true end
 	end
 	for _, task in ipairs(tasks) do table.insert(search.tasks, task) end
 	search.read[tab] = true
@@ -49,11 +53,12 @@ local function missing(tab, search)
 end
 
 -- Whether this tab has to be opened at all.
-local function needed(tab)
+local function needed(tab, search)
+	local wanted = isFetch(search, tab)
 	for _, entry in ipairs(Rules.all()) do
-		if isFetch(entry.rule, tab) and Quota.lacking(entry.rule) then return true end
+		if wanted(entry.rule) and Quota.lacking(entry.rule) then return true end
 	end
-	return #Quota.surplus(isDeposit(tab)) > 0
+	return #Quota.surplus(isDeposit(search, tab)) > 0
 end
 
 -- named: a rule asks for this very tab, otherwise it is only searched.
@@ -65,7 +70,7 @@ local function visitTab(tab, named, search)
 			Visit.stop()
 			return
 		elseif state == "new" then
-			if not needed(tab) then return end
+			if not needed(tab, search) then return end
 			if tab > GetNumGuildBankTabs() then
 				if named then ns.print("The guild bank has no tab %d.", tab) end
 				return
@@ -84,7 +89,7 @@ local function visitTab(tab, named, search)
 			end
 		elseif state == "ready" then
 			state = "deposited"
-			start("deposit", tab, Quota.surplus(isDeposit(tab)), search)
+			start("deposit", tab, Quota.surplus(isDeposit(search, tab)), search)
 		else
 			start("withdraw", tab, missing(tab, search), search)
 			return
@@ -101,7 +106,7 @@ local function conclude(search)
 	for _, task in ipairs(search.tasks) do left[task.rule] = (left[task.rule] or 0) + task.want end
 	for _, entry in ipairs(Rules.all()) do
 		local rule = entry.rule
-		if Actions.brings(rule, "guild") and rule.count and rule.count > 0 then
+		if search.rules[rule] and Actions.brings(rule, "guild") and rule.count and rule.count > 0 then
 			if search.found[rule] then
 				Quota.atMost(rule, left[rule] or 0)
 			elseif rule.once and (not rule.tab or search.read[rule.tab]) and rule.conditions[1][1] == "item" then
@@ -115,8 +120,10 @@ end
 
 local function phases()
 	local named, list, searching = {}, {}, false
+	local search = { rules = {}, tasks = {}, found = {}, read = {} }
 	for _, entry in ipairs(Rules.all()) do
 		local rule = entry.rule
+		search.rules[rule] = true
 		if anyTab(rule) then searching = true
 		elseif Actions.of(rule).place == "guild" then named[rule.tab or 1] = true end
 	end
@@ -128,7 +135,6 @@ local function phases()
 		if searching and (a == open) ~= (b == open) then return a == open end
 		return a < b
 	end)
-	local search = { tasks = {}, found = {}, read = {} }
 	for _, tab in ipairs(order) do table.insert(list, visitTab(tab, named[tab], search)) end
 	table.insert(list, function() conclude(search) end)
 	return list

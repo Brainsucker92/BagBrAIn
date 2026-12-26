@@ -16,10 +16,13 @@ local EVENTS = {
 
 local places = {} -- kind -> { phases, opened }
 local open = {}   -- kind -> true
-local queue       -- { kind, phases, at }
+local queue       -- { kind, phases, at, begun, again }: the round that is going on or about to begin
 
--- phases() returns a list of functions. A phase that returns true is not finished and is
--- called again in the next frame. opened() is optional.
+-- phases() returns a list of functions for one round through the rules. A phase that returns true
+-- is not finished and is called again in the next frame. Rules can come at any moment; then there
+-- is another round after this one, so a place does not have to care whether it has missed them.
+-- Only the player ends a round before its last phase, by leaving or stopping it. opened() is
+-- optional.
 function Visit.register(kind, phases, opened) places[kind] = { phases = phases, opened = opened } end
 
 -- Whether the player is at the "bank", "guild" bank, "vendor" or "mail" box, or at any of
@@ -61,7 +64,10 @@ for kind, event in pairs(EVENTS) do
 end
 
 -- After a rule was changed: carries it out now if the player is already there.
-function Visit.again(kind) if open[kind] then begin(kind) end end
+function Visit.again(kind)
+	if not open[kind] then return end
+	if queue and queue.kind == kind and queue.begun then queue.again = true else begin(kind) end
+end
 
 function Visit.stop() queue = nil end
 function Visit.active() return queue ~= nil end
@@ -75,9 +81,14 @@ CreateFrame("Frame"):SetScript("OnUpdate", function()
 	if not queue or GetTime() < queue.at then return end
 	if not Turn.mine(turn) then return end
 	if ns.Slots.cursorBusy() then return end
-	local phase = queue.phases[1]
-	if not phase then queue = nil return end
 	local current = queue
+	local phase = current.phases[1]
+	if not phase then
+		queue = nil
+		if current.again then begin(current.kind) end
+		return
+	end
+	current.begun = true
 	if not phase() then table.remove(current.phases, 1) end
 end)
 

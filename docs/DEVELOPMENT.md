@@ -134,6 +134,9 @@ Everything is in `BagBrAInDB`:
   order matters: first the moves get their outcome, then `History.lua` looks at what is
   left, then finished rules are removed. A job that has to end gives `Turn.join` a function
   `left`.
+- **One round after the other.** The phases of a place are one round through the rules. If a rule
+  comes while they run, `Visit.lua` begins another round after the last phase. So a phase
+  can keep what it knows in local variables until the end of its round.
 - **`Turn.lua`** is the only place that knows which jobs there are. A file that moves
   items joins with `Turn.join` and asks `Turn.mine` before it starts something, never
   while it already has its turn. Otherwise two jobs could wait for each other forever.

@@ -122,7 +122,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   group such as all grey items.
 - Commands for a single item (`/bb bank`, `guild`, `vendor`, `mail`) work anywhere.
   They put the rule first and replace the previous one for this item. Every rule that is
-  replaced is named. If the player is already at the place, it is carried out at once.
+  replaced is named. If the player is already at the place, it is carried out at once, or
+  right after the rules that are just being carried out there. These are always finished.
 - Such a command is carried out once: the rule is removed when nothing is left to
   do. If something is left (bank full, window closed), or the player does not have
   the item yet, it stays for the next visit. Without a number it also stays if the server
