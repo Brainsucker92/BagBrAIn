@@ -109,10 +109,11 @@ local function conclude(search)
 		if search.rules[rule] and Actions.brings(rule, "guild") and rule.count and rule.count > 0 then
 			if search.found[rule] then
 				Quota.atMost(rule, left[rule] or 0)
-			elseif rule.once and (not rule.tab or search.read[rule.tab]) and rule.conditions[1][1] == "item" then
-				local id = rule.conditions[1][3]
-				ns.print("%s is not in %s", ns.Names.link(id) or id,
-					rule.tab and "tab " .. rule.tab .. " of the guild bank" or "the guild bank")
+			elseif rule.once and (not rule.tab or search.read[rule.tab]) then
+				local id = ns.Conditions.item(rule.conditions)
+				if id then
+					ns.print("%s is not in %s", ns.Names.link(id) or id, rule.tab and "tab " .. rule.tab .. " of the guild bank" or "the guild bank")
+				end
 			end
 		end
 	end

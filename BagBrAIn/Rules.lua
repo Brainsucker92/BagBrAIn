@@ -5,17 +5,13 @@
 -- is set by the first confirmed move. count is how many are still to be moved,
 -- nil for all. Only rules for single items can have it. where is the place the recipient was
 -- named for, see Recipients.lua; rules saved before 2026-12-25 do not have it.
--- What the actions mean is in Actions.lua.
+-- What the actions mean is in Actions.lua, the conditions in Conditions.lua.
 local _, ns = ...
 local Rules = {}
 ns.Rules = Rules
-local Items, Actions, Recipients = ns.Items, ns.Actions, ns.Recipients
+local Items, Actions, Conditions, Recipients = ns.Items, ns.Actions, ns.Conditions, ns.Recipients
 
 local HEARTHSTONE = 6948
-local QUALITIES = { poor = 0, grey = 0, gray = 0, common = 1, white = 1, uncommon = 2, green = 2, rare = 3, blue = 3,
-	epic = 4, purple = 4, legendary = 5, orange = 5, artifact = 6, heirloom = 7 }
-local QUALITY_NAMES = { [0] = "grey", "white", "green", "blue", "epic", "legendary", "artifact", "heirloom" }
-local BINDS = { none = true, soulbound = true, account = true, quest = true, pickup = true, equip = true, use = true }
 
 ns.on("PLAYER_LOGIN", function()
 	ns.db.rules = ns.db.rules or {}
@@ -124,39 +120,7 @@ function Rules.transfer(rule, toAccount)
 	return moved, left
 end
 
--- matching ------------------------------------------------------------------
-local function compare(a, op, b)
-	if op == "=" then return a == b end
-	if op == "<" then return a < b end
-	if op == ">" then return a > b end
-	if op == "<=" then return a <= b end
-	return a >= b
-end
-
--- What a condition looks at. bind needs a tooltip, so it is read only on demand.
-local FIELDS = {
-	item = function(info) return info.id end,
-	quality = function(info) return info.quality end,
-	level = function(info) return info.level end,
-	price = function(info) return info.price end,
-	type = function(info) return info.type:lower() end,
-	subtype = function(info) return info.subtype:lower() end,
-	name = function(info) return info.name:lower() end,
-	bind = function(info, bag, slot) return (Items.tooltip(bag, slot, info.link)) end,
-}
-
-local function matches(rule, info, bag, slot)
-	for _, condition in ipairs(rule.conditions) do
-		local field, op, value = unpack(condition)
-		local actual = FIELDS[field](info, bag, slot)
-		if field == "name" then
-			if not actual:find(value, 1, true) then return false end
-		elseif not compare(actual, op, value) then
-			return false
-		end
-	end
-	return #rule.conditions > 0
-end
+local function matches(rule, info, bag, slot) return Conditions.match(rule.conditions, info, bag, slot) end
 
 -- built-in protection -------------------------------------------------------
 -- The IDs of equipped items and equipment sets. A second copy of such an item is
@@ -253,40 +217,6 @@ function Rules.sharing(info, bag, slot, worn)
 	return found
 end
 
--- conditions as text --------------------------------------------------------
-local function parsePrice(text)
-	text = text:gsub("%s", "")
-	local number = tonumber(text)
-	if number then return number end
-	local gold, silver, copper = text:match("(%d+)g"), text:match("(%d+)s"), text:match("(%d+)c")
-	if text:gsub("%d+[gsc]", "") ~= "" then return end -- something else than 1g20s5c
-	return (tonumber(gold) or 0) * 10000 + (tonumber(silver) or 0) * 100 + (tonumber(copper) or 0)
-end
-
-local PARSERS = {
-	item = function(text) return tonumber(text:match("item:(%d+)") or text) end,
-	quality = function(text) return QUALITIES[text:lower()] or tonumber(text) end,
-	level = tonumber,
-	price = parsePrice,
-	type = string.lower, subtype = string.lower, name = string.lower,
-	bind = function(text) text = text:lower(); return BINDS[text] and text or nil end,
-}
-local NUMERIC = { quality = true, level = true, price = true }
-
-function Rules.isField(field) return PARSERS[field] ~= nil end
-
--- Makes a condition out of what the player has written or chosen, such as "quality", "<=",
--- "green". Returns it, or nil and what is wrong.
-function Rules.condition(field, op, text)
-	if field == "name" and op == "~" then op = "=" end
-	if op ~= "=" and not (NUMERIC[field] and (op == "<" or op == ">" or op == "<=" or op == ">=")) then
-		return nil, field .. " cannot be used with " .. op .. "."
-	end
-	local value = text ~= "" and PARSERS[field](text)
-	if not value then return nil, "Cannot read the value of " .. field .. "." end
-	return { field, op, value }
-end
-
 function Rules.text(rule)
 	local action = Actions.of(rule)
 	local parts = { action.name }
@@ -295,14 +225,7 @@ function Rules.text(rule)
 	if rule.count then table.insert(parts, rule.count) end
 	if rule.tab then table.insert(parts, "tab " .. rule.tab) end
 	if rule.keep and action.allBut then table.insert(parts, "keep " .. rule.keep) end
-	for _, condition in ipairs(rule.conditions) do
-		local field, op, value = unpack(condition)
-		if field == "quality" then value = QUALITY_NAMES[value] or value end
-		if field == "item" then value = ns.Names.link(value) or value end
-		if field == "price" then value = GetCoinTextureString(value) end
-		if type(value) == "string" and field ~= "item" and field ~= "price" and value:find(" ") then value = '"' .. value .. '"' end
-		table.insert(parts, field .. op .. value)
-	end
+	for _, condition in ipairs(rule.conditions) do table.insert(parts, Conditions.text(condition)) end
 	if rule.once then table.insert(parts, "once") end
 	return table.concat(parts, " ")
 end
@@ -316,13 +239,13 @@ end
 -- replace each other, and are served in the order they were given.
 function Rules.setForItem(rule, account)
 	local removed = {}
-	local id = rule.conditions[1][3]
+	local id = Conditions.item(rule.conditions)
 	local rules = groupOf(account)
 	local position = 1
 	for i = #rules, 1, -1 do
 		local old = rules[i]
-		local conditions = old.conditions
-		local sameItem = #conditions == 1 and conditions[1][1] == "item" and conditions[1][3] == id and not Actions.absent(old)
+		local other, alone = Conditions.item(old.conditions)
+		local sameItem = alone and other == id and not Actions.absent(old)
 		if sameItem and counted(rule) and counted(old) and Recipients.key(old.to) ~= Recipients.key(rule.to) then
 			position = math.max(position, i + 1)
 		elseif sameItem and (old.once or not rule.once) then

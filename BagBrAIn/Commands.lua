@@ -127,7 +127,7 @@ local function ruleHelp()
 	ns.print("/bb rule add account ... - for all your characters instead of this one")
 	ns.print("Actions: never, keep, stock <number>, reserve <number>, bank, guild tab <number>, fetch <number> tab <number>, mail <name>")
 	ns.print("bank, guild and mail can be followed by keep <number>: all but this number")
-	ns.print("Conditions: item, quality, type, subtype, level, name, bind, price")
+	ns.print("Conditions: %s", ns.Conditions.names())
 	ns.print('Example: /bb rule add bank quality<=white type=Armor level<100 name="old"')
 end
 

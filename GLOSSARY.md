@@ -10,6 +10,11 @@ What the player wants done with an item or a group of items at a bank, guild ban
 vendor or mailbox.
 _Avoid_: filter, setting
 
+**Condition**:
+What an item must be for a **Rule** to match, for example its quality or its name. All
+conditions of a rule have to match.
+_Avoid_: criterion, filter, field
+
 **Request**:
 What the player asks for with a command or in the window. It becomes a **Rule**, or is
 refused with a reason.

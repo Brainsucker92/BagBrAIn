@@ -4,7 +4,7 @@
 local _, ns = ...
 local Reader = {}
 ns.Reader = Reader
-local Actions, Rules, Request, Names = ns.Actions, ns.Rules, ns.Request, ns.Names
+local Actions, Conditions, Request, Names = ns.Actions, ns.Conditions, ns.Request, ns.Names
 
 -- words ------------------------------------------------------------------------
 -- Returns the first of the names that starts with the word, or nil.
@@ -188,9 +188,9 @@ function Reader.group(text)
 	while rest ~= "" do
 		local field, op, after = condition()
 		field = field and field:lower()
-		if not field or not Rules.isField(field) then return unread() end
+		if not field or not Conditions.isField(field) then return unread() end
 		local value, remaining = takeValue(after)
-		local made, problem = Rules.condition(field, op, value or "")
+		local made, problem = Conditions.make(field, op, value or "")
 		if not made then return nil, problem end
 		table.insert(request.conditions, made)
 		rest = remaining

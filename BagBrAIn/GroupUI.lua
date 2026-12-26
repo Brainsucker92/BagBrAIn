@@ -2,23 +2,26 @@
 -- is being put together.
 local _, ns = ...
 ns.GroupUI = true -- nobody uses it, but Core.lua checks that this file is there
-local UI, Widgets, Rules, Request = ns.UI, ns.Widgets, ns.Rules, ns.Request
+local UI, Widgets, Rules, Conditions, Request = ns.UI, ns.Widgets, ns.Rules, ns.Conditions, ns.Request
 
 local ROWS = 7
 
 local ACTIONS = {} -- value and label for the menu
 for _, kind in ipairs(Request.groupKinds) do table.insert(ACTIONS, { kind.action, kind.label }) end
-local QUALITIES = { { "", "any" }, { "grey", "Poor (grey)" }, { "white", "Common (white)" }, { "green", "Uncommon (green)" },
-	{ "blue", "Rare (blue)" }, { "epic", "Epic (purple)" }, { "legendary", "Legendary" }, { "heirloom", "Heirloom" } }
 local COMPARE = { { "=", "exactly" }, { "<=", "or lower" }, { ">=", "or higher" } }
-local BINDS = { { "", "any" }, { "none", "not bound" }, { "soulbound", "soulbound" }, { "account", "account bound" },
-	{ "quest", "quest item" }, { "pickup", "on pickup" }, { "equip", "on equip" }, { "use", "on use" } }
 
 local account, header
 local menus, boxes = {}, {}
 local rows = {}
 local changed = true -- something was entered, so the preview has to be made again
 local rules, bags    -- as they were for the last one: Rules.state and Rules.bagEvents
+
+-- The values of a condition for its menu.
+local function choices(name)
+	local list = { { "", "any" } }
+	for _, choice in ipairs(Conditions.choices(name)) do table.insert(list, choice) end
+	return function() return list end
+end
 
 local function types()
 	local list = { { "", "any" } }
@@ -53,7 +56,7 @@ local function entered()
 		{ "price", ">=", text("minPrice") }, { "price", "<=", text("maxPrice") },
 	}) do
 		if condition[3] ~= "" then
-			local made, problem = Rules.condition(unpack(condition))
+			local made, problem = Conditions.make(unpack(condition))
 			if not made then return nil, problem end
 			table.insert(request.conditions, made)
 		end
@@ -124,9 +127,9 @@ local function build(parent)
 
 	menu("type", "Type", "Type", 140, 0, -60, types, "", function() menus.subtype.set("") end)
 	menu("subtype", "Subtype", "Subtype", 170, 190, -60, subtypes, "")
-	menu("quality", "Quality", "Quality", 120, 0, -104, function() return QUALITIES end, "")
+	menu("quality", "Quality", "Quality", 120, 0, -104, choices("quality"), "")
 	menu("compare", "Compare", "", 80, 160, -104, function() return COMPARE end, "=")
-	menu("bind", "Bind", "Binding", 110, 290, -104, function() return BINDS end, "")
+	menu("bind", "Bind", "Binding", 110, 290, -104, choices("bind"), "")
 
 	box("name", "Name", "Name contains", 130, 10, -150)
 	box("minLevel", "MinLevel", "Level from", 40, 168, -150, true)

@@ -178,9 +178,7 @@ end
 -- the list of rules ----------------------------------------------------------
 local shown = {} -- { entry, text } that pass the search, in order
 
-local function itemOf(rule)
-	for _, condition in ipairs(rule.conditions) do if condition[1] == "item" then return condition[3] end end
-end
+
 
 local function collect()
 	local find = BagBrAInFind:GetText():lower()
@@ -200,7 +198,7 @@ function updateRules()
 	for i, row in ipairs(rows) do
 		local found = shown[i + offset]
 		if found then
-			local id = itemOf(found.entry.rule)
+			local id = ns.Conditions.item(found.entry.rule.conditions)
 			row.rule = found.entry.rule
 			row.account = found.entry.account
 			row.scope:SetText(row.account and "all" or "me")

@@ -29,7 +29,8 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Layout.lua` | plans the sorted bags, without touching the game |
 | `Sort.lua` | carries out that plan, for bags, bank and guild bank tabs |
 | `Actions.lua` | what each action of a rule means |
-| `Rules.lua` | the list of rules, their conditions, built-in protection |
+| `Conditions.lua` | what each condition of a rule means |
+| `Rules.lua` | the list of rules, which one matches an item, built-in protection |
 | `Quota.lua` | what the rules still have to move, and when a rule is done |
 | `History.lua` | records what the player does by hand, and tells what has been done with an item |
 | `Moves.lua` | what has become of a move: confirmed, refused or unseen |
@@ -72,7 +73,7 @@ into the rules: checks belong there, not into `Commands.lua`, `RuleUI.lua` or `G
 `Request.lua` prints nothing and returns the rule or the reason why there is none.
 `Request.rule` makes the rule without saving it, for the preview. `Reader.lua` only reads
 and does not check whether it makes sense: `Reader.item` for one item, `Reader.group` for
-what follows `/bb rule add`. A single condition is made and checked by `Rules.condition`.
+what follows `/bb rule add`. A single condition is made and checked by `Conditions.make`.
 
 ### Adding an action
 
@@ -84,6 +85,17 @@ what follows `/bb rule add`. A single condition is made and checked by `Rules.co
 3. Only for a new place: a file that registers its phases with `Visit.lua`.
 
 `tests/test_actions.lua` checks every entry by itself.
+
+### Adding a condition
+
+1. An entry in `Conditions.lua`: what it looks at, how its value is read and written, whether
+   it can be compared with `<` and `>`, and the choices for a menu. The command, the help and
+   the text of the rules follow from it.
+2. A row in `GroupUI.lua`, if it is to be in the window.
+3. The table in `docs/MANUAL.md`.
+
+Whether a rule is for one item, and for which, tells `Conditions.item`.
+`tests/test_conditions.lua` checks every entry by itself.
 
 ### Saved data
 

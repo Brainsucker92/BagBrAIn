@@ -16,6 +16,7 @@ Recipients.lua
 Layout.lua
 Sort.lua
 Actions.lua
+Conditions.lua
 Rules.lua
 Quota.lua
 History.lua

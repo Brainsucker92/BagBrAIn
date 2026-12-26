@@ -6,14 +6,14 @@
 -- A request has these fields, all others only if they are given:
 --   what        for one item: one of Request.kinds; id: the item
 --   action      for a group of items: one of Request.groupKinds; conditions: a list from
---               Rules.condition; first: before the other rules instead of behind them
+--               Conditions.make; first: before the other rules instead of behind them
 --   amount, keep, tab, to
 --   always      at every visit; a rule for a group always is
 --   account     for all characters
 local _, ns = ...
 local Request = {}
 ns.Request = Request
-local Actions, Rules, Recipients = ns.Actions, ns.Rules, ns.Recipients
+local Actions, Conditions, Rules, Recipients = ns.Actions, ns.Conditions, ns.Rules, ns.Recipients
 
 -- what      the words of the command
 -- action    the action of the rule, see Actions.lua
@@ -99,9 +99,9 @@ function Request.rule(request)
 		if always then rule.keep = amount else rule.count = amount end
 	end
 
-	rule.conditions = group and request.conditions or { { "item", "=", request.id } }
+	rule.conditions = group and request.conditions or Conditions.forItem(request.id)
 	if #rule.conditions == 0 then return nil, "Choose at least one condition." end
-	if action.single and not (#rule.conditions == 1 and rule.conditions[1][1] == "item") then return nil, action.single end
+	if action.single and not select(2, Conditions.item(rule.conditions)) then return nil, action.single end
 	return rule
 end
 

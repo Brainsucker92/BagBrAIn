@@ -20,7 +20,7 @@ end
 -- After an update, /reload loads the changed files, but the game finds new ones only
 -- after a restart. Without them BagBrAIn does nothing but say so.
 -- Every file puts something with its own name into ns, that is how we know it is there.
-local FILES = { "Turn", "Items", "Slots", "Tabs", "Contents", "Names", "Recipients", "Layout", "Sort", "Actions", "Rules", "Quota", "History", "Moves",
+local FILES = { "Turn", "Items", "Slots", "Tabs", "Contents", "Names", "Recipients", "Layout", "Sort", "Actions", "Conditions", "Rules", "Quota", "History", "Moves",
 	"Split", "Stacks", "Brain", "Recommend", "Visit", "Vendor", "Transfer", "Bank", "Guild", "GuildSort", "Mail", "Request", "Reader", "Button",
 	"Widgets", "UI", "RuleUI", "GroupUI", "SuggestUI", "Commands" }
 

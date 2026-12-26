@@ -223,8 +223,8 @@ function Quota.atMost(rule, n) if rule.count then rule.count = math.min(rule.cou
 -- as that is known without looking for it. Only for a single item it is certain.
 function Quota.lacking(rule)
 	if rule.count then return rule.count > 0 end
-	local first = rule.conditions[1]
-	return #rule.conditions > 1 or first[1] ~= "item" or GetItemCount(first[3]) < rule.keep
+	local id, alone = ns.Conditions.item(rule.conditions)
+	return not alone or GetItemCount(id) < rule.keep
 end
 
 -- Whether a rule with once has nothing left to do.
