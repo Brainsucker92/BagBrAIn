@@ -83,6 +83,7 @@ local function advise(item, action, sure, reason)
 	if label == "keep" then return nil, "kept" end
 	local rule = { action = label == "trash" and "bank" or label, to = to } -- destroying: as protected as the bank
 	if label == "mail" and (not to or Actions.impossible(rule)) then return nil, "kept" end -- it has arrived
+	if Actions.absent(rule) then return nil, "absent" end
 	if item.protected(rule) then return nil, "protected" end
 	local text = label == "mail" and "mail to " .. to or TEXT[label]
 	local line = ("%s -> %s (%d%%): %s"):format(info.link, text, math.floor(sure * 100), reason)
@@ -90,15 +91,16 @@ local function advise(item, action, sure, reason)
 end
 
 -- Turns the label from the model into an action, and gives the reason. The model does not
--- know whom to mail to: that is who got most of the similar items.
+-- know whom to mail to: that is who got most of the similar items, of those who are here.
 local function byModel(everyone, info, label)
 	local found, kind = similar(everyone, info, label)
 	if not found then return { label = label }, "judged from quality, level and price" end
 	if label ~= "mail" then return { label = label }, ("you did this %d times with %s"):format(#found, kind) end
-	local counts, best = {}, nil
+	local counts, best = {}, nil -- counts: false for those who are not here
 	for _, e in ipairs(found) do
-		if e.to then
-			counts[e.to] = (counts[e.to] or 0) + 1
+		if e.to and counts[e.to] == nil then counts[e.to] = not Actions.absent({ action = "mail", to = e.to }) and 0 end
+		if e.to and counts[e.to] then
+			counts[e.to] = counts[e.to] + 1
 			if not best or counts[e.to] > counts[best] then best = e.to end
 		end
 	end
@@ -107,7 +109,7 @@ end
 
 -- Why there is no recommendation for an item, in the order of the summary.
 local REASONS = { { "rule", "with a rule" }, { "kept", "kept" }, { "protected", "protected" },
-	{ "rejected", "rejected" }, { "unclear", "unclear" }, { "new", "new" } }
+	{ "absent", "recipient not here" }, { "rejected", "rejected" }, { "unclear", "unclear" }, { "new", "new" } }
 
 -- "3 recommendations for 71 items. The others: 29 kept, 25 unclear, 14 new."
 local function summary(lines, counts)

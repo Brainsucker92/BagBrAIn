@@ -67,7 +67,7 @@ local function suggestAlts(edit)
 	end
 	local function update()
 		local text = edit:GetText()
-		found = ns.Names.matching(text)
+		found = ns.Recipients.offer(text)
 		if #found == 1 and found[1] == text then found = {} end -- already complete
 		for i, name in ipairs(found) do
 			local b = list.rows[i] or row(i)

@@ -104,7 +104,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   The rules of the character come before those of the account. A new rule replaces and
   `move` moves only within one of these groups.
 - `/bb rule character` and `/bb rule account`, with a number or `all`, move rules between
-  the groups. Rules that mail to the current character stay with the account.
+  the groups. Rules that mail to the current character, or to somebody who is not here (see
+  "Mail"), stay with the account.
 - Rules saved before version 0.1 was finished have no character. They stay with the
   account until the player moves them.
 - Conditions: item, quality, type/subtype, item level, name contains, bind type,
@@ -213,7 +214,15 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 - The other characters of the player on this realm and faction are offered as
   recipients in the window. The beginning of their names is completed everywhere, also
   in `/bb rule add mail`. If it fits several, nothing is saved. The name of somebody the
-  player has mailed to by hand is never taken for such a beginning.
+  player has mailed to by hand, on this realm and faction, is never taken for such a beginning.
+- The same name on another realm is somebody else. So a rule for the account does not apply
+  to a character that cannot mail to its recipient, as if it were not there: later rules
+  apply instead, and new ones do not replace it. The lists of rules say who is not here.
+  The recipient is here if the player has named them on this realm and faction, or if one of
+  their own characters or somebody they have mailed to by hand there has this name. For rules
+  saved before 2026-12-25 it is not known where they were made: they also apply if nothing
+  is known of the name.
+- Names that differ only in capitals are the same person, also with umlauts.
 - Groups items by recipient, up to 12 attachments per mail.
 - The numbers are exact. If necessary one stack is split, after the player has
   agreed. This needs a free slot; without one the rest stays for the next visit.
@@ -266,20 +275,21 @@ is something to do. It never moves anything.
 3. Otherwise there is no line for the item. "Keep" is never reported, there is nothing
    to do.
 4. A summary says how many items there are and why the others have no line: with a rule,
-   kept, protected, rejected, unclear (handled differently, or too rarely), new (never
-   handled).
+   kept, protected, recipient not here, rejected, unclear (handled differently, or too
+   rarely), new (never handled).
 
 - Output: action, confidence and a reason from the history, e.g. "Linen Cloth ->
   mail to Bankalt (91%): you did this 10 of 11 times".
 - Mailing an item to different characters counts as different actions, so the numbers
   are those of the named recipient.
 - If the model says "mail", the recipient is who got most of the items of the same
-  subtype, else type. Items for different professions do not count as similar: ink and
-  engineering parts are both "Parts", but fit into different profession bags
-  (`GetItemFamily`). An item for no profession, or unknown to the client, is compared as
-  if there were no professions.
+  subtype, else type, of those who are here (see "Mail"). Items for different professions do
+  not count as similar: ink and engineering parts are both "Parts", but fit into different
+  profession bags (`GetItemFamily`). An item for no profession, or unknown to the client, is
+  compared as if there were no professions.
 - If the recipient is the current character, the item has arrived: say nothing, and do
   not look for someone else.
+- Somebody on another realm or of the other faction is never recommended.
 - If "trash" is predicted for an item with a vendor price, recommend selling. The reason
   still says that it was destroyed.
 - Protected items (see Rules) never get a recommendation. If an item becomes protected

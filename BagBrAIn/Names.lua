@@ -5,34 +5,6 @@ ns.Names = Names
 local Contents = ns.Contents
 
 local SHOWN = 10 -- at most so many suggestions
-
-ns.on("PLAYER_LOGIN", function() ns.char.faction = UnitFactionGroup("player") end)
-
--- your other characters ------------------------------------------------------
--- Those on this realm that can be mailed to: they have logged in with BagBrAIn and
--- are not of the other faction, as far as that is known. Sorted by name.
-function Names.alts()
-	local alts, me, realm, faction = {}, UnitName("player"), GetRealmName(), UnitFactionGroup("player")
-	for key, char in pairs(ns.db.chars) do
-		local name, where = key:match("^([^-]+)%-(.+)$")
-		if where == realm and name ~= me and (not char.faction or char.faction == faction) then table.insert(alts, name) end
-	end
-	table.sort(alts)
-	return alts
-end
-
--- The alts whose name starts with the text. An exact name is the only result.
-function Names.matching(text)
-	local found = {}
-	text = text:lower()
-	for _, name in ipairs(Names.alts()) do
-		if name:lower() == text then return { name } end
-		if name:lower():sub(1, #text) == text then table.insert(found, name) end
-	end
-	return found
-end
-
--- finding --------------------------------------------------------------------
 -- What is in the bags, the bank and the guild bank, the given place first.
 local function lists(place)
 	local result = { Contents.of(place) }

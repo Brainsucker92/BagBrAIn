@@ -15,6 +15,11 @@ What the player asks for with a command or in the window. It becomes a **Rule**,
 refused with a reason.
 _Avoid_: command, form, order
 
+**Recipient**:
+The character a **Rule** or a recommendation mails to. The same name on another realm is a
+different person. A recipient is here if the character being played can mail to them.
+_Avoid_: alt, friend, target, address
+
 **Quota**:
 How many items a **Rule** still has to move. It goes down with every confirmed **Move**,
 and also with one whose **Outcome** is unseen.

@@ -140,13 +140,11 @@ function History.record(everyone)
 	return record
 end
 
--- The name of somebody one of the player's characters has mailed to by hand, as it is
--- written, or nil. No matter whether the text is in capitals.
-function History.recipient(text)
-	text = text:lower()
-	for _, char in pairs(ns.db.chars) do
-		for _, e in ipairs(char.history or {}) do if e.to and e.to:lower() == text then return e.to end end
-	end
+-- The names of those this character (from ns.db.chars) has mailed to by hand, some more than once.
+function History.mailedTo(char)
+	local names = {}
+	for _, e in ipairs(char.history or {}) do if e.to then table.insert(names, e.to) end end
+	return names
 end
 
 -- Reads the item in a slot, or nil.
@@ -268,7 +266,7 @@ end)
 local mail
 hook("SendMail", function(to)
 	mail = {}
-	to = to:sub(1, 1):upper() .. to:sub(2):lower()
+	to = ns.Recipients.spell(to)
 	for i = 1, ATTACHMENTS_MAX_SEND do
 		local link = GetSendMailItemLink(i)
 		local info = link and Items.info(link)

@@ -12,6 +12,7 @@ Slots.lua
 Tabs.lua
 Contents.lua
 Names.lua
+Recipients.lua
 Layout.lua
 Sort.lua
 Actions.lua

@@ -186,7 +186,7 @@ local function collect()
 	local find = BagBrAInFind:GetText():lower()
 	wipe(shown)
 	for number, entry in ipairs(Rules.all()) do
-		local text = Rules.text(entry.rule) .. (entry.account and " (account)" or "")
+		local text = Rules.entryText(entry)
 		if find == "" or text:lower():find(find, 1, true) then
 			table.insert(shown, { entry = entry, text = number .. ". " .. text })
 		end

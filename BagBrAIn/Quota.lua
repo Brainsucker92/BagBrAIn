@@ -231,7 +231,7 @@ end
 function Quota.done(rule)
 	local function this(other) return other == rule end
 	local action = Actions.of(rule)
-	if Actions.impossible(rule) then return false end -- another character has to do it
+	if Actions.impossible(rule) or Actions.absent(rule) then return false end -- another character has to do it
 	if not action.out then return not Quota.lacking(rule) end
 	if action.fills then
 		if Quota.lacking(rule) then return false end

@@ -9,9 +9,7 @@ local COMMANDS = { "sort", "split", "stop", "bank", "button", "guild", "vendor",
 local RULE_COMMANDS = { "list", "add", "remove", "move", "preview", "character", "account" }
 
 -- The text of a rule for a list: "3. bank item=[Cloth] (account)"
-local function numbered(number, entry)
-	return ("%d. %s%s"):format(number, Rules.text(entry.rule), entry.account and " (account)" or "")
-end
+local function numbered(number, entry) return ("%d. %s"):format(number, Rules.entryText(entry)) end
 
 local function showMatches(number, entry, matched)
 	ns.print("%s", numbered(number, entry))
@@ -77,7 +75,9 @@ local function transfer(rule, toAccount)
 	end
 	local moved, left = Rules.transfer(rule, toAccount)
 	if not rule or #moved > 0 then ns.print("Moved %d, now for %s.", #moved, toAccount and "the whole account" or "this character only") end
-	for _, other in ipairs(left) do ns.print("Left for the account, because it mails to this character: %s", Rules.text(other)) end
+	for _, other in ipairs(left) do
+		ns.print("Left for the account, because %s: %s", ns.Actions.absent(other) or "it mails to this character", Rules.text(other))
+	end
 end
 ns.Commands = { report = report, remove = remove, shift = shift, transfer = transfer }
 

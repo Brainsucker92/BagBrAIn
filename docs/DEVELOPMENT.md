@@ -24,7 +24,8 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Slots.lua` | reads and moves the slots of bags, bank and guild bank in the same way |
 | `Tabs.lua` | opens guild bank tabs, knows their permissions and whether the player has opened another one |
 | `Contents.lua` | what is in the bags, the bank and the guild bank, also while these are closed |
-| `Names.lua` | finds items and the player's other characters by name |
+| `Names.lua` | finds items by name |
+| `Recipients.lua` | whom items can be mailed to: who is meant by a name, and whether they are here |
 | `Layout.lua` | plans the sorted bags, without touching the game |
 | `Sort.lua` | carries out that plan, for bags, bank and guild bank tabs |
 | `Actions.lua` | what each action of a rule means |
@@ -92,6 +93,8 @@ Everything is in `BagBrAInDB`:
 | `rules` | the rules for the whole account |
 | `chars["Name-Realm"].rules` | the rules of this character |
 | `button` | angle of the minimap button and whether it is hidden |
+| `window` | where the window is |
+| `chars["Name-Realm"].faction` | its faction at the last login |
 | `chars["Name-Realm"].history` | what the player did by hand |
 | `chars["Name-Realm"].rejected` | recommendations the player did not want |
 | `chars["Name-Realm"].carried` | since when items have been carried |
@@ -142,6 +145,9 @@ Everything is in `BagBrAInDB`:
 - **`CursorHasItem` is nil** for items picked up in the guild bank. Use
   `Slots.cursorBusy`.
 - **The number left of a rule** (`rule.count`) is changed only in `Quota.lua`.
+- **A name is not a person.** Do not compare names of characters: `Recipients.key` is the same for
+  the same one, `Recipients.reach` says whether somebody is here. A rule remembers in
+  `rule.where` where its recipient was named.
 - **Every move of a rule job** goes through `Moves.lua`: `Moves.start` right before it is
   sent, then `Moves.check` until there is an outcome, or `Moves.conclude` if it is known
   otherwise. Do not call `Quota.moved`, `Quota.unseen`, `History.sold` or

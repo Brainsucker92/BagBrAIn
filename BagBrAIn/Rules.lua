@@ -3,12 +3,13 @@
 -- A rule is { action, keep, to, tab, once, count, conditions = { { field, op, value }, ... } }.
 -- With once, Visit.lua removes the rule after it has been carried out; started
 -- is set by the first confirmed move. count is how many are still to be moved,
--- nil for all. Only rules for single items can have it.
+-- nil for all. Only rules for single items can have it. where is the place the recipient was
+-- named for, see Recipients.lua; rules saved before 2026-12-25 do not have it.
 -- What the actions mean is in Actions.lua.
 local _, ns = ...
 local Rules = {}
 ns.Rules = Rules
-local Items, Actions = ns.Items, ns.Actions
+local Items, Actions, Recipients = ns.Items, ns.Actions, ns.Recipients
 
 local HEARTHSTONE = 6948
 local QUALITIES = { poor = 0, grey = 0, gray = 0, common = 1, white = 1, uncommon = 2, green = 2, rare = 3, blue = 3,
@@ -22,6 +23,8 @@ ns.on("PLAYER_LOGIN", function()
 	for _, entry in ipairs(Rules.all()) do
 		if entry.rule.action == "stock" then entry.rule.action = "keep" end -- saved by a test version
 	end
+	-- Also if it was saved without, or the character has changed its realm or faction since.
+	for _, rule in ipairs(ns.char.rules) do if rule.to then rule.where = Recipients.place() end end
 end)
 
 -- the list -------------------------------------------------------------------
@@ -60,14 +63,21 @@ end
 -- The number of a rule in this group that says the same as this one, or nil.
 function Rules.twin(rule, account)
 	for number, entry in ipairs(Rules.all()) do
-		if entry.account == (account or false) and Rules.text(entry.rule) == Rules.text(rule) then return number end
+		if entry.account == (account or false) and not Actions.absent(entry.rule) and Rules.text(entry.rule) == Rules.text(rule) then return number end
 	end
+end
+
+-- The text of a rule for a list, with whom it applies to: "bank item=[Cloth] (account)"
+function Rules.entryText(entry)
+	if not entry.account then return Rules.text(entry.rule) end
+	local absent = Actions.absent(entry.rule)
+	return ("%s (account%s)"):format(Rules.text(entry.rule), absent and ", " .. absent or "")
 end
 
 -- The same text again means that the rules are the same, in the same order.
 function Rules.state()
 	local texts = {}
-	for _, entry in ipairs(Rules.all()) do table.insert(texts, (entry.account and "account " or "") .. Rules.text(entry.rule)) end
+	for _, entry in ipairs(Rules.all()) do table.insert(texts, Rules.entryText(entry)) end
 	return table.concat(texts, "\n")
 end
 
@@ -96,13 +106,14 @@ end
 
 -- Moves a rule from the account to this character or back, to the end of the list there, or
 -- all of them without a rule. Returns the moved rules and those left where they are because
--- they mail to this character and could never be carried out here.
+-- they could never be carried out here: they mail to this character, or to somebody who is not
+-- here.
 function Rules.transfer(rule, toAccount)
 	local from, to = groupOf(not toAccount), groupOf(toAccount)
 	local moved, left = {}, {}
 	for _, other in ipairs(from) do
 		if not rule or other == rule then
-			local useless = not toAccount and Actions.impossible(other)
+			local useless = not toAccount and (Actions.impossible(other) or Actions.absent(other))
 			table.insert(useless and left or moved, other)
 		end
 	end
@@ -189,7 +200,7 @@ function Rules.find(info, bag, slot, worn)
 	local own = #ns.char.rules
 	for i = 1, own + #ns.db.rules do
 		local rule = ns.char.rules[i] or ns.db.rules[i - own]
-		if matches(rule, info, bag, slot) then
+		if matches(rule, info, bag, slot) and not Actions.absent(rule) then
 			return i, rule, bag and canTake(rule) and protected(rule, info, bag, slot, worn) or nil
 		end
 	end
@@ -205,7 +216,7 @@ function Rules.sharing(info, bag, slot, worn)
 	local found = {}
 	for _, entry in ipairs(Rules.all()) do
 		local rule = entry.rule
-		if matches(rule, info, bag, slot) then
+		if matches(rule, info, bag, slot) and not Actions.absent(rule) then
 			if #found > 0 and not (counted(found[1].rule) and counted(rule)) then break end
 			table.insert(found, { rule = rule, protected = bag and canTake(rule) and protected(rule, info, bag, slot, worn) or nil })
 		end
@@ -272,8 +283,8 @@ end
 -- otherwise the new one would never be reached. Returns the removed rules.
 -- A rule with once replaces only another such rule: the permanent one behind it
 -- applies again when it is done. Rules of the other group (character or account) are
--- not touched. Numbers for different recipients do not replace each other, and are
--- served in the order they were given.
+-- not touched, nor are rules that do not apply here. Numbers for different recipients do not
+-- replace each other, and are served in the order they were given.
 function Rules.setForItem(rule, account)
 	local removed = {}
 	local id = rule.conditions[1][3]
@@ -282,8 +293,8 @@ function Rules.setForItem(rule, account)
 	for i = #rules, 1, -1 do
 		local old = rules[i]
 		local conditions = old.conditions
-		local sameItem = #conditions == 1 and conditions[1][1] == "item" and conditions[1][3] == id
-		if sameItem and counted(rule) and counted(old) and old.to:lower() ~= rule.to:lower() then
+		local sameItem = #conditions == 1 and conditions[1][1] == "item" and conditions[1][3] == id and not Actions.absent(old)
+		if sameItem and counted(rule) and counted(old) and Recipients.key(old.to) ~= Recipients.key(rule.to) then
 			position = math.max(position, i + 1)
 		elseif sameItem and (old.once or not rule.once) then
 			table.insert(removed, 1, table.remove(rules, i))

@@ -25,7 +25,7 @@ function Sim.reset()
 	bags, queue, frames, cursor, sold, attached, originals = {}, {}, {}, nil, {}, {}, {}
 	labels = {}
 	UISpecialFrames, Sim.menu = {}, {}
-	Sim.countMoves, Sim.faction, Sim.player = nil
+	Sim.countMoves, Sim.faction, Sim.player, Sim.realm = nil
 	Sim.mailError, Sim.failTimes = nil
 	ERR_MAIL_TARGET_NOT_FOUND, ERR_MAIL_DATABASE_ERROR = "Cannot find mail recipient.", "Internal mail database error."
 	Sim.messages, Sim.equipped, Sim.sets, Sim.actions, Sim.sentMail = {}, {}, {}, {}, {}
@@ -189,7 +189,7 @@ function IsShiftKeyDown() return nil end
 Sim.date = 1700000000
 function time() return math.floor(Sim.date + Sim.now) end
 function UnitName() return Sim.player or "Tester" end -- Sim.player: to play another character
-function GetRealmName() return "Realm" end
+function GetRealmName() return Sim.realm or "Realm" end
 function UnitLevel() return 80 end
 function UnitFactionGroup() return Sim.faction or "Horde" end
 function UnitClass() return "Mage", "MAGE" end

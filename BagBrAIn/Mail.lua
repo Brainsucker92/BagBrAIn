@@ -39,10 +39,11 @@ local function plan()
 	local mails, current = {}, {}
 	for _, stack in ipairs(Quota.stacks(function(rule) return ns.Actions.gives(rule, "mail") end)) do
 		local to = stack.rule.to
-		local mail = current[to:lower()]
+		local key = ns.Recipients.key(to)
+		local mail = current[key]
 		if not mail or #mail.stacks == ATTACHMENTS_MAX_SEND then
 			mail = { to = to, stacks = {} }
-			current[to:lower()] = mail
+			current[key] = mail
 			table.insert(mails, mail)
 		end
 		table.insert(mail.stacks, stack)

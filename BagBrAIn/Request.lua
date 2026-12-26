@@ -13,7 +13,7 @@
 local _, ns = ...
 local Request = {}
 ns.Request = Request
-local Actions, Rules = ns.Actions, ns.Rules
+local Actions, Rules, Recipients = ns.Actions, ns.Rules, ns.Recipients
 
 -- what      the words of the command
 -- action    the action of the rule, see Actions.lua
@@ -60,16 +60,7 @@ for _, action in ipairs(Actions.list) do
 end
 function Request.groupKind(action) return byAction[action] end
 
--- Returns the full name, or nil and why not. The beginning of the name of one of the
--- player's characters is enough, unless it is the name of somebody else they know.
-local function recipient(text)
-	if not text or text == "" or text:find("[%s%d|=<>~]") then return nil, "Enter the name of the recipient." end
-	local known = ns.History.recipient(text)
-	if known then return known end
-	local alts = ns.Names.matching(text)
-	if #alts > 1 then return nil, ("Which one do you mean: %s?"):format(table.concat(alts, ", ")) end
-	return alts[1] or text
-end
+
 
 -- Returns the rule without saving it, or nil and why it cannot be made.
 function Request.rule(request)
@@ -87,8 +78,9 @@ function Request.rule(request)
 	local rule = { action = action.saved or action.name, once = not always and true or nil }
 	if action.to then
 		local problem
-		rule.to, problem = recipient(request.to)
+		rule.to, problem = Recipients.resolve(request.to)
 		if not rule.to then return nil, problem end
+		rule.where = Recipients.place()
 		if not request.account and Actions.impossible(rule) then return nil, "You cannot mail to yourself." end
 	end
 	if action.tab then

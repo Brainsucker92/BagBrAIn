@@ -4,6 +4,7 @@
 local _, ns = ...
 local Actions = {}
 ns.Actions = Actions
+local Recipients = ns.Recipients
 
 -- For actions that can be followed by "keep n": all but n.
 local function allBut(rule, carried) return rule.keep and carried - rule.keep or math.huge end
@@ -29,6 +30,7 @@ local function bound(_, bind) if BOUND[bind] then return "bound to you" end end
 --           numbers in the bags and at the place
 -- refuses   refuses(info, bind): why it must not be done with this item, or nil
 -- impossible  impossible(rule): why the character the player is on can never do it, or nil
+-- absent    absent(rule): why the rule does not apply to this character at all, or nil
 Actions.list = {
 	{ name = "never", label = "Never touch" },
 	{ name = "keep", label = "Keep in bags", number = "optional" }, -- with a number it is stock
@@ -48,7 +50,8 @@ Actions.list = {
 		single = "Only single items can be sold, use /bb vendor sell <item link>.", -- never all grey items or the like
 		refuses = function(info) if info.price <= 0 then return "vendors do not buy it" end end },
 	{ name = "mail", label = "Mail to", place = "mail", to = true, allBut = true, byStack = true, out = allBut, refuses = bound,
-		impossible = function(rule) if rule.to:lower() == UnitName("player"):lower() then return "you are the recipient" end end },
+		impossible = function(rule) if Recipients.reach(rule.to, rule.where) == "me" then return "you are the recipient" end end,
+		absent = function(rule) if Recipients.reach(rule.to, rule.where) == "elsewhere" then return rule.to .. " is not here" end end },
 }
 
 local byName = {}
@@ -67,6 +70,13 @@ end
 function Actions.impossible(rule)
 	local action = Actions.of(rule)
 	return action.impossible and action.impossible(rule)
+end
+
+-- Returns why the rule does not apply to this character, or nil: the later rules come next, as if it
+-- were not there. It can be meant for the player's characters on another realm.
+function Actions.absent(rule)
+	local action = Actions.of(rule)
+	return action.absent and action.absent(rule)
 end
 
 -- Whether the rule takes items out of the bags at this place, or brings some there.

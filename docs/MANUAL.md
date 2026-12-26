@@ -282,7 +282,8 @@ mails is open, nothing is split and the chat says why.
 - When you open a mailbox, the chat lists what is to be sent, and a window asks once
   for all mails. Nothing is sent without your click on **Send**, because sent mail
   cannot be called back.
-- Check the name of the recipient in that window.
+- Check the name of the recipient in that window. For rules for all your characters see
+  also [other realms](#rules-for-all-your-characters).
 - If you change your mind, remove the rule. What has not been sent yet stays, also after
   "Send" and while BagBrAIn waits to try again. The same applies at the other places.
 - Your other characters on this realm are offered as recipients: click into
@@ -323,6 +324,11 @@ own kind.
 `/bb rule character 2` and `/bb rule account 2` move a rule from one kind to the other.
 With `all` instead of the number they move all rules. Rules that mail to the character
 you are playing stay with the account, because nobody can mail to themselves.
+
+A rule that mails to somebody on another realm, or of the other faction, does not apply to
+the character you are playing: there the name could belong to a stranger. The list then says
+"(account, Bankalt is not here)", and the next rule that matches applies. If you have a
+Bankalt on both realms, the rule applies on both.
 
 A one-time rule for the account is done once in total, by the first character that can.
 
@@ -428,6 +434,8 @@ usually did with each item, for example:
   - **with a rule**: a rule already covers it.
   - **kept**: you usually keep it, or it was mailed to this character.
   - **protected**: a quest item, worn or bound, see [What is protected](#what-is-protected).
+  - **recipient not here**: you usually mail it to somebody on another realm or of the other
+    faction.
   - **rejected**: you have rejected the suggestion in [the window](#suggestions).
   - **unclear**: handled differently each time, or only once by another character.
   - **new**: never handled by any of your characters.
