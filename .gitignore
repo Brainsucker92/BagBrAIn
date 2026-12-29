@@ -1,2 +1,6 @@
 # paths of this computer
 .vscode/settings.json
+CLAUDE.local.md
+
+# built packages
+dist/
