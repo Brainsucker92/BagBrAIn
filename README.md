@@ -1,5 +1,7 @@
 # BagBrAIn
 
+<img src="docs/logo.png" alt="BagBrAIn logo: a bag with a brain" width="150" height="150">
+
 A bag addon for World of Warcraft 3.3.5a (Wrath of the Lich King). It sorts your
 bags, and you tell it what should happen to an item at the bank, guild bank,
 vendor or mailbox. When you get there, it does it for you.
@@ -39,6 +41,23 @@ your bag windows.
   are never sold, mailed or deposited by a rule for the bank or guild bank.
 
 BagBrAIn never destroys items.
+
+## Screenshots
+
+**Suggestions**, based on what you do with items by hand:
+
+![The suggestions tab with three items to put into the bank](docs/screenshots/suggestions.png)
+
+**Rules for whole groups of items:**
+
+![The form for a group rule](docs/screenshots/group-rules.png)
+
+**Sorting**, here the bags before and after `/bb sort`, and a sorted bank. The bag and bank
+windows belong to another addon:
+
+![Bags before and after sorting](docs/screenshots/bags-before-after.png)
+
+![A sorted bank](docs/screenshots/bank-sorted.png)
 
 ## Installation
 
