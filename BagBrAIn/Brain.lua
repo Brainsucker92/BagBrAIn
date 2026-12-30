@@ -5,7 +5,7 @@ local _, ns = ...
 local Brain = {}
 ns.Brain = Brain
 
-Brain.LABELS = { "keep", "bank", "mail", "sell", "trash" }
+Brain.LABELS = { "keep", "bank", "mail", "sell", "trash", "auction", "craft" }
 local INDEX = {}
 for i, label in ipairs(Brain.LABELS) do INDEX[label] = i end
 

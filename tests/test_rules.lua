@@ -153,6 +153,29 @@ Sim.date = Sim.date + 90000; UseAction(1); check("next day", #history, 2)
 Sim.date = Sim.date + 90000; Sim.fire("MAIL_SHOW"); UseContainerItem(0, 1); check("attaching is not using", #history, 2)
 Sim.fire("MAIL_CLOSED"); UseContainerItem(0, 1); check("after the mailbox", #history, 3)
 
+setup() -- auctions: only those the server has created, all of one item together
+Sim.put(0, 1, 2, 20); Sim.openAuctions(); PickupContainerItem(0, 1); ClickAuctionSellItemButton()
+Sim.auctionFails = true; StartAuction(1, 1, 1, 5, 1); settle(); check("not created", #history, 0)
+Sim.auctionFails = false; StartAuction(1, 1, 1, 5, 3); settle(); check("one entry for three auctions", #history, 1); check("auction", last().label .. last().id .. "x" .. last().count, "auction2x15"); check("features of the auction", last().f.price, 2)
+Sim.closeAuctions(); Sim.fire("CHAT_MSG_SYSTEM", ERR_AUCTION_STARTED); check("no auction house, no auction", last().count, 15)
+Sim.date = Sim.date + 600; Sim.openAuctions(); PickupContainerItem(0, 1); ClickAuctionSellItemButton(); StartAuction(1, 1, 1, 5, 1); settle(); check("later: another entry", #history, 2)
+
+setup() -- milling and the like: clicking an item for a spell does not use it
+Sim.put(0, 1, 2, 20); Sim.put(0, 2, 3); Sim.targeting = 51005; Sim.step(); UseContainerItem(0, 1); check("not before the answer", #history, 0); settle()
+check("milled", last().label .. last().id .. "x" .. last().count, "craft2x5"); check("nothing else", #history, 1)
+Sim.targeting = 51005; Sim.step(); PickupContainerItem(0, 1); settle(); check("left click, added up", #history .. " " .. last().count, "1 10")
+CastSpellByName("Milling"); UseItemByName(Sim.itemName(2)); settle(); check("macro", #history .. " " .. last().count, "1 15")
+Sim.targeting = 101; Sim.step(); UseContainerItem(0, 2); settle(); check("enchanted: nothing used up", #history, 1)
+Sim.castFails = true; Sim.targeting = 13262; Sim.step(); UseContainerItem(0, 2); settle(); check("interrupted", #history, 1)
+Sim.castFails = false; Sim.targeting = 13262; Sim.step(); UseContainerItem(0, 2); settle(); check("disenchanted", last().label .. last().id .. "x" .. last().count, "craft3x1")
+Sim.put(0, 3, 6); UseContainerItem(0, 3); check("used as before", last().label, "keep")
+
+setup() -- recipes: the reagents, for every piece
+Sim.put(0, 1, 2, 20); Sim.put(0, 2, 6, 5); Sim.recipes[7] = { spell = 100, reagents = { { 2, 2 }, { 6, 1 } } }
+DoTradeSkill(7, 3); check("not made yet", #history, 0); settle(); check("two reagents", #history, 2); check("first", history[1].label .. history[1].id .. "x" .. history[1].count, "craft2x6"); check("second", history[2].id .. "x" .. history[2].count, "6x3")
+Sim.fire("UNIT_SPELLCAST_SUCCEEDED", "party1", "Bandage"); Sim.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Fireball"); check("others do not count", history[1].count, 6)
+bb("history off"); DoTradeSkill(7, 1); settle(); check("off", history[1].count .. " " .. #history, "6 2")
+
 setup() -- carrying for a week: once
 Sim.put(0, 1, 3); settle(61); Sim.date = Sim.date + 6 * 86400; settle(61); check("six days", #history, 0)
 Sim.date = Sim.date + 2 * 86400; settle(61); check("a week", #history, 1); check("carried", last().label, "keep")

@@ -134,7 +134,7 @@ sorting items is no change. "Check my bags" looks again in any case. The line at
 says [why the other items are not listed](#recommendations).
 
 **Use** copies a suggestion to sell, mail or deposit into the form. Nothing is saved until
-you press **Add rule**. There is no rule for destroying.
+you press **Add rule**. There is no rule for destroying, auctions and professions.
 
 **Reject** removes a suggestion you do not want. It comes back only if you do the same by
 hand much more often afterwards: about four times as often as before. Other suggestions
@@ -410,10 +410,12 @@ stays in the bags. A rule for this character alone goes before that one.
 ## Recording
 
 BagBrAIn records what you do with items **by hand**: selling, destroying, mailing,
-depositing and using them, or carrying them for a week. [Recommendations](#recommendations)
+depositing and using them, putting them up for auction, using them up in a profession
+(recipes, milling, prospecting, disenchanting), or carrying them for a week. [Recommendations](#recommendations)
 are made from these records.
 
 - What the rules do is not recorded. Buying an item back removes its entry.
+  That includes rules you have made from a suggestion with "Use".
 - Up to 2000 entries are kept for each character.
 - Everything stays on your computer, in the saved variables of the addon.
 - `/bb history off` stops recording, `/bb history on` starts it again.
@@ -437,6 +439,8 @@ usually did with each item, for example:
 - An item is mentioned if you have handled it on this character before (or your
   characters together twice), and nearly always the same way. Several stacks at one visit
   count as one time.
+- If you put an item up for auction or use it in a profession, the bank was only its store:
+  earlier deposits no longer count.
 - The last line says why the other items are not mentioned:
   - **with a rule**: a rule already covers it.
   - **kept**: you usually keep it, or it was mailed to this character.

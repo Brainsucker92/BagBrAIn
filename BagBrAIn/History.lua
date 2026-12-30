@@ -46,6 +46,20 @@ local function add(id, label, count, features, to)
 	return entry
 end
 
+-- The same, but what is done with many stacks in a row, such as auctions, is one entry with
+-- the sum. Otherwise it would fill the history.
+local function addUp(id, label, count, features)
+	for i = #ns.char.history, 1, -1 do
+		local e = ns.char.history[i]
+		if time() - e.time >= TOGETHER then break end
+		if e.id == id and e.label == label then
+			if ns.char.recording then e.count = e.count + count end
+			return
+		end
+	end
+	add(id, label, count, features)
+end
+
 local function remove(list, entry)
 	for i = #list, 1, -1 do
 		if list[i] == entry then table.remove(list, i) return end
@@ -95,11 +109,22 @@ local function familyOf(e)
 	return GetItemFamily(e.id)
 end
 
+-- For items that are put up for auction or used in a profession the bank is only a store on
+-- the way. So what was put there before the last time does not count: item ID -> position of
+-- the last time.
+local FINAL = { auction = true, craft = true }
+local function lastFinal(history)
+	local last = {}
+	for i, e in ipairs(history) do if FINAL[e.label] then last[e.id] = i end end
+	return last
+end
+
 -- What this character has done, or all characters together with everyone. Returns
 --   times     the times something was done, a list of { id, label, to, f, family }: label is
 --             the kind of action, f the features as from History.describe. The same action
 --             again right after is not another time.
---   examples  the same without leaving anything out, for the model
+--   examples  the same with every repetition, for the model
+-- Neither has what was only stored in the bank, see lastFinal.
 --   done(id)  what was done with this item: a list of { label, to, n }, and the total
 --   rejected(id, action)  how often the player did not want this (label, to) recommended,
 --             { count, weight }, or nil
@@ -107,9 +132,10 @@ end
 function History.record(everyone)
 	local times, examples, rejections = {}, {}, {}
 	for _, char in pairs(everyone and ns.db.chars or { ns.char }) do
-		local lastTime = {}
-		for _, e in ipairs(char.history or {}) do
-			if not everyone or e.f and e.f.v == FEATURES then
+		local lastTime, final = {}, lastFinal(char.history or {})
+		for i, e in ipairs(char.history or {}) do
+			local stored = e.label == "bank" and final[e.id] and i < final[e.id]
+			if not stored and (not everyone or e.f and e.f.v == FEATURES) then
 				local entry = { id = e.id, label = e.label, to = e.to, f = e.f, family = e.f and familyOf(e) }
 				table.insert(examples, entry)
 				local key = keyOf(e.id, e)
@@ -181,14 +207,63 @@ ns.on("BAG_UPDATE", function()
 	end
 end)
 
--- cursor --------------------------------------------------------------------
-local held -- the item the player has taken from a bag
-
 local function hook(name, handler)
 	hooksecurefunc(name, function(...) if not ns.acting and ns.char then handler(...) end end)
 end
 
+-- professions ---------------------------------------------------------------
+-- Milling, prospecting and disenchanting: a spell that waits for an item to be clicked. The
+-- hooks run after the click, when it no longer waits, so this is how it was before.
+local targeting = false
+local function checkTargeting() targeting = SpellIsTargeting() and true or false end
+for _, name in ipairs({ "CastSpell", "CastSpellByName", "UseAction" }) do hook(name, checkTargeting) end -- a macro does both at once
+
+local DESTROYS = { [51005] = 5, [31252] = 5, [13262] = 1 } -- spell ID -> how many items it uses up
+local target   -- { info, features }: the item clicked last with a spell
+local making   -- { spell, reagents }: the recipe used last; reagents: list of { info, count, features }
+
+-- Returns whether a spell was waiting. Then the item has not been used or picked up.
+local function targeted(info, bag, slot)
+	if not targeting then return false end
+	checkTargeting()
+	target = info and { info = info, features = describe(info, bag, slot) }
+	return true
+end
+
+hook("DoTradeSkill", function(index)
+	local link = GetTradeSkillRecipeLink(index)
+	local spell = link and tonumber(link:match("enchant:(%d+)"))
+	making = { spell = spell and GetSpellInfo(spell) or GetTradeSkillInfo(index), reagents = {} }
+	for i = 1, GetTradeSkillNumReagents(index) do
+		local reagent = GetTradeSkillReagentItemLink(index, i)
+		local info = reagent and Items.info(reagent)
+		local _, _, count = GetTradeSkillReagentInfo(index, i)
+		if info then table.insert(making.reagents, { info = info, count = count, features = describe(info) }) end
+	end
+end)
+
+-- Comes once for each piece that is made.
+ns.on("UNIT_SPELLCAST_SUCCEEDED", function(unit, spell)
+	if unit ~= "player" then return end
+	if making and making.spell == spell then
+		for _, r in ipairs(making.reagents) do addUp(r.info.id, "craft", r.count, r.features) end
+		return
+	end
+	if not target then return end
+	for id, count in pairs(DESTROYS) do
+		if GetSpellInfo(id) == spell then
+			addUp(target.info.id, "craft", count, target.features)
+			target = nil
+			return
+		end
+	end
+end)
+
+-- cursor --------------------------------------------------------------------
+local held -- the item the player has taken from a bag
+
 local function pickedUp(bag, slot, count)
+	if targeted(Items.read(bag, slot), bag, slot) then held = nil return end
 	local kind, id = GetCursorInfo()
 	if kind ~= "item" then held = nil return end
 	if id ~= GetContainerItemID(bag, slot) then return end
@@ -251,6 +326,7 @@ local function use(info, bag, slot)
 end
 
 hook("UseContainerItem", function(bag, slot)
+	if targeted(Items.read(bag, slot), bag, slot) then return end
 	if ns.Visit.at("vendor") then
 		local item = look(bag, slot)
 		if item and item.info.price > 0 then watch(item, soldByHand) end
@@ -266,6 +342,35 @@ hook("UseAction", function(action)
 	local info = link and Items.info(link)
 	if info then use(info) end
 end)
+
+-- A macro for milling can name the item instead of its slot.
+if UseItemByName then
+	hook("UseItemByName", function(item)
+		local _, link = GetItemInfo(item)
+		targeted(link and Items.info(link))
+	end)
+end
+
+-- auction house -------------------------------------------------------------
+-- The item is known only by its name, and only until the auction has been created.
+local offered -- { info, features }: what was last put into the slot for a new auction
+local posting -- { info, features, count }: the auctions started last, count in each of them
+ns.on("NEW_AUCTION_UPDATE", function()
+	local name = GetAuctionSellItemInfo()
+	if not name then return end
+	offered = nil
+	Items.each(ns.BAGS, function(bag, slot, info)
+		if not offered and info.name == name then offered = { info = info, features = describe(info, bag, slot) } end
+	end)
+end)
+hook("StartAuction", function(_, _, _, count)
+	posting = offered and { info = offered.info, features = offered.features, count = count or 1 }
+end)
+-- The game says this for every single auction that the server has created.
+ns.on("CHAT_MSG_SYSTEM", function(text)
+	if posting and text == ERR_AUCTION_STARTED then addUp(posting.info.id, "auction", posting.count, posting.features) end
+end)
+ns.on("AUCTION_HOUSE_CLOSED", function() offered, posting = nil, nil end)
 
 -- mail ----------------------------------------------------------------------
 local mail
@@ -319,6 +424,7 @@ end
 
 local elapsedSum = 0
 CreateFrame("Frame"):SetScript("OnUpdate", function(_, elapsed)
+	checkTargeting()
 	elapsedSum = elapsedSum + elapsed
 	if elapsedSum >= SCAN then
 		elapsedSum = 0

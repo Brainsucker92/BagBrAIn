@@ -44,6 +44,13 @@ Sim.put(0, 1, 1); record(ns.char.history, 1, 1, "bank"); recommend(); check("onc
 record(ns.char.history, 1, 1, "bank"); recommend(); check("twice", said("put into the bank (100%): you did this 2 of 2 times"), true); check("nothing moved", Sim.stats.requests, 0)
 record(ns.char.history, 2, 1, "sell"); recommend(); check("mixed: silent", said("No recommendations"), true)
 
+setup() -- stored in the bank many times, then put up for auction or used in a profession
+Sim.put(0, 1, 1); record(ns.char.history, 9, 1, "bank"); record(ns.char.history, 1, 1, "auction"); recommend(); check("auction", said("-> put up for auction (100%): you did this 1 of 1 times"), true)
+Sim.put(0, 1, 1, 1, nil, ITEM_SOULBOUND); recommend(); check("bound: no auction", said("1 item: 1 protected."), true)
+setup(); Sim.put(0, 1, 1); record(ns.char.history, 9, 1, "bank"); record(ns.char.history, 2, 1, "craft"); recommend(); check("profession", said("-> use for a profession (100%): you did this 2 of 2 times"), true)
+setup(); record(ns.char.history, 60, 1, "craft"); record(ns.char.history, 60, 2, "sell", nil, { quality = 0, type = "Miscellaneous", subtype = "Junk", stack = 1, price = 7 })
+Sim.put(0, 1, 3); recommend("guess"); check("the model learns it", said("-> use for a profession"), true)
+
 setup() -- other characters need more; mail names whom, never oneself
 Sim.put(0, 1, 1); record(other(), 1, 1, "mail", "Kate"); recommend(); check("one of others", said("No recommendations"), true)
 record(ns.db.chars["Bob-Realm"].history, 1, 1, "mail", "Kate"); recommend(); check("two of others", said("mail to Kate"), true)

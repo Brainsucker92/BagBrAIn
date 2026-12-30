@@ -29,6 +29,14 @@ for time = 0, 1500, 300 do entry(me, time, 1, "bank") end; check("one after the 
 entry(me, 2100, 1, "bank"); check("ten minutes later: again", text(false, 1), "bank 2 of 2"); entry(me, 2101, 1, "mail", "Bob"); entry(me, 2102, 1, "mail", "Kate"); check("something else in between", text(false, 1), "bank 2, mail Bob 1, mail Kate 1 of 4")
 entry(ns.db.chars["Bob-Realm"], 2103, 1, "bank"); check("each character by itself", select(2, History.record(true).done(1)), 5)
 
+-- the bank is only a store for what is put up for auction or used in a profession later
+setup(); me = ns.char; bob = ns.db.chars["Bob-Realm"]
+for day = 1, 5 do entry(me, day * 86400, 1, "bank"); entry(bob, day * 86400, 1, "bank") end
+entry(me, 6 * 86400, 1, "auction"); entry(me, 6 * 86400, 2, "bank"); check("only stored", text(false, 1), "auction 1 of 1"); check("not as examples either", #History.record().examples, 2)
+check("another item", text(false, 2), "bank 1 of 1"); check("each character by itself", text(true, 1):find("bank 5") ~= nil, true)
+entry(me, 7 * 86400, 1, "bank"); check("since then", text(false, 1), "auction 1, bank 1 of 2"); entry(me, 8 * 86400, 1, "craft"); check("stored again", text(false, 1), "auction 1, craft 1 of 2")
+entry(me, 9 * 86400, 2, "mail", "Kate"); check("mail leaves it as it was", text(false, 2), "bank 1, mail Kate 1 of 2")
+
 -- entries with other features help only the character itself
 setup(); me = ns.char; entry(me, 0, 1, "bank", nil, { v = 0, equip = "" }); table.insert(me.history, { id = 1, label = "bank", time = 9999, count = 1 })
 check("old ones count", text(false, 1), "bank 2 of 2"); check("but not for all", text(true, 1), " of 0"); check("nor as examples", #History.record(true).examples, 0)

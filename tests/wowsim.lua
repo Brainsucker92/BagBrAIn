@@ -1,7 +1,7 @@
 -- A small simulation of the WoW 3.3.5a client for testing without the game.
 -- It models bags, bank, cursor, slot locks, server delay, vendor with buyback,
--- sending mail, equipment and sets, item tooltips, combat, events
--- and the guild bank.
+-- sending mail, equipment and sets, item tooltips, combat, events,
+-- the guild bank, spells that use up an item, recipes and creating auctions.
 -- Not simulated yet: receiving mail, trade.
 local Sim = { now = 0, latency = 0.1, merchantOpen = false, bankOpen = false, money = 0 }
 local items, bags, queue, frames, labels, cursor = {}, {}, {}, {}, {}, nil
@@ -13,6 +13,7 @@ Sim.stats = { requests = 0, rejected = 0, busy = 0 }
 -- bind (a tooltip text such as ITEM_SOULBOUND), quest, red (cannot be used),
 -- uncached (the client has no data yet). For a bag, family is what it can hold.
 function Sim.defineItem(id, def) items[id] = def end
+function Sim.itemName(id) return items[id].name end
 -- bag -1 is the bank, 5-11 are bank bags; family ~= 0 makes it special-purpose
 function Sim.setBag(bag, size, family) bags[bag] = { size = size, family = family or 0 } end
 -- extra replaces the enchant, gem, ... part of the link. bind: only this one is bound, like an
@@ -31,6 +32,7 @@ function Sim.reset()
 	Sim.messages, Sim.equipped, Sim.sets, Sim.actions, Sim.sentMail = {}, {}, {}, {}, {}
 	Sim.guildOpen, Sim.guildTabs, Sim.guildTab, Sim.guildQueries = false, {}, 1, 0
 	Sim.popup, Sim.purse, Sim.mailMoney = nil, 100000, 0
+	Sim.recipes, Sim.castFails, Sim.auctionFails = {}, false, false
 	Sim.inCombat, Sim.targeting, Sim.mailFails = false, false, false
 	Sim.updateDelay = nil -- seconds between the updates of the two slots of a move
 	Sim.onRequest = nil -- called with every request, returns true to have the server ignore it
@@ -308,8 +310,10 @@ local function idOf(item) return tonumber(item) or tonumber(tostring(item):match
 local function linkOf(id, extra)
 	return "|cffffffff|Hitem:" .. id .. ":" .. (extra or "0:0:0:0:0:0:0") .. ":80|h[" .. items[id].name .. "]|h|r"
 end
-function GetItemInfo(item)
-	local id = idOf(item); local d = id and items[id]
+function GetItemInfo(item) -- a link, an ID or a name
+	local id = idOf(item)
+	if not id then for i, d in pairs(items) do if d.name == item then id = i end end end
+	local d = id and items[id]
 	if not d or d.uncached then return end
 	return d.name, linkOf(id), d.quality or 1, d.level or 1, d.required or 0, d.type or "Miscellaneous",
 		d.subtype or "Junk", d.stack or 1, d.equip or "", d.texture or "", d.price or 0
@@ -371,6 +375,7 @@ local function pick(bag, slot, count)
 end
 function PickupContainerItem(bag, slot)
 	if not reachable(bag) then return end
+	if bags[bag][slot] and Sim.castOn(bags[bag][slot].id) then return end
 	if not cursor then return pick(bag, slot) end
 	if cursor[1] == bag and cursor[2] == slot then return ClearCursor() end
 	local i = bags[bag][slot]
@@ -520,9 +525,71 @@ function Sim.closeMail() ClearSendMail(); Sim.fire("MAIL_CLOSED") end
 function Sim.openMerchant() Sim.merchantOpen = true; Sim.fire("MERCHANT_SHOW") end
 function Sim.closeMerchant() Sim.merchantOpen = false; Sim.fire("MERCHANT_CLOSED") end
 
+-- professions: Sim.targeting can be the ID of a spell that waits for an item. Clicking one
+-- casts it. Sim.recipes: index -> { spell = ID, reagents = { { item ID, count }, ... } }
+local SPELLS = { [51005] = "Milling", [31252] = "Prospecting", [13262] = "Disenchant", [100] = "Bandage", [101] = "Enchant" }
+local USES = { [51005] = 5, [31252] = 5, [13262] = 1 }
+function GetSpellInfo(id) return SPELLS[id] end
+function CastSpell() end
+function CastSpellByName(name) for id, spell in pairs(SPELLS) do if spell == name then Sim.targeting = id end end end
+local function consume(id, n)
+	for bag = 0, 4 do
+		for slot = 1, bags[bag] and bags[bag].size or 0 do
+			local i = bags[bag][slot]
+			if i and i.id == id and n > 0 then
+				local part = math.min(n, i.count)
+				i.count, n = i.count - part, n - part
+				if i.count == 0 then bags[bag][slot] = nil end
+			end
+		end
+	end
+	Sim.fire("BAG_UPDATE", 0)
+end
+local function castOn(id)
+	local spell = Sim.targeting
+	if type(spell) ~= "number" then return false end
+	Sim.targeting = false
+	if Sim.castFails then return true end
+	send({ answer = function() Sim.fire("UNIT_SPELLCAST_SUCCEEDED", "player", SPELLS[spell], "", 1); if USES[spell] then consume(id, USES[spell]) end end })
+	return true
+end
+Sim.castOn = castOn
+function UseItemByName(name) for id, d in pairs(items) do if d.name == name then castOn(id) end end end
+function GetTradeSkillRecipeLink(index) return "|cffffd000|Henchant:" .. Sim.recipes[index].spell .. "|h[x]|h|r" end
+function GetTradeSkillInfo() return "x" end
+function GetTradeSkillNumReagents(index) return #Sim.recipes[index].reagents end
+function GetTradeSkillReagentItemLink(index, i) return linkOf(Sim.recipes[index].reagents[i][1]) end
+function GetTradeSkillReagentInfo(index, i) local r = Sim.recipes[index].reagents[i]; return "", "", r[2], GetItemCount(r[1]) end
+function DoTradeSkill(index, times)
+	for _ = 1, times or 1 do
+		send({ answer = function()
+			Sim.fire("UNIT_SPELLCAST_SUCCEEDED", "player", SPELLS[Sim.recipes[index].spell], "", 1)
+			for _, r in ipairs(Sim.recipes[index].reagents) do consume(r[1], r[2]) end
+		end })
+	end
+end
+
+-- auction house: the item in the slot stays in the bags until the auction has been created
+ERR_AUCTION_STARTED = "Auction created."
+local offer
+function Sim.openAuctions() Sim.fire("AUCTION_HOUSE_SHOW") end
+function Sim.closeAuctions() offer = nil; Sim.fire("AUCTION_HOUSE_CLOSED") end
+function ClickAuctionSellItemButton() offer = cursor and bags[cursor[1]][cursor[2]].id; ClearCursor(); Sim.fire("NEW_AUCTION_UPDATE") end
+function GetAuctionSellItemInfo() if offer then return items[offer].name, "", 1, 1 end end
+function StartAuction(_, _, _, size, stacks)
+	local id = offer
+	for _ = 1, stacks do
+		send({ answer = function()
+			if Sim.auctionFails then return Sim.fire("UI_ERROR_MESSAGE", "no") end
+			offer = nil; consume(id, size); Sim.fire("NEW_AUCTION_UPDATE"); Sim.fire("CHAT_MSG_SYSTEM", ERR_AUCTION_STARTED)
+		end })
+	end
+end
+
 -- simplified: at a vendor it sells; moving to and from the bank is up to the test
 function UseContainerItem(bag, slot)
 	local i = reachable(bag) and bags[bag][slot]
+	if i and castOn(i.id) then return end
 	if not i or not Sim.merchantOpen or (items[i.id].price or 0) == 0 then return end
 	if i.locked then Sim.stats.busy = Sim.stats.busy + 1 return end
 	i.locked = true; send({ from = { bag, slot }, sell = true }); locks({ bag, slot })

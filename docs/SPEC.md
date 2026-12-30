@@ -268,6 +268,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 | sells it to a vendor by hand | sell |
 | mails it by hand | mail + recipient |
 | deposits it and leaves it in the bank | bank |
+| puts it up for auction | auction |
+| mills, prospects or disenchants it, or uses it up in a recipe | craft |
 | carries it for a long time, or uses it | keep |
 | rejects a recommendation | not a label, see "Rejecting" |
 | accepts a recommendation (not built yet) | that action, stronger weight |
@@ -276,6 +278,10 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 - Actions carried out by BagBrAIn's rules are **not** recorded, also if the server answers
   late. If it is not known what has happened, rather too little is recorded.
 - Buying an item back removes the matching "sell" entry.
+- Auctions and professions count only once the server has confirmed them. The same item again
+  within 10 minutes adds to the entry, so that a hundred auctions do not fill the history.
+- An item that a spell is cast on is not "used". Enchanting it is not recorded at all.
+- Not recorded: what is put into the guild bank by hand, traded or sent back by the auction house.
 - Limit the history (e.g. 2000 entries per character, oldest first out).
 - Recording can be switched off and deleted.
 
@@ -287,6 +293,9 @@ is something to do. It never moves anything.
 1. The history of this item: this character did the same at least once, or all
    characters together at least 2 times, in at least 80% of the cases. The same action
    again within 10 minutes is one time: several stacks in a mail say no more than one.
+   For an item that is put up for auction or used in a profession the bank is only a store on
+   the way: what a character put there before the last time it did so does not count, neither
+   here nor for the model. Without this the bank would always win.
 2. `/bb recommend guess` also asks the model about items never handled by anyone, if
    there are at least 50 entries and it is at least 70% sure. Such lines start with
    "guess:".
@@ -310,6 +319,7 @@ is something to do. It never moves anything.
 - Somebody on another realm or of the other faction is never recommended.
 - If "trash" is predicted for an item with a vendor price, recommend selling. The reason
   still says that it was destroyed.
+- There are no rules for auctions and professions, so these suggestions have no "Use" button.
 - Protected items (see Rules) never get a recommendation. If an item becomes protected
   while a list is shown, the list is made again.
 
@@ -335,7 +345,8 @@ is something to do. It never moves anything.
 - A linear model (a network without a hidden layer): item type, item type together with
   the profession bags it fits into, bind type, quality,
   item level and required level relative to the character, price, stack size,
-  number owned, usable, equippable. Softmax output: keep, bank, mail, sell, trash.
+  number owned, usable, equippable. Softmax output: keep, bank, mail, sell, trash,
+  auction, craft.
 - Trained when asked for, from the history of all characters, a few examples per
   frame. Nothing is saved. Until the next login or `/reload` the trained model is used
   again, unless more than 2% of the entries have been added or removed since.
@@ -448,6 +459,10 @@ Every `/bb` command repeats the message.
   guild bank), scrolling and Escape.
 - Minimap button: position and dragging.
 - Recommendations: whether they match what the player would do.
+- Auctions: whether NEW_AUCTION_UPDATE and the message ERR_AUCTION_STARTED come as expected,
+  also with an auction addon and for several stacks at once.
+- Professions: whether milling, prospecting, disenchanting and recipes are recorded, also with
+  a macro or another addon.
 - Which hook still sees the item when it is destroyed, sold or mailed.
 - Whether selling needs a pause between items.
 - Whether an item stays locked while it is being sold. "Refused" and "no answer" are told
