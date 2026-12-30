@@ -1,6 +1,6 @@
 -- The window (/bb): its frame, the tabs and the line at the bottom. What the tabs do is in
 -- their own files, this one knows none of them.
-local _, ns = ...
+local addonName, ns = ...
 local UI = {}
 ns.UI = UI
 local Widgets = ns.Widgets
@@ -51,6 +51,12 @@ local function build()
 	Widgets.label(window, "BagBr|cff33ccffAI|rn", 20, -18, "GameFontNormalLarge")
 	local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", window, "TOPRIGHT", -6, -6)
+
+	local logo = window:CreateTexture(nil, "ARTWORK")
+	logo:SetTexture("Interface\\AddOns\\" .. addonName .. "\\Logo")
+	logo:SetWidth(52) -- ends above the tabs' own frames
+	logo:SetHeight(52)
+	logo:SetPoint("TOPRIGHT", window, "TOPRIGHT", -40, -15)
 
 	local function pane()
 		local p = CreateFrame("Frame", nil, window)

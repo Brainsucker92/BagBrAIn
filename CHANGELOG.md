@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3-beta
+
+- The button at the minimap and the window show the BagBrAIn logo.
+
 ## 0.2-beta
 
 - Suggestions also learn from what you put up for auction and what you use up in a

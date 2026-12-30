@@ -1,6 +1,6 @@
 -- The button at the minimap: left click opens the window, right click sorts.
 -- It can be dragged around the edge of the minimap.
-local _, ns = ...
+local addonName, ns = ...
 
 local RADIUS = 80 -- from the middle of the minimap
 local START = 200 -- degrees, counterclockwise from the right: lower left
@@ -16,7 +16,7 @@ button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
 local icon = button:CreateTexture(nil, "BACKGROUND")
-icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+icon:SetTexture("Interface\\AddOns\\" .. addonName .. "\\Icon") -- Icon.tga, made from docs/logo.png
 icon:SetWidth(20)
 icon:SetHeight(20)
 icon:SetPoint("TOPLEFT", button, "TOPLEFT", 7, -6)

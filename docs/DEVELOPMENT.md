@@ -124,6 +124,17 @@ Everything is in `BagBrAInDB`:
 - **`Rules.all()`** gives the rules of the character and the account in one list. Its
   positions are the numbers the player sees. Only `Rules.lua` reads and changes the two
   lists themselves.
+- **`Icon.tga`** is the logo for the minimap button, **`Logo.tga`** the one for the window. The
+  client needs an uncompressed TGA with sides that are powers of two, saved from the bottom to
+  the top. A new one is found only after a restart of the game. After changing the logo:
+  ```
+  convert docs/logo.png -background '#0a1420' -flatten -crop 144x144+3+5 +repage \
+    \( -size 144x144 xc:black -fill white -draw 'circle 71.5,71.5 71.5,0' \) \
+    -alpha off -compose CopyOpacity -composite -resize 32x32 -type TrueColorAlpha \
+    -flip -orient BottomLeft -compress none BagBrAIn/Icon.tga
+  convert docs/logo.png -resize 128x128 -type TrueColorAlpha \
+    -flip -orient BottomLeft -compress none BagBrAIn/Logo.tga
+  ```
 - **A new tab** is a file that calls `UI.addTab`. `UI.lua` does not know which tabs there
   are; their order is that of the `.toc`. It tells a tab when it is opened, and twice a
   second as long as it is shown.
