@@ -44,9 +44,17 @@ BagBrAIn never destroys items.
 
 ## Screenshots
 
+**Your rules**, what should happen to which item (names are blurred):
+
+![The rules tab with three rules to mail glyphs](docs/screenshots/rules.png)
+
+**Mail**, which is never sent without asking:
+
+![The question before sending, and the list of items in the chat](docs/screenshots/mail.png)
+
 **Suggestions**, based on what you do with items by hand:
 
-![The suggestions tab with three items to put into the bank](docs/screenshots/suggestions.png)
+![The suggestions tab with items to mail or to use for a profession](docs/screenshots/suggestions.png)
 
 **Rules for whole groups of items:**
 
