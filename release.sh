@@ -42,4 +42,6 @@ gh release create "$tag" "$zip" --verify-tag --title "BagBrAIn ${version/-/ }" "
 
 **Installation:** download \`BagBrAIn-$version.zip\` below (not \"Source code\"), unpack it into \`Interface/AddOns\` and restart the game completely.
 
-All commands are in the [manual](https://github.com/Brainsucker92/BagBrAIn/blob/$tag/docs/MANUAL.md)."
+All commands are in the [manual](https://github.com/Brainsucker92/BagBrAIn/blob/$tag/docs/MANUAL.md).
+
+BagBrAIn is free. If you would like to give me a gift anyway: [Support](https://github.com/Brainsucker92/BagBrAIn#support)."

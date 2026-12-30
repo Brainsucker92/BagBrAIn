@@ -104,6 +104,20 @@ The records stay on your computer, and you can switch recording off or delete th
 | [Development](docs/DEVELOPMENT.md) | Developers: structure, tests, deployment |
 | [Specification](docs/SPEC.md) | Developers: how everything is supposed to behave, and plans |
 
+## Support
+
+BagBrAIn is free. If you would like to give me a gift anyway, you can send Bitcoin:
+
+```
+bc1qj4jkt7ndnhueumh6ty57g3rwzfnj57p4ncrrnp
+```
+
+<img src="docs/bitcoin.png" alt="QR code with the Bitcoin address above" width="180">
+
+Payment link: `bitcoin:bc1qj4jkt7ndnhueumh6ty57g3rwzfnj57p4ncrrnp?label=BagBrAIn`
+
+Gifts are voluntary and unlock nothing.
+
 ## License
 
 Copyright (c) 2026 Brainsucker92. All rights reserved.
