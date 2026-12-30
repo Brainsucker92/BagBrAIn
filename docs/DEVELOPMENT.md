@@ -219,6 +219,21 @@ ln -s "$PWD/BagBrAIn" "/path/to/game/Interface/AddOns/BagBrAIn"
 After that, changed files are loaded with `/reload`, also unfinished ones. After adding a
 file or changing the `.toc`, restart the game completely.
 
+## Releases
+
+Every feature or fix that players notice gets a release on GitHub soon after it is on
+`main`; several finished together share one. Changes to documents and tests alone do not.
+
+1. Raise `## Version` in `BagBrAIn.toc`: the second number for features, a third one for
+   fixes only (`0.2.1-beta`). With `-beta` it becomes a pre-release.
+2. Describe the changes for players in `CHANGELOG.md` under `## <version>`. This becomes
+   the text of the release.
+3. Commit as `chore: release <version>` and push.
+4. `./release.sh` runs all tests and builds the package in `dist/`. `./release.sh publish`
+   also makes the tag and the release. It needs `zip` and the GitHub CLI `gh`.
+
+A published version is never changed: a mistake gets a new version.
+
 ## Commits
 
 Messages follow [Conventional Commits](https://www.conventionalcommits.org), for

@@ -86,7 +86,7 @@ The [manual](docs/MANUAL.md) explains all commands.
 
 ## Status
 
-Version 0.1 is a beta. Sorting, the bank, mail and splitting have been
+BagBrAIn is a beta. Sorting, the bank, mail and splitting have been
 tried in the game. The vendor and the guild bank have so far been tested mainly in
 a simulator, so try them with something cheap first. The window, the minimap button and
 the suggestions are new and have only been tested in the simulator.
