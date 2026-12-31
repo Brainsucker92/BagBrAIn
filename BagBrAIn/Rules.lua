@@ -258,11 +258,11 @@ function Rules.setForItem(rule, account)
 end
 
 -- preview -------------------------------------------------------------------
--- The items in the bags that a rule not yet added would match. Each entry is
--- { info, count, rule, protected }, with the number of an existing rule that matches.
-function Rules.matching(rule)
+-- The items in the bags, or in the open bank with ns.BANK, that a rule not yet added would match.
+-- Each entry is { info, count, rule, protected }, with the number of an existing rule that matches.
+function Rules.matching(rule, bags)
 	local result, worn = {}, Rules.worn()
-	Items.each(ns.BAGS, function(bag, slot, info, count)
+	Items.each(bags or ns.BAGS, function(bag, slot, info, count)
 		if matches(rule, info, bag, slot) then
 			table.insert(result, { info = info, count = count, rule = (Rules.find(info, bag, slot, worn)),
 				protected = canTake(rule) and protected(rule, info, bag, slot, worn) or nil })

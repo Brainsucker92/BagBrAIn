@@ -248,6 +248,15 @@ group(); pick(BagBrAInGroupAction, "Stock in bags"); type_("GroupName", "silk");
 type_("GroupNumber", "5"); addGroup(); check("stock", rule().keep, 5)
 pick(BagBrAInGroupAction, "Never touch"); addGroup(); check("never in front", rule().action, "never")
 
+-- taking out of the bank: what matches there, not in the bags
+group(); Sim.defineItem(8, { name = "Silk Bag", type = "Trade Goods" }); Sim.setBag(-1, 28); Sim.put(-1, 1, 3, 1); Sim.put(-1, 2, 8)
+pick(BagBrAInGroupAction, "Take out of the bank"); type_("GroupName", "silk"); preview(); check("bank never seen", Sim.shows("Matches in the bank as last seen: 0"), true)
+check("no number", BagBrAInGroupNumber:IsShown() and true or false, false)
+Sim.openBank(); preview(); check("open bank", Sim.shows("Matches in the bank: 2"), true); check("both shown", matched(), 2)
+Sim.closeBank(); preview(); check("closed again", Sim.shows("Matches in the bank as last seen: 2"), true); check("still shown", matched(), 2)
+addGroup(); check("take saved", ns.Rules.text(rule()), "take name=silk")
+pick(BagBrAInGroupAction, "Put into the bank"); preview(); check("the bags again", Sim.shows("Matches in your bags: 1"), true)
+
 -- which earlier rules really go first
 local function notes()
 	for _, f in ipairs(Sim.frames()) do if f.parent == pane and f.icon and f:IsShown() then return f.text:GetText() end end

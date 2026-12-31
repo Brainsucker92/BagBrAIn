@@ -97,6 +97,18 @@ for round = 1, 300 do
 	if #history > 0 then error("round " .. round .. ": recorded") end
 	Test.pass()
 end
+setup() -- a group: everything that matches comes out, at every visit, and stays out
+bb("rule add take type=Potion"); check("take: text", ns.Rules.text(ns.char.rules[1]), "take type=potion"); bb("rule add bank quality>=grey")
+Sim.defineItem(7, { name = "Elixir", type = "Potion" })
+Sim.put(-1, 1, 4, 20); Sim.put(-1, 2, 4, 7); Sim.put(-1, 3, 7); Sim.put(5, 1, 7); Sim.put(-1, 4, 1, 9); Sim.put(0, 1, 4, 5); visit()
+check("take: all stacks", GetItemCount(4), 32); check("take: another kind, from a bank bag", GetItemCount(7), 2); check("take: nothing else", row(-1, 4), "- - - 1x9")
+local requests = Sim.stats.requests; visit(); check("take: not put back", Sim.stats.requests, requests); check("take: silent", #Sim.messages, 0); check("take: stays", #ns.char.rules, 2)
+Sim.put(-1, 1, 4, 3); visit(); check("take: again", GetItemCount(4), 35); check("take: not recorded", #history, 0); check("take: clean", clean(), 0)
+
+setup() -- more than fits: one slot stays free, the rest comes later
+bb("rule add take type=Weapon"); for slot = 1, 15 do Sim.put(-1, slot, 2) end; visit(); check("take: one slot free", GetItemCount(2), 11); check("take: says why", said("full"), true)
+for slot = 1, 12 do Sim.put(0, slot, nil) end; visit(); check("take: the rest", GetItemCount(2), 4)
+
 setup() -- once: the second visit leaves the item alone
 bb("bank deposit " .. link(1) .. " keep 5 once"); check("text", ns.Rules.text(ns.char.rules[1]), "bank keep 5 item=" .. link(1) .. " once")
 visit(); check("no item yet: waits", #ns.char.rules, 1); check("silent", #Sim.messages, 0)

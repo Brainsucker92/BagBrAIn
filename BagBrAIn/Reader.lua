@@ -152,7 +152,7 @@ end
 
 local function actionNames()
 	local names = {}
-	for _, action in ipairs(Actions.list) do if not action.internal then table.insert(names, action.name) end end
+	for _, action in ipairs(Actions.list) do table.insert(names, action.name) end
 	return table.concat(names, ", ", 1, #names - 1) .. " or " .. names[#names]
 end
 
@@ -169,7 +169,7 @@ function Reader.group(text)
 	if account and account:lower() == "account" then text = other else account = nil end
 	local name, rest = (text .. " "):match("^%s*(%a+)%s*(.*)$")
 	local action = name and Actions.get(name:lower())
-	if not action or action.internal then return nil, "The action must be " .. actionNames() .. "." end
+	if not action then return nil, "The action must be " .. actionNames() .. "." end
 	local request = { action = action.name, conditions = {}, account = account and true or nil }
 	local function unread() return nil, "Cannot read '" .. rest:match("^(.-)%s*$") .. "'." end
 	local function condition() return rest:match("^(%a+)%s*([<>=~]+)%s*(.*)$") end

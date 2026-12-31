@@ -127,8 +127,9 @@ For [rules for groups of items](#rules-for-groups-of-items), such as all cloth:
 1. Choose the action, and fill in its fields.
 2. Choose at least one condition: type, subtype, quality (exactly, or lower, or
    higher), binding, part of the name, item level, vendor price or how many you carry.
-3. Below, the window shows what the rule would match in your bags right now. "rule 3
-   goes first" means that an earlier rule already covers this item.
+3. Below, the window shows what the rule would match in your bags right now, or in the
+   bank for "Take out of the bank" (as last seen, if it is closed). "rule 3 goes first"
+   means that an earlier rule already covers this item.
 4. Press **Add rule**. It goes to the end of the list, "Never touch" to the front.
 
 Type and subtype are chosen from the lists of the auction house.
@@ -397,6 +398,7 @@ Write everything after `add` in full, without abbreviations.
 | `stock 20` | always 20 of each in your bags |
 | `reserve 100` | always 100 of each in the bank |
 | `bank` | deposit in the bank |
+| `take` | take everything that matches out of the bank |
 | `guild tab 2` | deposit in tab 2 of the guild bank |
 | `fetch 20 tab 2` | fetch from tab 2 of the guild bank what is missing to 20; without `tab` from any tab |
 | `mail Name` | mail to Name |
@@ -430,10 +432,12 @@ around values with spaces.
 /bb rule add bank keep 20 subtype=Cloth
 /bb rule add mail Bankalt quality>=blue bind=equip
 /bb rule add never name=potion
+/bb rule add take type=Glyph
 /bb rule add bank subtype=Herb count<5
 ```
 
-The last one puts only rests of herbs into the bank that are too small for milling.
+`take` empties the bank of all glyphs at every visit until you remove the rule. If your bags are
+full, the rest follows at the next visit. The last example puts only rests of herbs into the bank that are too small for milling.
 
 After adding a rule, BagBrAIn shows what it matches in your bags. `/bb rule preview`
 shows this for all rules, without moving anything.

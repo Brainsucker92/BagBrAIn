@@ -21,7 +21,6 @@ local function bound(_, bind) if BOUND[bind] then return "bound to you" end end
 -- to        needs a recipient
 -- tab       can name a tab of the guild bank; defaultTab: the one if none is named
 -- single    only for single items: what to say if it is used for a group
--- internal  comes only from commands, cannot be written as a rule
 -- byStack   moves whole stacks, which are split before; otherwise Transfer.lua does it
 -- fills     the number is how many the bags should have
 -- out       out(rule, carried, banked()): how many should leave the bags, from the numbers in
@@ -40,7 +39,7 @@ Actions.list = {
 		out = function(rule, _, banked) return rule.keep - banked() end,
 		into = function(rule, _, banked) return banked() - rule.keep end },
 	{ name = "bank", label = "Put into the bank", place = "bank", allBut = true, out = allBut },
-	{ name = "take", label = "Take out of the bank", place = "bank", internal = true,
+	{ name = "take", label = "Take out of the bank", place = "bank", -- for a group without a number: all there is
 		into = function(_, _, banked) return banked() end },
 	{ name = "guild", label = "Put into guild bank", place = "guild", tab = true, defaultTab = 1, allBut = true, out = allBut, refuses = bound },
 	{ name = "fetch", label = "Take from guild bank", place = "guild", tab = true, number = "needed", fills = true,

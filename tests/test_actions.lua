@@ -20,18 +20,15 @@ for _, action in ipairs(Actions.list) do
 	check(name .. " knows its place", not action.place or places[action.place], true)
 	local words = { name, action.to and "Bob" or "", action.number == "needed" and "7" or "", action.tab and "tab 2" or "", action.allBut and "keep 3" or "", "item=1" }
 	local rule, problem = parse((table.concat(words, " "):gsub("%s+", " ")))
-	if action.internal then
-		check(name .. " cannot be written", rule, nil)
-	else
-		check(name .. " can be written", problem, nil); check(name .. " is itself again", Actions.of(rule), action)
-		check(name .. " reads the same", Rules.text(parse((Rules.text(rule):gsub("item=.*$", "item=1")))), Rules.text(rule))
-		if action.number == "needed" then check(name .. " needs its number", parse(name .. " item=1"), nil) end
-		if action.to then check(name .. " needs its recipient", parse(name .. " item=1"), nil) end
-		if action.single then check(name .. " not for groups", select(2, parse(name .. " quality=grey")), action.single) end
-	end
+	check(name .. " can be written", problem, nil); check(name .. " is itself again", Actions.of(rule), action)
+	check(name .. " reads the same", Rules.text(parse((Rules.text(rule):gsub("item=.*$", "item=1")))), Rules.text(rule))
+	if action.number == "needed" then check(name .. " needs its number", parse(name .. " item=1"), nil) end
+	if action.to then check(name .. " needs its recipient", parse(name .. " item=1"), nil) end
+	if action.single then check(name .. " not for groups", select(2, parse(name .. " quality=grey")), action.single) end
 end
 check("to oneself", select(2, parse("mail Tester item=1")), "You cannot mail to yourself."); check("to oneself: no", Actions.impossible(parse("mail Bob item=1")), nil); check("only mail", Actions.impossible(parse("bank item=1")), nil)
 check("keep with a number is stock", Actions.of(parse("keep 5 item=1")).name, "stock"); check("saved as before", parse("stock 5 item=1").action, "keep")
-check("all of them are named", select(2, parse("xyz item=1")), "The action must be never, keep, stock, reserve, bank, guild, fetch, sell or mail.")
+check("all of them are named", select(2, parse("xyz item=1")), "The action must be never, keep, stock, reserve, bank, take, guild, fetch, sell or mail.")
+check("take is for all of them", select(2, parse("take 5 quality=grey")), "A number cannot be used here.")
 
 Test.done()

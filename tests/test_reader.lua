@@ -50,7 +50,7 @@ local function group(words, want)
 end
 for _, options in ipairs({ "keep 5 tab 2", "tab 2 keep 5", "KEEP 5  tab 2" }) do group("guild " .. options .. " type=Trade", "guild keep=5 tab=2 type=trade") end
 group("fetch tab 2 20 item=" .. L, "fetch amount=20 tab=2 item=1"); group("keep 20 item=1", "stock amount=20 item=1"); group("keep item=1", "keep item=1"); group("account mail Bob keep 3 name=\"old cloth\" level<100", "mail keep=3 to=Bob account=true name=old cloth level<100")
-group("mail level < 5", "mail level<5"); group("Account bank type=Trade", "bank account=true type=trade"); group("account", "The action must be never, keep, stock, reserve, bank, guild, fetch, sell or mail.")
+group("mail level < 5", "mail level<5"); group("Account bank type=Trade", "bank account=true type=trade"); group("account", "The action must be never, keep, stock, reserve, bank, take, guild, fetch, sell or mail.")
 for _, words in ipairs({ "k 5 type=Trade", "t 2 type=Trade", "always type=Trade", "keep type=Trade x", "keep 5 keep 6 type=Trade" }) do check(words, (ns.Reader.group("guild " .. words)), nil) end
 group("guild a type=Trade", "Cannot read 'a type=Trade'.")
 

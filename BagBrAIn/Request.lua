@@ -51,12 +51,10 @@ end
 Request.groupKinds = {}
 local byAction = {}
 for _, action in ipairs(Actions.list) do
-	if not action.internal then
-		local kind = { action = action.name, label = action.label, constant = true,
-			fields = { amount = action.number == "needed", keep = action.allBut, tab = action.tab, to = action.to } }
-		byAction[kind.action] = kind
-		if not action.single then table.insert(Request.groupKinds, kind) end
-	end
+	local kind = { action = action.name, label = action.label, constant = true,
+		fields = { amount = action.number == "needed", keep = action.allBut, tab = action.tab, to = action.to } }
+	byAction[kind.action] = kind
+	if not action.single then table.insert(Request.groupKinds, kind) end
 end
 function Request.groupKind(action) return byAction[action] end
 
@@ -92,7 +90,7 @@ function Request.rule(request)
 		if amount and keep then return nil, "Give either the number or the number to keep." end
 		if amount and always then return nil, "A number is for one time only. Use 'keep' together with 'always'." end
 		rule.count, rule.keep = amount, keep
-	elseif action.place then
+	elseif action.place and (not group or action.number == "needed") then
 		-- One piece, if nothing is said and the item does not stack.
 		if not amount and not kind.constant and ns.Names.stack(request.id) == 1 then amount = 1 end
 		if not amount then return nil, "Enter the number." end

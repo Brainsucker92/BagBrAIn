@@ -138,6 +138,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
     what is missing.
   - reserve n: the bank always has this number.
   - sell, bank, guild bank (tab), mail to X. With "keep n" all but this number.
+  - take: everything that matches comes out of the bank. In a rule for a group without a number,
+    and what is in the bags is not put back by later rules.
   - fetch n (tab): the guild bank gives what is missing to carry this number.
 - "Sell" is possible only for single items that the player has named, never for a
   group such as all grey items.
@@ -446,7 +448,8 @@ Shift and right click: stack; drag: move it around the minimap). Tabs:
     suggested: also if a rule covers it already, and also what the list only counts. It uses only
     the history, as the model takes many seconds. "Use" fills the form, nothing else changes it.
 - "Group rule": conditions from dropdowns and fields, with a preview of the matching
-  items before the rule is added. It is made again when the bags or the rules change.
+  items before the rule is added. It is made again when the bags or the rules change. For
+  "Take out of the bank" it shows what matches in the bank, as last seen if that is closed.
 - "Suggestions": the list, and the summary below it. A suggestion only fills the form, and
   clears what was in it.
   - It looks at the bags again only if their contents have changed: which items, how many of

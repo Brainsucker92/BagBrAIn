@@ -2,7 +2,7 @@
 -- is being put together.
 local _, ns = ...
 ns.GroupUI = true -- nobody uses it, but Core.lua checks that this file is there
-local UI, Widgets, Rules, Conditions, Request = ns.UI, ns.Widgets, ns.Rules, ns.Conditions, ns.Request
+local UI, Widgets, Rules, Conditions, Request, Actions = ns.UI, ns.Widgets, ns.Rules, ns.Conditions, ns.Request, ns.Actions
 
 local ROWS = 7
 
@@ -14,7 +14,7 @@ local account, header
 local menus, boxes = {}, {}
 local rows = {}
 local changed = true -- something was entered, so the preview has to be made again
-local rules, bags    -- as they were for the last one: Rules.state and Rules.bagEvents
+local rules, bags, atBank -- as they were for the last one: Rules.state, Rules.bagEvents and Visit.at
 
 -- The values of a condition for its menu.
 local function choices(name)
@@ -65,15 +65,41 @@ local function entered()
 	return request
 end
 
+-- The same as Rules.matching for the closed bank, as last seen there.
+local function lastSeen(rule)
+	local found, worn = {}, Rules.worn()
+	for id, item in pairs(ns.Contents.of("bank")) do
+		local link = ns.Names.link(id)
+		local info = link and ns.Items.info(link)
+		if info and Conditions.match(rule.conditions, info) then
+			table.insert(found, { info = info, count = item.count or "?", rule = (Rules.find(info, nil, nil, worn)) })
+		end
+	end
+	table.sort(found, function(a, b)
+		if a.info.name ~= b.info.name then return a.info.name < b.info.name end
+		return a.info.id < b.info.id
+	end)
+	return found
+end
+
+-- What the rule would match, and where that is. A rule that only takes out of the bank does not
+-- care about the bags.
+local function matching(rule)
+	if not Actions.brings(rule, "bank") or Actions.gives(rule, "bank") then return Rules.matching(rule), "your bags" end
+	if atBank then return Rules.matching(rule, ns.BANK), "the bank" end
+	return lastSeen(rule), "the bank as last seen"
+end
+
 local function preview()
-	changed, rules, bags = false, Rules.state(), Rules.bagEvents
+	changed, rules, bags, atBank = false, Rules.state(), Rules.bagEvents, ns.Visit.at("bank")
 	local request, problem = entered()
 	local rule
 	if request then rule, problem = Request.rule(request) end
-	local found = rule and Rules.matching(rule) or {}
+	local found, where = {}, nil
+	if rule then found, where = matching(rule) end
 	if not rule then header:SetText(problem)
-	elseif #found > ROWS then header:SetText(("Matches in your bags now: %d, showing %d"):format(#found, ROWS))
-	else header:SetText("Matches in your bags now: " .. #found) end
+	elseif #found > ROWS then header:SetText(("Matches in %s: %d, showing %d"):format(where, #found, ROWS))
+	else header:SetText(("Matches in %s: %d"):format(where, #found)) end
 	local number = rule and Rules.nextNumber(request.account, request.first)
 	for i, row in ipairs(rows) do
 		local match = found[i]
@@ -174,5 +200,5 @@ end
 UI.addTab({ name = "group", title = "Group rule", build = build,
 	shown = function() changed = true end,
 	-- not at every letter and bag event
-	refresh = function() if changed or bags ~= Rules.bagEvents or rules ~= Rules.state() then preview() end end,
+	refresh = function() if changed or bags ~= Rules.bagEvents or atBank ~= ns.Visit.at("bank") or rules ~= Rules.state() then preview() end end,
 })
