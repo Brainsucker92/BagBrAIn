@@ -128,6 +128,7 @@ local function ruleHelp()
 	ns.print("Actions: never, keep, stock <number>, reserve <number>, bank, guild tab <number>, fetch <number> tab <number>, mail <name>")
 	ns.print("bank, guild and mail can be followed by keep <number>: all but this number")
 	ns.print("Conditions: %s", ns.Conditions.names())
+	ns.print("count is how many you carry: /bb rule add bank subtype=Herb count<5")
 	ns.print('Example: /bb rule add bank quality<=white type=Armor level<100 name="old"')
 end
 

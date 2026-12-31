@@ -3,7 +3,7 @@
 local _, ns = ...
 local Visit = {}
 ns.Visit = Visit
-local Rules, Quota, Turn, Contents, History = ns.Rules, ns.Quota, ns.Turn, ns.Contents, ns.History
+local Rules, Conditions, Quota, Turn, Contents, History = ns.Rules, ns.Conditions, ns.Quota, ns.Turn, ns.Contents, ns.History
 
 local DELAY = 0.5 -- the window and its contents need a moment
 
@@ -77,7 +77,13 @@ local turn = Turn.join({
 	over = function() return "the rules have been carried out" end,
 })
 
+local holding = false -- whether the numbers carried are held, see Conditions.hold
 CreateFrame("Frame"):SetScript("OnUpdate", function()
+	-- Mails go only after the player has agreed, when the round itself is long over.
+	if holding and not queue and not Turn.busy() then
+		holding = false
+		Conditions.hold(false)
+	end
 	if not queue or GetTime() < queue.at then return end
 	if not Turn.mine(turn) then return end
 	if ns.Slots.cursorBusy() then return end
@@ -88,7 +94,10 @@ CreateFrame("Frame"):SetScript("OnUpdate", function()
 		if current.again then begin(current.kind) end
 		return
 	end
-	current.begun = true
+	if not current.begun then
+		current.begun, holding = true, true
+		Conditions.hold(true)
+	end
 	if not phase() then table.remove(current.phases, 1) end
 end)
 

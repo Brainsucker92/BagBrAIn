@@ -29,6 +29,17 @@ local function parsePrice(text)
 	return (tonumber(gold) or 0) * 10000 + (tonumber(silver) or 0) * 100 + (tonumber(copper) or 0)
 end
 
+-- How many of the item the player carries, all stacks together. While the rules are carried out it
+-- is the number from before: otherwise a rule for many would no longer match the last few of them.
+local held -- item ID -> number, or nil if it is counted anew each time
+local function carried(id)
+	if not held then return GetItemCount(id) end
+	held[id] = held[id] or GetItemCount(id)
+	return held[id]
+end
+-- Only for Visit.lua: a round through the rules begins (true), or all it has started is done.
+function Conditions.hold(on) held = on and {} or nil end
+
 local function quoted(value) return value:find(" ") and '"' .. value .. '"' or value end
 
 -- name     as the player writes it
@@ -53,6 +64,7 @@ Conditions.list = {
 		read = function(info, bag, slot) return (Items.tooltip(bag, slot, info.link)) end,
 		parse = function(text) return placeOf(BINDS, text) and text:lower() end },
 	{ name = "price", numeric = true, read = function(info) return info.price end, parse = parsePrice, text = function(price) return GetCoinTextureString(price) end },
+	{ name = "count", numeric = true, read = function(info) return carried(info.id) end, parse = tonumber },
 }
 
 local byName = {}

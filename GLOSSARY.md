@@ -11,8 +11,8 @@ vendor or mailbox.
 _Avoid_: filter, setting
 
 **Condition**:
-What an item must be for a **Rule** to match, for example its quality or its name. All
-conditions of a rule have to match.
+What an item must be for a **Rule** to match, for example its quality or its name, or
+how many of it the player carries. All conditions of a rule have to match.
 _Avoid_: criterion, filter, field
 
 **Request**:

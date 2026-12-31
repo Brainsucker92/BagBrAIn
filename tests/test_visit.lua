@@ -68,4 +68,20 @@ for _, window in ipairs({ { "TRADE_SHOW", "TRADE_CLOSED" }, { "AUCTION_HOUSE_SHO
 	setup(); Sim.put(0, 1, 4, 5); Sim.fire(window[1]); check(window[1] .. ": not used", use(), ""); Sim.fire(window[2]); check(window[2] .. ": used", use(), "keep 4x1")
 end
 
+-- Conditions on the number carried: small rests into the bank, the others in the mail.
+local function rests(...) -- the stacks of herbs in the bags, and both rules
+	setup(); Sim.latency = 0.3; Sim.setBag(1, 16); Sim.setBag(2, 16)
+	for i, n in ipairs({ ... }) do Sim.put(i > 16 and 2 or 1, (i - 1) % 16 + 1, 3, n) end
+	bb("rule add bank type=Trade count<5"); bb("rule add mail Bob type=Trade count>=5"); Sim.messages = {}
+end
+local function atBank() Sim.openBank(); Test.finish(); Sim.closeBank(); wait(1) end
+rests(2, 2); atBank(); check("a rest", GetItemCount(3), 0)
+rests(3, 2); atBank(); check("two stacks, but five", GetItemCount(3), 5); check("nothing to say", #Sim.messages, 0)
+rests(20, 3); atBank(); check("the small stack stays as well", GetItemCount(3), 23)
+rests(20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 3); Sim.openMail(); Test.finish(); Sim.answer(true); Test.finish()
+check("the last few go with the others", GetItemCount(3), 0); check("in two mails", #Sim.sentMail, 2); check("no complaint", said("Not mailed"), false)
+Sim.setBag(1, 16); Sim.put(1, 1, 3, 2); wait(0.1); bb("rule preview"); check("then it is counted anew", said("2. mail"), true); check("for the bank", #ns.Rules.preview()[ns.char.rules[1]], 1)
+rests(20, 20, 3); bb("rule remove 1"); bb("rule remove 1"); bb("rule add bank type=Trade count>5"); atBank(); check("many into the bank: all of them", GetItemCount(3), 0); check("without a complaint", said("does not apply"), false)
+rests(20, 3); Sim.openBank(); Test.finish(); Sim.put(0, 1); Sim.put(1, 1); bb("bank deposit " .. link(1)); Test.finish(); check("the next round counts anew", GetItemCount(3), 0); Sim.closeBank()
+
 Test.done()

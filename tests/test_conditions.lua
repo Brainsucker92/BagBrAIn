@@ -11,7 +11,7 @@ local function matches(field, op, text) return Conditions.match({ assert(Conditi
 
 -- each by itself: what fits the item, what does not, and what cannot be read
 local cases = { item = { "1", "2", "x" }, quality = { "green", "blue", "pink" }, type = { "Trade goods", "Armor" }, subtype = { "METAL & stone", "Metal" }, level = { "45", "46", "x" },
-	name = { "OLD", "new" }, bind = { "none", "soulbound", "xyz" }, price = { "1g 20s 5c", "1g", "1x" } }
+	name = { "OLD", "new" }, bind = { "none", "soulbound", "xyz" }, price = { "1g 20s 5c", "1g", "1x" }, count = { "5", "6", "x" } }
 for _, entry in ipairs(Conditions.list) do
 	local name, case = entry.name, cases[entry.name]
 	check(name .. " is found", Conditions.isField(name), true); check(name .. " fits", matches(name, "=", case[1]), true); check(name .. " does not", matches(name, "=", case[2]), false)
@@ -23,7 +23,7 @@ for _, entry in ipairs(Conditions.list) do
 	end
 	cases[name] = nil
 end
-check("all of them", next(cases), nil); check("no other", Conditions.isField("colour"), false); check("named for the help", Conditions.names(), "item, quality, type, subtype, level, name, bind, price")
+check("all of them", next(cases), nil); check("no other", Conditions.isField("colour"), false); check("named for the help", Conditions.names(), "item, quality, type, subtype, level, name, bind, price, count")
 bb("rule"); check("the help names them", said("Conditions: " .. Conditions.names()), true)
 
 -- comparing, other words, and as text
@@ -32,6 +32,10 @@ check("price in full", matches("price", ">=", "12005"), true); check("a bit more
 for _, case in ipairs({ { "quality", "purple", "quality=epic" }, { "quality", "gray", "quality=grey" }, { "quality", "7", "quality=heirloom" }, { "type", "Trade Goods", 'type="trade goods"' }, { "name", "old", "name=old" }, { "item", "1", "item=" .. Test.link(1) }, { "item", "77", "item=77" }, { "price", "1g", "price=" .. GetCoinTextureString(10000) } }) do
 	check("text of " .. case[3], Conditions.text((Conditions.make(case[1], "=", case[2]))), case[3])
 end
+
+-- the number carried: all stacks in the bags, not those in the bank
+Sim.put(0, 2, 1, 2); Sim.setBag(-1, 4); Sim.put(-1, 1, 1, 20); check("both stacks", matches("count", "=", "7"), true); check("fewer than 7", matches("count", "<", "7"), false); check("fewer than 8", matches("count", "<", "8"), true)
+Conditions.hold(true); matches("count", "=", "7"); Sim.put(0, 2); check("held", matches("count", "=", "7"), true); Conditions.hold(false); check("counted anew", matches("count", "=", "5"), true)
 
 check("a label is no value", Conditions.make("bind", "=", "not bound"), nil)
 

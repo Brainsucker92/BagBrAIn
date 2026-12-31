@@ -54,6 +54,7 @@ local function entered()
 		{ "quality", menus.compare.value, menus.quality.value }, { "bind", "=", menus.bind.value },
 		{ "name", "=", text("name") }, { "level", ">=", text("minLevel") }, { "level", "<=", text("maxLevel") },
 		{ "price", ">=", text("minPrice") }, { "price", "<=", text("maxPrice") },
+		{ "count", ">=", text("minCount") }, { "count", "<=", text("maxCount") },
 	}) do
 		if condition[3] ~= "" then
 			local made, problem = Conditions.make(unpack(condition))
@@ -127,6 +128,8 @@ local function build(parent)
 
 	menu("type", "Type", "Type", 140, 0, -60, types, "", function() menus.subtype.set("") end)
 	menu("subtype", "Subtype", "Subtype", 170, 190, -60, subtypes, "")
+	box("minCount", "MinCount", "Carried from", 40, 410, -62, true)
+	box("maxCount", "MaxCount", "to", 40, 486, -62, true)
 	menu("quality", "Quality", "Quality", 120, 0, -104, choices("quality"), "")
 	menu("compare", "Compare", "", 80, 160, -104, function() return COMPARE end, "=")
 	menu("bind", "Bind", "Binding", 110, 290, -104, choices("bind"), "")
@@ -156,6 +159,9 @@ local function build(parent)
 	local PRICE = " a vendor pays for one piece, for example 1g20s or 50c. A number alone is copper. Empty: no limit."
 	help(boxes.minPrice, "Price from", "The lowest price" .. PRICE .. ALL)
 	help(boxes.maxPrice, "Price to", "The highest price" .. PRICE .. ALL)
+	local COUNT = " number you carry of an item that matches, all stacks together. Empty: no limit.\nExample: herbs from 0 to 4 are a rest too small for milling."
+	help(boxes.minCount, "Carried from", "The lowest" .. COUNT .. ALL)
+	help(boxes.maxCount, "Carried to", "The highest" .. COUNT .. ALL)
 	help(addButton, "Add rule", "Saves the rule. It is carried out at every visit until you remove it. It goes behind the other rules, \"Never touch\" before them.")
 	header = Widgets.label(parent, "", 4, -214, "GameFontNormal")
 	for i = 1, ROWS do

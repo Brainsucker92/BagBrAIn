@@ -122,7 +122,7 @@ For [rules for groups of items](#rules-for-groups-of-items), such as all cloth:
 
 1. Choose the action, and fill in its fields.
 2. Choose at least one condition: type, subtype, quality (exactly, or lower, or
-   higher), binding, part of the name, item level or vendor price.
+   higher), binding, part of the name, item level, vendor price or how many you carry.
 3. Below, the window shows what the rule would match in your bags right now. "rule 3
    goes first" means that an earlier rule already covers this item.
 4. Press **Add rule**. It goes to the end of the list, "Never touch" to the front.
@@ -410,10 +410,14 @@ be in any order, but before the conditions. Groups of items cannot be sold.
 | `name` | `name=potion` | a part of the name |
 | `bind` | `bind=equip` | `none`, `soulbound`, `account`, `quest`, `pickup`, `equip`, `use` |
 | `price` | `price>=1g50s` | what a vendor pays for one |
+| `count` | `count<5` | how many of the item you carry, all stacks together |
 
-`quality`, `level` and `price` can be compared with `=`, `<`, `>`, `<=` and `>=`, the
+`quality`, `level`, `price` and `count` can be compared with `=`, `<`, `>`, `<=` and `>=`, the
 others only with `=`. Upper and lower case make no difference. Put quotation marks
 around values with spaces.
+
+`count` is taken when the rules begin at a place, and holds until they are done: with
+`count>=5` all of your 23 herbs are moved, not only the first 20.
 
 ### Examples
 
@@ -422,7 +426,10 @@ around values with spaces.
 /bb rule add bank keep 20 subtype=Cloth
 /bb rule add mail Bankalt quality>=blue bind=equip
 /bb rule add never name=potion
+/bb rule add bank subtype=Herb count<5
 ```
+
+The last one puts only rests of herbs into the bank that are too small for milling.
 
 After adding a rule, BagBrAIn shows what it matches in your bags. `/bb rule preview`
 shows this for all rules, without moving anything.

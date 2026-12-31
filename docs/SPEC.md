@@ -127,7 +127,10 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 - Rules saved before version 0.1 was finished have no character. They stay with the
   account until the player moves them.
 - Conditions: item, quality, type/subtype, item level, name contains, bind type,
-  vendor price. All conditions of a rule must match.
+  vendor price, number carried. All conditions of a rule must match.
+- The number carried is that of all stacks in the bags together, and stays the same during one
+  round through the rules, until the last mail of it has been sent. Otherwise a rule for
+  five or more would leave the last few behind, once the others are gone.
 - Actions:
   - never touch
   - keep: stays in the bags.
