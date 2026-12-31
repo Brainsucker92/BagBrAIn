@@ -190,10 +190,10 @@ local function planSwaps(slots, content, goal, busy)
 end
 
 -- Returns the moves that can run at the same time now, and whether anything is
--- left to do at all. Slots in busy are not touched.
+-- left to do at all. Slots in busy are not touched. Without a goal stacks are only merged.
 function Layout.moves(slots, content, goal, busy)
 	local moves, open = planMerges(slots, content, busy)
-	if open then return moves, true end
+	if open or not goal then return moves, open end
 	return planSwaps(slots, content, goal, busy)
 end
 

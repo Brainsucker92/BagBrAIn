@@ -5,6 +5,7 @@
 - [Command overview](#command-overview)
 - [Sorting](#sorting)
 - [Splitting a stack](#splitting-a-stack)
+- [Merging stacks](#merging-stacks)
 - [Bank](#bank)
 - [Guild bank](#guild-bank)
 - [Vendor](#vendor)
@@ -85,6 +86,7 @@ Drag it to move it; it stays where you put it.
 |---|---|
 | left click | opens or closes the window |
 | right click | sorts the bags, or the open bank or guild bank tab |
+| Shift and right click | only [merges the stacks](#merging-stacks) there |
 | drag | moves the button around the minimap |
 
 `/bb button` hides the button or shows it again.
@@ -141,6 +143,11 @@ hand much more often afterwards: about four times as often as before. Other sugg
 for the item are still possible. **Undo** takes it back, as long as the tab has not looked
 at the bags again.
 
+### Stacking
+
+**Stack now** does the same as [`/bb stack`](#merging-stacks). Tick a profession below it to have
+the stacks in your bags [merged automatically](#stacking-automatically) after using it.
+
 ## Command overview
 
 Instead of `/bb` you can type `/bagbrain`. Every subcommand can be shortened to its
@@ -152,7 +159,9 @@ first letters.
 | `/bb help` | | lists the commands |
 | `/bb sort` | `/bb s` | sorts the bags, or the open bank or guild bank tab |
 | `/bb split 5` | `/bb sp 5` | splits 5 off the stack under the mouse, without a number 1 |
-| `/bb stop` | `/bb st` | stops sorting or moving items |
+| `/bb stack` | `/bb sta` | merges the stacks there without sorting |
+| `/bb stack auto on` | `/bb sta a on` | does that by itself after using a profession |
+| `/bb stop` | `/bb st` | stops sorting, stacking or moving items |
 | `/bb bank deposit [item]` | `/bb b d` | puts the item in the bank |
 | `/bb bank withdraw [item] 5` | `/bb b w` | takes 5 out of the bank |
 | `/bb bank stock [item] 20` | `/bb b s` | always keeps 20 in your bags |
@@ -215,8 +224,32 @@ splits off 1.
 It is most useful as a macro: create one with the text `/bb split` or `/bb split 5`, put
 it on your action bar, and press its key while the mouse is over a stack.
 
-Sorting merges the stacks again. While items are being moved or the question about the
+[Stacking](#merging-stacks) or sorting merges the stacks again. While items are being moved or the question about the
 mails is open, nothing is split and the chat says why.
+
+## Merging stacks
+
+`/bb stack` is the opposite: it merges all partial stacks in your bags, so that at most one of
+each item is left. Unlike [sorting](#sorting) it leaves everything else where it is.
+
+While the bank is open, it does this in the bank instead, and while the guild bank is open, in
+the open tab, after asking. For everything else, such as combat and rules, it is like sorting.
+
+### Stacking automatically
+
+BagBrAIn can merge the stacks in your bags by itself after you have used a profession. This is
+off until you switch it on, in the tab "Stacking" of the window or with a command, and then
+applies to all your characters:
+
+- `/bb stack auto on`: after crafting, milling, prospecting and disenchanting
+- `/bb stack auto milling on`: only after milling. The others are `craft`, which stands for all
+  recipes, `prospecting` and `disenchanting`. You can name several.
+- `/bb stack auto milling off`, `/bb stack auto off`: switch one of them or all off
+- `/bb stack auto`: shows what is switched on
+
+It begins about two seconds after the last piece has been made and the loot has been taken. During
+combat, or while you hold an item or have one in a mail or a trade, it waits. It says nothing
+unless something goes wrong.
 
 ## Bank
 
@@ -444,6 +477,8 @@ usually did with each item, for example:
 - The last line says why the other items are not mentioned:
   - **with a rule**: a rule already covers it.
   - **kept**: you usually keep it, or it was mailed to this character.
+  - **for auction**, **for a profession**: you usually put it up for auction or use it up in
+    a profession. BagBrAIn cannot do that for you.
   - **protected**: a quest item, worn or bound, see [What is protected](#what-is-protected).
   - **recipient not here**: you usually mail it to somebody on another realm or of the other
     faction.
@@ -474,5 +509,3 @@ usually did with each item, for example:
 | "your bags are full (one slot is kept free)" | Make room and open the bank again. |
 | "move the mouse over a stack" although it is there | Your bag addon may label its slots differently. Try it with the normal bags. |
 | The game stutters while sorting | Other addons react to every change in the bags. Try it with fewer addons enabled. |
-  - **for auction**, **for a profession**: you usually put it up for auction or use it up in
-    a profession. BagBrAIn cannot do that for you.

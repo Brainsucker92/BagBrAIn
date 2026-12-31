@@ -27,7 +27,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Names.lua` | finds items by name |
 | `Recipients.lua` | whom items can be mailed to: who is meant by a name, and whether they are here |
 | `Layout.lua` | plans the sorted bags, without touching the game |
-| `Sort.lua` | carries out that plan, for bags, bank and guild bank tabs |
+| `Sort.lua` | carries out that plan, or only its merges for `/bb stack`, for bags, bank and guild bank tabs |
 | `Actions.lua` | what each action of a rule means |
 | `Conditions.lua` | what each condition of a rule means |
 | `Rules.lua` | the list of rules, which one matches an item, built-in protection |
@@ -43,6 +43,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `RuleUI.lua` | its tab for the rules, with the form for single items |
 | `GroupUI.lua` | its tab for rules for groups, with the preview |
 | `SuggestUI.lua` | its tab for the recommendations |
+| `StackUI.lua` | its tab for stacking |
 | `Visit.lua` | knows where the player is, starts the rules there, tells the others when it is over, removes finished rules |
 | `Vendor.lua` | selling |
 | `Transfer.lua` | moves items between bags and bank or guild bank |
@@ -51,6 +52,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Mail.lua` | preparing, confirming and sending mail |
 | `Split.lua` | `/bb split`, and splitting a stack for `Stacks.lua` |
 | `Stacks.lua` | the stacks for a vendor or a mail: plans, splits and checks them until they may go |
+| `AutoStack.lua` | `/bb stack auto`: when to merge stacks after using a profession |
 | `Button.lua` | the minimap button |
 | `Commands.lua` | `/bb` |
 
@@ -109,6 +111,7 @@ Everything is in `BagBrAInDB`:
 | `chars["Name-Realm"].rules` | the rules of this character |
 | `button` | angle of the minimap button and whether it is hidden |
 | `window` | where the window is |
+| `autoStack` | after which professions stacks are merged by themselves |
 | `chars["Name-Realm"].faction` | its faction at the last login |
 | `chars["Name-Realm"].history` | what the player did by hand |
 | `chars["Name-Realm"].rejected` | recommendations the player did not want |

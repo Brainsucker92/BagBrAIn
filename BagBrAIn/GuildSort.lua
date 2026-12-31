@@ -1,5 +1,5 @@
--- Sorts the open tab of the guild bank, after asking: it is shared with the guild. How is in
--- Sort.lua, here is what is special about a tab.
+-- Sorts or stacks the open tab of the guild bank, after asking: it is shared with the guild.
+-- How is in Sort.lua, here is what is special about a tab.
 --
 -- Only moves within the tab, one at a time, and the next one only after the slots
 -- show the result. We expect the server not to count such moves against the daily
@@ -13,11 +13,11 @@ local REMIND = 1  -- ask for the tab again if a move does not show
 local TIMEOUT = 5
 local POPUP = "BAGBRAIN_SORT_GUILD"
 
--- job: { tab, lost }, and load and loaded; for lost and load see Tabs.lua
+-- job: { tab, lost, stacking }, and load and loaded; for lost and load see Tabs.lua
 local tab = Sort.join({
 	slots = function(job) return Slots.tab(job.tab) end,
 	name = function(job) return ("Tab %d of the guild bank"):format(job.tab) end,
-	over = function() return "the guild bank tab is sorted" end,
+	over = function(job) return "the guild bank tab is " .. Sort.words(job).done end,
 	at = function() return "guild" end,
 	left = function(kind) if kind == "guild" then StaticPopup_Hide(POPUP) end end,
 	limit = 1, tick = 0.2, unknown = TIMEOUT, strict = true, splits = true,
@@ -46,25 +46,29 @@ local tab = Sort.join({
 	end,
 })
 
-local asking -- { tab, lost } while the question is open
+local asking -- { tab, lost, stacking } while the question is open
 StaticPopupDialogs[POPUP] = {
 	text = "%s", button1 = "Sort", button2 = "Cancel", timeout = 0, hideOnEscape = 1, whileDead = 1,
 	OnAccept = function()
 		-- if the rules have opened another tab, this one is opened again after that
 		if not ns.Visit.at("guild") or asking.lost() and Tabs.current() ~= asking.tab then
-			return ns.print("Not sorted: open tab %d of the guild bank again.", asking.tab)
+			return ns.print("Not %s: open tab %d of the guild bank again.", Sort.words(asking).done, asking.tab)
 		end
-		tab.start({ tab = asking.tab, lost = Tabs.watch() })
+		tab.start({ tab = asking.tab, lost = Tabs.watch(), stacking = asking.stacking })
 	end,
 }
 
-function GuildSort.ask()
-	if tab.active() then return ns.print("Still sorting.") end
+-- stacking: only merge the stacks
+function GuildSort.ask(stacking)
+	if tab.active() then return tab.start() end -- says so
 	local open = Tabs.current()
 	local problem = Tabs.forbids("sort", open)
-	if problem then return ns.print("Not sorted: %s.", problem) end
-	asking = { tab = open, lost = Tabs.watch() }
-	StaticPopup_Show(POPUP, ("Sort tab %d of the guild bank? It is shared with your guild, and this cannot be undone."):format(open))
+	local wanted = { tab = open, lost = Tabs.watch(), stacking = stacking }
+	if problem then return ns.print("Not %s: %s.", Sort.words(wanted).done, problem) end
+	asking = wanted
+	local verb = stacking and "Stack" or "Sort"
+	StaticPopupDialogs[POPUP].button1 = verb
+	StaticPopup_Show(POPUP, ("%s tab %d of the guild bank? It is shared with your guild, and this cannot be undone."):format(verb, open))
 end
 
 GuildSort.active = tab.active

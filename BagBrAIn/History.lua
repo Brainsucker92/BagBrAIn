@@ -218,7 +218,8 @@ local targeting = false
 local function checkTargeting() targeting = SpellIsTargeting() and true or false end
 for _, name in ipairs({ "CastSpell", "CastSpellByName", "UseAction" }) do hook(name, checkTargeting) end -- a macro does both at once
 
-local DESTROYS = { [51005] = 5, [31252] = 5, [13262] = 1 } -- spell ID -> how many items it uses up
+-- spell ID -> how many items it uses up, and its name for History.onProfession
+local DESTROYS = { [51005] = { count = 5, kind = "milling" }, [31252] = { count = 5, kind = "prospecting" }, [13262] = { count = 1, kind = "disenchanting" } }
 local target   -- { info, features }: the item clicked last with a spell
 local making   -- { spell, reagents }: the recipe used last; reagents: list of { info, count, features }
 
@@ -242,19 +243,24 @@ hook("DoTradeSkill", function(index)
 	end
 end)
 
+local listeners = {}
+-- Calls listener(kind) whenever the server has confirmed one of them: "craft" for a piece made
+-- by a recipe, "milling", "prospecting" or "disenchanting". Also if recording is off.
+function History.onProfession(listener) table.insert(listeners, listener) end
+local function tell(kind) for _, listener in ipairs(listeners) do listener(kind) end end
+
 -- Comes once for each piece that is made.
 ns.on("UNIT_SPELLCAST_SUCCEEDED", function(unit, spell)
 	if unit ~= "player" then return end
 	if making and making.spell == spell then
 		for _, r in ipairs(making.reagents) do addUp(r.info.id, "craft", r.count, r.features) end
-		return
+		return tell("craft")
 	end
-	if not target then return end
-	for id, count in pairs(DESTROYS) do
+	for id, use in pairs(DESTROYS) do
 		if GetSpellInfo(id) == spell then
-			addUp(target.info.id, "craft", count, target.features)
+			if target then addUp(target.info.id, "craft", use.count, target.features) end
 			target = nil
-			return
+			return tell(use.kind)
 		end
 	end
 end)

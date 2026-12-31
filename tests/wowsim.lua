@@ -32,7 +32,7 @@ function Sim.reset()
 	Sim.messages, Sim.equipped, Sim.sets, Sim.actions, Sim.sentMail = {}, {}, {}, {}, {}
 	Sim.guildOpen, Sim.guildTabs, Sim.guildTab, Sim.guildQueries = false, {}, 1, 0
 	Sim.popup, Sim.purse, Sim.mailMoney = nil, 100000, 0
-	Sim.recipes, Sim.castFails, Sim.auctionFails = {}, false, false
+	Sim.recipes, Sim.castFails, Sim.auctionFails = {}, false, false; Sim.casting = nil
 	Sim.inCombat, Sim.targeting, Sim.mailFails = false, false, false
 	Sim.updateDelay = nil -- seconds between the updates of the two slots of a move
 	Sim.onRequest = nil -- called with every request, returns true to have the server ignore it
@@ -531,6 +531,7 @@ local SPELLS = { [51005] = "Milling", [31252] = "Prospecting", [13262] = "Disenc
 local USES = { [51005] = 5, [31252] = 5, [13262] = 1 }
 function GetSpellInfo(id) return SPELLS[id] end
 function CastSpell() end
+function UnitCastingInfo() return Sim.casting end -- the name of the spell, set by the test
 function CastSpellByName(name) for id, spell in pairs(SPELLS) do if spell == name then Sim.targeting = id end end end
 local function consume(id, n)
 	for bag = 0, 4 do

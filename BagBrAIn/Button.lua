@@ -1,4 +1,5 @@
--- The button at the minimap: left click opens the window, right click sorts.
+-- The button at the minimap: left click opens the window, right click sorts,
+-- with Shift it only merges stacks.
 -- It can be dragged around the edge of the minimap.
 local addonName, ns = ...
 
@@ -42,7 +43,7 @@ local function follow()
 end
 
 button:SetScript("OnClick", function(_, mouse)
-	if mouse == "RightButton" then ns.Sort.start() else ns.UI.toggle() end
+	if mouse == "RightButton" then ns.Sort.start(IsShiftKeyDown() and true or nil) else ns.UI.toggle() end
 end)
 button:SetScript("OnDragStart", function(self)
 	GameTooltip:Hide()
@@ -54,6 +55,7 @@ button:SetScript("OnEnter", function(self)
 	GameTooltip:SetText("BagBrAIn")
 	GameTooltip:AddLine("Click: open the window", 1, 1, 1)
 	GameTooltip:AddLine("Right-click: sort the bags, or the open bank or guild bank tab", 1, 1, 1)
+	GameTooltip:AddLine("Shift-right-click: only merge the stacks there", 1, 1, 1)
 	GameTooltip:AddLine("Drag: move this button", 1, 1, 1)
 	GameTooltip:Show()
 end)

@@ -1,6 +1,7 @@
 -- Sorting: carries out the plan of Layout.lua, as the server answers. It is the same for the
--- bags, the bank and a tab of the guild bank. What is different is in a place, see Sort.join:
--- the one for bags and bank is at the end of this file, the other in GuildSort.lua.
+-- bags, the bank and a tab of the guild bank. Stacking is the same without the swaps. What
+-- is different is in a place, see Sort.join: the one for bags and bank is at the end of this
+-- file, the other in GuildSort.lua.
 local _, ns = ...
 local Sort = {}
 ns.Sort = Sort
@@ -9,7 +10,16 @@ local same = Layout.same
 
 local STUCK = 10 -- give up after this time without any progress
 
--- Returns { start, active } for a place. start(job) begins to sort what the job describes;
+-- For messages, see Sort.words.
+local SORTING = { doing = "Sorting", done = "sorted" }
+local STACKING = { doing = "Stacking", done = "stacked" }
+
+-- How to call what this job does. job.stacking: only merge stacks, leave the rest in place.
+-- job.quiet: the player has not asked for it just now, so say only what goes wrong
+function Sort.words(job) return job.stacking and STACKING or SORTING end
+local words = Sort.words
+
+-- Returns { start, active } for a place. start(job) begins to sort or stack what the job describes;
 -- the functions of the place get the same job.
 -- place:
 --   slots(job)   the slots to sort
@@ -40,9 +50,9 @@ function Sort.join(place)
 	local function finish(text, ...)
 		job = nil
 		frame:Hide()
-		ns.print(text, ...)
+		if text then ns.print(text, ...) end
 	end
-	local function stop(reason) finish("Sorting stopped: %s.", reason) end
+	local function stop(reason) finish("%s stopped: %s.", words(job).doing, reason) end
 
 	-- Removes answered moves from the list. For the others, content is changed to what it
 	-- will be: the two slots of a move need not be updated at the same time, and planning
@@ -107,12 +117,13 @@ function Sort.join(place)
 		local busy, reason = settle(content, locked)
 		if not busy then return stop(reason) end
 		if #job.pending == 0 and not mine then return end
-		local goal = Layout.goal(slots, content)
+		local goal = not job.stacking and Layout.goal(slots, content) or nil
 		local moves, open = Layout.moves(slots, content, goal, busy)
 
 		if not open and #job.pending == 0 then
-			if job.count == 0 then return finish("%s already sorted, nothing left to do.", place.name(job)) end
-			return finish("%s sorted (%d moves).", place.name(job), job.count)
+			if job.quiet then return finish() end
+			if job.count == 0 then return finish("%s already %s, nothing left to do.", place.name(job), words(job).done) end
+			return finish("%s %s (%d moves).", place.name(job), words(job).done, job.count)
 		end
 
 		-- Waiting for the player is not being stuck.
@@ -120,7 +131,7 @@ function Sort.join(place)
 		if combat or Slots.cursorBusy() then
 			if combat and not job.paused then
 				job.paused = true
-				ns.print("Sorting pauses until the fight is over.")
+				if not job.quiet then ns.print("%s pauses until the fight is over.", words(job).doing) end
 			end
 			if #job.pending == 0 then job.progress = now end
 			return
@@ -155,7 +166,11 @@ function Sort.join(place)
 	local run = {}
 	function run.active() return job ~= nil end
 	function run.start(newJob)
-		if job then return ns.print("Still sorting.") end
+		if job and job.quiet and newJob and job.bank == newJob.bank then -- it only becomes what the player wants
+			job.stacking, job.quiet, job.paused = newJob.stacking, newJob.quiet, nil
+			return
+		end
+		if job then return ns.print("Still %s.", words(job).doing:lower()) end
 		job = newJob
 		job.pending, job.progress, job.count = {}, GetTime(), 0
 		dirty, since = false, 0
@@ -165,8 +180,9 @@ function Sort.join(place)
 
 	turn = Turn.join({
 		sorting = true, active = run.active,
+		doing = function() return words(job).doing end,
 		holds = function() return job ~= nil and #job.pending > 0 end,
-		stop = function() finish("Sorting stopped.") end,
+		stop = function() finish("%s stopped.", words(job).doing) end,
 		left = function(kind, reason)
 			if place.left then place.left(kind) end
 			if job and place.at(job) == kind then stop(reason) end
@@ -182,7 +198,7 @@ local GRACE = 0.5 -- an unlocked slot may be updated a little later
 local bags = Sort.join({
 	slots = function(job) return Slots.bags(job.bank and ns.BANK or ns.BAGS) end,
 	name = function(job) return job.bank and "Bank" or "Bags" end,
-	over = function(job) return job.bank and "the bank is sorted" or "the bags are sorted" end,
+	over = function(job) return (job.bank and "the bank is " or "the bags are ") .. words(job).done end,
 	at = function(job) return job.bank and "bank" or nil end,
 	-- Every move causes about six events, and every addon that watches the bags works on
 	-- each of them. The answers to many moves arrive in the same frame, so a high limit can
@@ -194,9 +210,13 @@ local bags = Sort.join({
 })
 
 -- Sorts the bank or the open guild bank tab while one of them is open, otherwise the bags.
-function Sort.start()
-	if ns.Visit.at("guild") then return ns.GuildSort.ask() end
-	bags.start({ bank = ns.Visit.at("bank") })
+-- stacking: only merge the stacks there
+function Sort.start(stacking)
+	if ns.Visit.at("guild") then return ns.GuildSort.ask(stacking) end
+	bags.start({ bank = ns.Visit.at("bank"), stacking = stacking })
 end
+
+-- Merges the stacks in the bags, wherever the player is. For AutoStack.lua.
+function Sort.stackQuietly() bags.start({ bank = false, stacking = true, quiet = true }) end
 
 Sort.active = bags.active

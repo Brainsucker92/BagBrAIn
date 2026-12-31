@@ -34,10 +34,12 @@ GuildSort.lua
 Mail.lua
 Request.lua
 Reader.lua
+AutoStack.lua
 Button.lua
 Widgets.lua
 UI.lua
 RuleUI.lua
 GroupUI.lua
 SuggestUI.lua
+StackUI.lua
 Commands.lua

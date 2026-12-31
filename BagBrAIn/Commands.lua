@@ -5,7 +5,7 @@ local complete = Reader.complete
 
 -- Every subcommand can be abbreviated. The first name that starts with the word counts, so
 -- the order decides what "s" or "b" means.
-local COMMANDS = { "sort", "split", "stop", "bank", "button", "guild", "vendor", "mail", "rule", "recommend", "history" }
+local COMMANDS = { "sort", "split", "stop", "stack", "bank", "button", "guild", "vendor", "mail", "rule", "recommend", "history" }
 local RULE_COMMANDS = { "list", "add", "remove", "move", "preview", "character", "account" }
 
 -- The text of a rule for a list: "3. bank item=[Cloth] (account)"
@@ -181,7 +181,16 @@ end
 
 local commands = {
 	sort = function() ns.Sort.start() end,
-	stop = function() if not ns.Turn.stop() then ns.print("Not sorting.") end end,
+	stack = function(text)
+		local word, rest = text:match("^(%S*)%s*(.-)$")
+		if word == "" then return ns.Sort.start(true) end
+		-- anything else shows how it is written
+		ns.AutoStack.command(complete({ "auto" }, word) and rest or text)
+	end,
+	stop = function()
+		local waited = ns.AutoStack.cancel()
+		if not ns.Turn.stop() then ns.print(waited and "Stacking stopped." or "Not sorting.") end
+	end,
 	recommend = function(text) ns.Recommend.start(complete({ "guess" }, text) == "guess") end,
 	split = function(text) ns.Split.command(text) end,
 	bank = placeCommand("bank"), guild = placeCommand("guild"), vendor = placeCommand("vendor"), mail = placeCommand("mail"),
@@ -214,6 +223,8 @@ SlashCmdList.BAGBRAIN = function(text)
 	if name == "" then return ns.UI.toggle() end
 	ns.print("/bb - open or close the window")
 	ns.print("/bb sort - sort the bags, or the open bank or guild bank tab")
+	ns.print("/bb stack - only merge the stacks there, everything else stays where it is")
+	ns.print("/bb stack auto - do that by itself after crafting, milling, prospecting or disenchanting")
 	ns.print("/bb split [<number>] - split this number off the stack under the mouse, without a number 1")
 	ns.print("/bb stop - stop sorting or moving items")
 	ns.print("/bb bank, /bb guild, /bb vendor, /bb mail - what happens with an item when you get there")
@@ -222,5 +233,5 @@ SlashCmdList.BAGBRAIN = function(text)
 	ns.print("/bb recommend (rec) [guess] - what to do with items that no rule covers, learned from you")
 	ns.print("/bb history - what BagBrAIn has recorded")
 	ns.print("/bb button - show or hide the button")
-	ns.print("All of these can be abbreviated, e.g. /bb b w = /bb bank withdraw; sp = split, st = stop, bu = button")
+	ns.print("All of these can be abbreviated, e.g. /bb b w = /bb bank withdraw; sp = split, st = stop, sta = stack, bu = button")
 end

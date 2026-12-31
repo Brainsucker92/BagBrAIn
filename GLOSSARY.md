@@ -46,12 +46,17 @@ The one tab of the guild bank that is shown. The player chooses it, and **Rule J
 _Avoid_: current tab, active tab, selected tab
 
 **Job**:
-Something BagBrAIn carries out that moves items: **Sorting** or a **Rule Job**.
+Something BagBrAIn carries out that moves items: **Sorting**, **Stacking** or a **Rule Job**.
 _Avoid_: task, process, operation
 
 **Sorting**:
 A **Job** that puts the bags, the bank or one guild bank tab in order.
 _Avoid_: cleanup, restacking
+
+**Stacking**:
+A **Job** that only merges partial stacks in the bags, the bank or one guild bank tab. In
+everything else, such as its **Turn**, it is like **Sorting**.
+_Avoid_: merging, compressing
 
 **Rule Job**:
 A **Job** that carries out **Rules**: depositing, withdrawing, selling or mailing. For

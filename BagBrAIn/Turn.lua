@@ -14,7 +14,8 @@ local NOTICE = 1 -- say what sorting waits for after this time; most visits are 
 local jobs = {}
 
 -- job:
---   sorting  true for sorting, nil for a rule job
+--   sorting  true for sorting and stacking, nil for a rule job
+--   doing    only for sorting: returns "Sorting" or "Stacking"
 --   active   returns whether it has something left to do, even if it is waiting
 --   holds    returns whether it has its turn, so that all others have to wait. Without
 --            it the job only leads others, which hold the turn themselves.
@@ -46,7 +47,7 @@ local function notice(job, other)
 	job.asked = now
 	if not job.told and now - job.since >= NOTICE then
 		job.told = true
-		ns.print("Sorting waits until %s.", other.over())
+		ns.print("%s waits until %s.", job.doing(), other.over())
 	end
 end
 

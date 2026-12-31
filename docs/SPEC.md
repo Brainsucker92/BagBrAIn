@@ -95,7 +95,25 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
   the bags or the bank, and puts it in a free slot there, if possible in the same bag.
 - Works with every bag addon whose buttons carry bag and slot as IDs like those of
   the game. The tooltip must show the same item, otherwise nothing is moved.
-- Says why if nothing was split. Sorting merges the stacks again.
+- Says why if nothing was split. Stacking and sorting merge the stacks again.
+
+## Stacking
+
+- `/bb stack` (`sta`) is the opposite of splitting: it merges the partial stacks of the bags, or
+  of the bank or the guild bank tab while it is open. Everything else stays where it is.
+- The smallest stack goes into the largest, until at most one partial stack of each item is left.
+- Otherwise it is like sorting: moves at the same time, turns, combat, `/bb stop`, and for a
+  guild bank tab the question and the permissions. Only one of the two runs at a place.
+- `/bb stack auto [<what>] on` or `off`: do this by itself after crafting (every recipe),
+  milling, prospecting or disenchanting. Without `<what>` it is for all of them. Off at first,
+  saved for the account. Without `on` or `off` it shows what is switched on.
+  - Only the bags, also while the bank is open.
+  - Begins when nothing has been made or looted for 2 seconds. Waits, without a message, while
+    the player casts, loots, fights or holds something, while another job is going on, and while
+    a slot in the bags is locked, for example by a mail or a trade.
+  - Reports only what goes wrong.
+  - `/bb stop` also ends the waiting. If the player sorts or stacks the bags meanwhile, the job
+    becomes that.
 
 ## Rules (0.1)
 
@@ -153,7 +171,7 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 - Rules added with `/bb rule add` are permanent. The same rule cannot be added twice for the
   same character or the account, because the second one would never be reached.
 - Subcommands and the words keep, tab, always and account can be abbreviated to their first
-  letters (`/bb b w` = `/bb bank withdraw`). `s` is sort, `sp` split, `st` stop,
+  letters (`/bb b w` = `/bb bank withdraw`). `s` is sort, `sp` split, `st` stop, `sta` stack,
   `b` bank, `bu` button. `/bb` alone opens the window, `/bb help` the help. What follows
   `/bb rule add` is written in full, and so are `on`, `off`, `delete` and `yes` for the
   history. Numbers and options can be in any order everywhere.
@@ -404,8 +422,8 @@ recommended to the character who gets engineering parts.
 
 ## Window
 
-`/bb` without anything, or a left click on the minimap button (right click: sort; drag: move it around
-the minimap). Tabs:
+`/bb` without anything, or a left click on the minimap button (right click: sort;
+Shift and right click: stack; drag: move it around the minimap). Tabs:
 
 - "Rules": form with an item drop slot and a list to choose the item from (bags, bank
   or guild bank as last seen, with counts; withdrawing shows where the item is); the list of rules with search, move, remove,
@@ -423,6 +441,8 @@ the minimap). Tabs:
   - "Check my bags" and "also guess" always look.
   - If something changes while the model is learning, it looks again right after. The same
     goes for `/bb recommend`.
+- "Stacking": a button that does the same as `/bb stack`, and a checkbox for each kind of work
+  after which it happens by itself. It is the same setting as `/bb stack auto`.
 
 The window and the slash commands make rules in the same way, for single items and for
 groups: what one of them refuses, the other refuses as well, with the same reason. The
@@ -455,7 +475,9 @@ Every `/bb` command repeats the message.
 
 ## Still to be checked in the game
 
-- Window: layout of all three tabs, whether the auction house type names are those of
+- Stacking by itself: whether two seconds are enough between two pieces and until the loot
+  window opens, and whether it ever interrupts milling many stacks in a row.
+- Window: layout of all four tabs, whether the auction house type names are those of
   the items, the dropdown menus, dragging an item onto the slot (also from the
   guild bank), scrolling and Escape.
 - Minimap button: position and dragging.
