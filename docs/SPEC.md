@@ -300,10 +300,12 @@ is something to do. It never moves anything.
    there are at least 50 entries and it is at least 70% sure. Such lines start with
    "guess:".
 3. Otherwise there is no line for the item. "Keep" is never reported, there is nothing
-   to do.
+   to do. Neither are auctions and professions: the player does that anyway, there are no
+   rules for it, and dozens of glyphs or inks would hide the suggestions that help. They are
+   still recorded and learned, so that the bank is not suggested instead.
 4. A summary says how many items there are and why the others have no line: with a rule,
-   kept, protected, recipient not here, rejected, unclear (handled differently, or too
-   rarely), new (never handled).
+   kept, for auction, for a profession, protected, recipient not here, rejected, unclear
+   (handled differently, or too rarely), new (never handled).
 
 - Output: action, confidence and a reason from the history, e.g. "Linen Cloth ->
   mail to Bankalt (91%): you did this 10 of 11 times".
@@ -319,7 +321,6 @@ is something to do. It never moves anything.
 - Somebody on another realm or of the other faction is never recommended.
 - If "trash" is predicted for an item with a vendor price, recommend selling. The reason
   still says that it was destroyed.
-- There are no rules for auctions and professions, so these suggestions have no "Use" button.
 - Protected items (see Rules) never get a recommendation. If an item becomes protected
   while a list is shown, the list is made again.
 

@@ -73,18 +73,18 @@ local function similar(everyone, info, label)
 	end
 end
 
-local TEXT = { bank = "put into the bank", sell = "sell", trash = "destroy",
-	auction = "put up for auction", craft = "use for a profession" }
--- There are no rules for these. They are as protected as with this action.
-local AS = { trash = "bank", craft = "bank", auction = "guild" }
+local TEXT = { bank = "put into the bank", sell = "sell", trash = "destroy" }
+-- The player does these anyway and BagBrAIn cannot help with them, so a line for each item
+-- would only hide the useful ones. They are counted in the summary.
+local ONLY_COUNTED = { keep = "kept", auction = "auction", craft = "craft" }
 
 -- Returns { line, id, link, label, to, action } for this item, or nil and why there is
 -- nothing to do. The label can differ from that of the action.
 local function advise(item, action, sure, reason)
 	local info, label, to = item.info, action.label, action.to
 	if label == "trash" and info.price > 0 then label = "sell" end
-	if label == "keep" then return nil, "kept" end
-	local rule = { action = AS[label] or label, to = to }
+	if ONLY_COUNTED[label] then return nil, ONLY_COUNTED[label] end
+	local rule = { action = label == "trash" and "bank" or label, to = to } -- as protected as for the bank
 	if label == "mail" and (not to or Actions.impossible(rule)) then return nil, "kept" end -- it has arrived
 	if Actions.absent(rule) then return nil, "absent" end
 	if item.protected(rule) then return nil, "protected" end
@@ -111,7 +111,8 @@ local function byModel(everyone, info, label)
 end
 
 -- Why there is no recommendation for an item, in the order of the summary.
-local REASONS = { { "rule", "with a rule" }, { "kept", "kept" }, { "protected", "protected" },
+local REASONS = { { "rule", "with a rule" }, { "kept", "kept" },
+	{ "auction", "for auction" }, { "craft", "for a profession" }, { "protected", "protected" },
 	{ "absent", "recipient not here" }, { "rejected", "rejected" }, { "unclear", "unclear" }, { "new", "new" } }
 
 -- "3 recommendations for 71 items. The others: 29 kept, 25 unclear, 14 new."

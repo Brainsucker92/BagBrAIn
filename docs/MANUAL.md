@@ -134,7 +134,7 @@ sorting items is no change. "Check my bags" looks again in any case. The line at
 says [why the other items are not listed](#recommendations).
 
 **Use** copies a suggestion to sell, mail or deposit into the form. Nothing is saved until
-you press **Add rule**. There is no rule for destroying, auctions and professions.
+you press **Add rule**. There is no rule for destroying.
 
 **Reject** removes a suggestion you do not want. It comes back only if you do the same by
 hand much more often afterwards: about four times as often as before. Other suggestions
@@ -474,3 +474,5 @@ usually did with each item, for example:
 | "your bags are full (one slot is kept free)" | Make room and open the bank again. |
 | "move the mouse over a stack" although it is there | Your bag addon may label its slots differently. Try it with the normal bags. |
 | The game stutters while sorting | Other addons react to every change in the bags. Try it with fewer addons enabled. |
+  - **for auction**, **for a profession**: you usually put it up for auction or use it up in
+    a profession. BagBrAIn cannot do that for you.
