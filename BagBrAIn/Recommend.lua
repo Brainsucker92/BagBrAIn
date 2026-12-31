@@ -5,7 +5,7 @@
 local _, ns = ...
 local Recommend = {}
 ns.Recommend = Recommend
-local Items, Actions, Rules, History, Brain = ns.Items, ns.Actions, ns.Rules, ns.History, ns.Brain
+local Items, Contents, Actions, Rules, History, Brain = ns.Items, ns.Contents, ns.Actions, ns.Rules, ns.History, ns.Brain
 
 -- The limits were measured, see "Acceptance" in docs/SPEC.md.
 local OWN = 1       -- so often this character has to have done it with an item
@@ -22,14 +22,14 @@ local waiting -- { guess, report }: asked for while another list was being made
 local frame = CreateFrame("Frame")
 frame:Hide()
 
--- What is usually done with an item: the action, its share and the reason. If there is
+-- What is usually done with so many of an item: the action, its share and the reason. If there is
 -- nothing like that, nil and whether it is only missing because it was rejected.
-local function usual(record, id, needed, who)
-	local actions, total = record.done(id)
+local function usual(record, id, carried, needed, who)
+	local actions, total = record.done(id, carried)
 	if total < needed then return nil, false end
 	for _, action in ipairs(actions) do
 		if action.n / total >= SHARE then
-			local rejected = record.rejected(id, action)
+			local rejected = record.rejected(id, action, carried)
 			local share = action.n / (total + (rejected and rejected.weight or 0))
 			if share < SHARE then return nil, true end
 			local did = action.label == "trash" and "destroyed it" or "did this" -- the advice may be to sell it
@@ -45,11 +45,11 @@ end
 
 -- The same from the history of this character, else of all. Returns nil and why there
 -- is nothing.
-local function byHistory(own, everyone, id)
-	local action, share, reason = usual(own, id, OWN, "you")
+local function byHistory(own, everyone, id, carried)
+	local action, share, reason = usual(own, id, carried, OWN, "you")
 	if action then return action, share, reason end
 	local rejected = share
-	action, share, reason = usual(everyone, id, OTHERS, "your characters")
+	action, share, reason = usual(everyone, id, carried, OTHERS, "your characters")
 	if action then return action, share, reason end
 	if rejected or share then return nil, "rejected" end
 	return nil, select(2, everyone.done(id)) > 0 and "unclear" or "new"
@@ -78,7 +78,7 @@ local TEXT = { bank = "put into the bank", sell = "sell", trash = "destroy" }
 -- would only hide the useful ones. They are counted in the summary.
 local ONLY_COUNTED = { keep = "kept", auction = "auction", craft = "craft" }
 
--- Returns { line, id, link, label, to, action } for this item, or nil and why there is
+-- Returns { line, id, link, label, to, action, carried } for this item, or nil and why there is
 -- nothing to do. The label can differ from that of the action.
 local function advise(item, action, sure, reason)
 	local info, label, to = item.info, action.label, action.to
@@ -90,7 +90,7 @@ local function advise(item, action, sure, reason)
 	if item.protected(rule) then return nil, "protected" end
 	local text = label == "mail" and "mail to " .. to or TEXT[label]
 	local line = ("%s -> %s (%d%%): %s"):format(info.link, text, math.floor(sure * 100), reason)
-	return { line = line, id = info.id, link = info.link, label = label, to = to, action = action }
+	return { line = line, id = info.id, link = info.link, label = label, to = to, action = action, carried = item.carried }
 end
 
 -- Turns the label from the model into an action, and gives the reason. The model does not
@@ -154,7 +154,7 @@ local function finish()
 			local label, sure = done.model.predict(item.features, item.info.family)
 			if sure >= SURE then
 				local action, reason = byModel(done.everyone, item.info, label)
-				if done.everyone.rejected(item.info.id, action) then
+				if done.everyone.rejected(item.info.id, action, item.carried) then
 					item.reason = "rejected"
 				else
 					found = advise(item, action, sure, reason)
@@ -207,13 +207,13 @@ function look(guess, report)
 	local all = everyone.examples
 	local lines, items, counts, judged, ruled = {}, {}, {}, {}, {}
 	local anyNew = false
-	local worn = Rules.worn()
+	local worn, carried = Rules.worn(), Contents.of("bags")
 	Items.each(ns.BAGS, function(bag, slot, info)
 		if judged[info.id] then return end
 		if Rules.find(info, bag, slot, worn) then ruled[info.id] = true return end
 		judged[info.id] = true
-		local item = { info = info, protected = Rules.protection(info, bag, slot, worn) }
-		local action, share, reason = byHistory(own, everyone, info.id)
+		local item = { info = info, carried = carried[info.id].count, protected = Rules.protection(info, bag, slot, worn) }
+		local action, share, reason = byHistory(own, everyone, info.id, item.carried)
 		if action then
 			local found, why = advise(item, action, share, reason)
 			if found then table.insert(lines, found) else add(counts, why) end
@@ -266,11 +266,11 @@ end
 function Recommend.reject(found)
 	local label, to, weight = found.action.label, found.action.to, 1 -- 1 for a guess
 	for _, record in ipairs({ History.record(), History.record(true) }) do
-		for _, action in ipairs((record.done(found.id))) do
+		for _, action in ipairs((record.done(found.id, found.carried))) do
 			if action.label == label and action.to == to then weight = math.max(weight, action.n) end
 		end
 	end
-	found.rejection = History.reject(found.id, label, to, weight)
+	found.rejection = History.reject(found.id, label, to, weight, found.carried)
 end
 
 function Recommend.unreject(found)

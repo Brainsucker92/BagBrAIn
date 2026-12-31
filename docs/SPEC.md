@@ -298,6 +298,8 @@ The words are those of [GLOSSARY.md](../GLOSSARY.md).
 - Buying an item back removes the matching "sell" entry.
 - Auctions and professions count only once the server has confirmed them. The same item again
   within 10 minutes adds to the entry, so that a hundred auctions do not fill the history.
+- The item for milling can be clicked, named by a macro, or chosen by the button of another
+  addon (`SpellTargetItem`, as Enchantrix does).
 - An item that a spell is cast on is not "used". Enchanting it is not recorded at all.
 - Not recorded: what is put into the guild bank by hand, traded or sent back by the auction house.
 - Limit the history (e.g. 2000 entries per character, oldest first out).
@@ -314,6 +316,14 @@ is something to do. It never moves anything.
    For an item that is put up for auction or used in a profession the bank is only a store on
    the way: what a character put there before the last time it did so does not count, neither
    here nor for the model. Without this the bank would always win.
+   For herbs the number in the bags counts, all stacks together: they are milled five at a
+   time, so fewer than five are a rest. A rest that was put into the bank says nothing about
+   five or more, and milling says nothing about a rest. Depositing a rest is not storing it
+   on the way, so it still counts for the next rest. Everything else, such as mail, counts
+   for any number. A rejection counts only for the same side of five; older ones without a
+   number count for five or more.
+   Only for herbs: on 2026-12-31, judging every item by fewer or more than five made the
+   history worse (1162 right and 301 wrong before, 1103 and 312 with it).
 2. `/bb recommend guess` also asks the model about items never handled by anyone, if
    there are at least 50 entries and it is at least 70% sure. Such lines start with
    "guess:".

@@ -66,10 +66,11 @@ local function remove(list, entry)
 	end
 end
 
--- Remembers that the player does not want this action (label, to) with the item. It counts
--- as often against it as weight says. The player asks for it, so also with recording off.
-function History.reject(id, label, to, weight)
-	local rejection = { id = id, label = label, to = to, weight = weight, time = time() }
+-- Remembers that the player does not want this action (label, to) with the item while
+-- carrying so many. It counts as often against it as weight says. The player asks for it, so
+-- also with recording off.
+function History.reject(id, label, to, weight, carried)
+	local rejection = { id = id, label = label, to = to, weight = weight, carried = carried, time = time() }
 	table.insert(ns.char.rejected, rejection)
 	return rejection
 end
@@ -109,6 +110,24 @@ local function familyOf(e)
 	return GetItemFamily(e.id)
 end
 
+-- Herbs are milled five at a time, so fewer are a rest that cannot be used yet.
+local HERBS, LOT = 32, 5 -- the bit of herb bags
+local function isRest(family, carried) return family and bit.band(family, HERBS) ~= 0 and carried < LOT end
+
+-- How many the character had when it was done. After a deposit only the others were counted.
+local function carriedAt(e)
+	local owned = math.max(e.f and e.f.owned or 0, 0)
+	return e.label == "bank" and owned + e.count or math.max(owned, e.count)
+end
+
+-- Whether what was done says something about so many of the item: putting a rest into the bank
+-- says nothing about enough to mill, and milling nothing about a rest.
+local function applies(e, carried)
+	if not carried then return true end
+	if isRest(e.family, carried) then return e.label ~= "craft" end
+	return not (e.label == "bank" and isRest(e.family, e.carried))
+end
+
 -- For items that are put up for auction or used in a profession the bank is only a store on
 -- the way. So what was put there before the last time does not count: item ID -> position of
 -- the last time.
@@ -120,14 +139,16 @@ local function lastFinal(history)
 end
 
 -- What this character has done, or all characters together with everyone. Returns
---   times     the times something was done, a list of { id, label, to, f, family }: label is
---             the kind of action, f the features as from History.describe. The same action
---             again right after is not another time.
+--   times     the times something was done, a list of { id, label, to, f, family, carried }:
+--             label is the kind of action, f the features as from History.describe, carried
+--             how many there were. The same action again right after is not another time.
 --   examples  the same with every repetition, for the model
--- Neither has what was only stored in the bank, see lastFinal.
---   done(id)  what was done with this item: a list of { label, to, n }, and the total
---   rejected(id, action)  how often the player did not want this (label, to) recommended,
---             { count, weight }, or nil
+-- Neither has what was only stored in the bank, see lastFinal. But times has the rests of herbs
+-- that were put there.
+--   done(id, carried)  what was done with this item: a list of { label, to, n }, and the
+--             total. With carried only what says something about so many, see applies.
+--   rejected(id, action, carried)  how often the player did not want this (label, to)
+--             recommended, { count, weight }, or nil
 -- With everyone, only entries with the current features count, so f is always there.
 function History.record(everyone)
 	local times, examples, rejections = {}, {}, {}
@@ -135,9 +156,10 @@ function History.record(everyone)
 		local lastTime, final = {}, lastFinal(char.history or {})
 		for i, e in ipairs(char.history or {}) do
 			local stored = e.label == "bank" and final[e.id] and i < final[e.id]
-			if not stored and (not everyone or e.f and e.f.v == FEATURES) then
-				local entry = { id = e.id, label = e.label, to = e.to, f = e.f, family = e.f and familyOf(e) }
-				table.insert(examples, entry)
+			local family, carried = e.f and familyOf(e), carriedAt(e)
+			if (not stored or isRest(family, carried)) and (not everyone or e.f and e.f.v == FEATURES) then
+				local entry = { id = e.id, label = e.label, to = e.to, f = e.f, family = family, carried = carried }
+				if not stored then table.insert(examples, entry) end
 				local key = keyOf(e.id, e)
 				if not lastTime[key] or e.time - lastTime[key] >= TOGETHER then table.insert(times, entry) end
 				lastTime[key] = e.time
@@ -145,17 +167,16 @@ function History.record(everyone)
 		end
 		for _, r in ipairs(char.rejected or {}) do
 			local key = keyOf(r.id, r)
-			local sum = rejections[key] or { count = 0, weight = 0 }
-			sum.count, sum.weight = sum.count + 1, sum.weight + r.weight
-			rejections[key] = sum
+			rejections[key] = rejections[key] or {}
+			table.insert(rejections[key], r)
 		end
 	end
 
 	local record = { times = times, examples = examples }
-	function record.done(id)
+	function record.done(id, carried)
 		local actions, byKey, total = {}, {}, 0
 		for _, e in ipairs(times) do
-			if e.id == id then
+			if e.id == id and applies(e, carried) then
 				local key = keyOf(id, e)
 				if not byKey[key] then
 					byKey[key] = { label = e.label, to = e.to, n = 0 }
@@ -167,7 +188,17 @@ function History.record(everyone)
 		end
 		return actions, total
 	end
-	function record.rejected(id, action) return rejections[keyOf(id, action)] end
+	function record.rejected(id, action, carried)
+		local family, sum = GetItemFamily(id), nil
+		for _, r in ipairs(rejections[keyOf(id, action)] or {}) do
+			-- Up to 0.4 the number was not saved, and rests were not told apart.
+			if not carried or isRest(family, carried) == isRest(family, r.carried or LOT) then
+				sum = sum or { count = 0, weight = 0 }
+				sum.count, sum.weight = sum.count + 1, sum.weight + r.weight
+			end
+		end
+		return sum
+	end
 	return record
 end
 
@@ -349,12 +380,15 @@ hook("UseAction", function(action)
 	if info then use(info) end
 end)
 
--- A macro for milling can name the item instead of its slot.
-if UseItemByName then
-	hook("UseItemByName", function(item)
-		local _, link = GetItemInfo(item)
-		targeted(link and Items.info(link))
-	end)
+-- A macro for milling can name the item instead of its slot. A button of another addon, such
+-- as the one of Enchantrix, does it with SpellTargetItem.
+for _, name in ipairs({ "UseItemByName", "SpellTargetItem" }) do
+	if _G[name] then
+		hook(name, function(item)
+			local _, link = GetItemInfo(item)
+			targeted(link and Items.info(link))
+		end)
+	end
 end
 
 -- auction house -------------------------------------------------------------

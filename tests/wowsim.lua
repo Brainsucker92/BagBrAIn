@@ -555,6 +555,7 @@ local function castOn(id)
 	return true
 end
 Sim.castOn = castOn
+function SpellTargetItem(item) castOn(idOf(item)) end
 function UseItemByName(name) for id, d in pairs(items) do if d.name == name then castOn(id) end end end
 function GetTradeSkillRecipeLink(index) return "|cffffd000|Henchant:" .. Sim.recipes[index].spell .. "|h[x]|h|r" end
 function GetTradeSkillInfo() return "x" end

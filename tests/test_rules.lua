@@ -165,6 +165,7 @@ Sim.put(0, 1, 2, 20); Sim.put(0, 2, 3); Sim.targeting = 51005; Sim.step(); UseCo
 check("milled", last().label .. last().id .. "x" .. last().count, "craft2x5"); check("nothing else", #history, 1)
 Sim.targeting = 51005; Sim.step(); PickupContainerItem(0, 1); settle(); check("left click, added up", #history .. " " .. last().count, "1 10")
 CastSpellByName("Milling"); UseItemByName(Sim.itemName(2)); settle(); check("macro", #history .. " " .. last().count, "1 15")
+CastSpellByName("Milling"); SpellTargetItem("item:2:0:0"); settle(); check("a button of another addon", #history .. " " .. last().count, "1 20"); Sim.put(0, 1, 2, 20)
 Sim.targeting = 101; Sim.step(); UseContainerItem(0, 2); settle(); check("enchanted: nothing used up", #history, 1)
 Sim.castFails = true; Sim.targeting = 13262; Sim.step(); UseContainerItem(0, 2); settle(); check("interrupted", #history, 1)
 Sim.castFails = false; Sim.targeting = 13262; Sim.step(); UseContainerItem(0, 2); settle(); check("disenchanted", last().label .. last().id .. "x" .. last().count, "craft3x1")

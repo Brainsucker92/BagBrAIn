@@ -238,4 +238,18 @@ Sim.sets = { { name = "PvP", items = { [16] = 2 } } }; Sim.fire("EQUIPMENT_SETS_
 Sim.sets = { { name = "PvP", items = { [16] = 2, [17] = 77 } } }; Sim.fire("EQUIPMENT_SETS_CHANGED"); check("something else in the set", ns.Recommend.bagsChanged(), false)
 Sim.sets = {}; check("allowed again", get():sub(1, 1), "1")
 
+-- Herbs are milled five at a time: only the rest goes into the bank.
+local function herbs(n) Sim.put(0, 1, 21, math.min(n, 20)); Sim.put(0, 2, n > 20 and 21 or nil, n - 20); return ask() end
+local function done(history, label, count, owned, to) record(history, 1, 21, label, to, { owned = owned }); history[#history].count = count end
+local function field() setup(); Sim.defineItem(21, { name = "Herb", stack = 20, family = 32 }) end
+field(); done(ns.char.history, "bank", 3, 0)
+check("a rest", herbs(4).label, "bank"); check("enough to mill", herbs(5), nil); check("says why", select(2, herbs(5)), "No recommendations for 1 item: 1 unclear."); check("the sum of the stacks counts", herbs(23), nil)
+done(ns.char.history, "craft", 40, 43); check("milled: to be milled again", select(2, herbs(40)), "No recommendations for 1 item: 1 for a profession."); check("the rest still goes into the bank", herbs(3).label, "bank")
+field(); done(ns.char.history, "bank", 3, 20); check("many carried, few deposited", herbs(20).label, "bank")
+field(); done(ns.char.history, "mail", 20, 40, "Kate"); check("mail: a rest as well", herbs(2).to, "Kate"); check("and many", herbs(30).to, "Kate")
+field(); done(ns.char.history, "bank", 30, 0); done(ns.char.history, "bank", 3, 0); ns.Recommend.reject(herbs(30)); check("rejected with many", herbs(30), nil); check("not for a rest", herbs(3).label, "bank")
+ns.Recommend.reject(herbs(3)); check("rejected as well", herbs(3), nil)
+field(); done(ns.char.history, "bank", 3, 0); table.insert(ns.char.rejected, { id = 21, label = "bank", weight = 1, time = 0 }); check("rejected before the number was saved", herbs(3).label, "bank")
+setup(); record(ns.char.history, 1, 1, "bank"); Sim.put(0, 1, 1, 20); check("no herb: the number does not matter", ask().label, "bank")
+
 Test.done()

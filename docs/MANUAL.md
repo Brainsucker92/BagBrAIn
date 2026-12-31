@@ -475,6 +475,8 @@ usually did with each item, for example:
   count as one time.
 - If you put an item up for auction or use it in a profession, the bank was only its store:
   earlier deposits no longer count.
+- For herbs the number in your bags matters, because they are milled five at a time. If you put
+  rests of fewer than five into the bank, the bank is suggested only for such rests.
 - The last line says why the other items are not mentioned:
   - **with a rule**: a rule already covers it.
   - **kept**: you usually keep it, or it was mailed to this character.
@@ -484,7 +486,8 @@ usually did with each item, for example:
   - **recipient not here**: you usually mail it to somebody on another realm or of the other
     faction.
   - **rejected**: you have rejected the suggestion in [the window](#suggestions).
-  - **unclear**: handled differently each time, or only once by another character.
+  - **unclear**: handled differently each time, only once by another character, or a herb of
+    which you have only put rests into the bank so far.
   - **new**: never handled by any of your characters.
 - Mailing counts for each recipient separately. What you usually mail to the character
   you are playing has arrived and is not listed.
