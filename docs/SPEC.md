@@ -444,6 +444,9 @@ Shift and right click: stack; drag: move it around the minimap). Tabs:
 - "Stacking": a button that does the same as `/bb stack`, and a checkbox for each kind of work
   after which it happens by itself. It is the same setting as `/bb stack auto`.
 
+Every field, menu, checkbox and button explains itself in a tooltip: what to enter, what it
+causes and what happens if it is empty. For the fields of a rule that depends on the action.
+
 The window and the slash commands make rules in the same way, for single items and for
 groups: what one of them refuses, the other refuses as well, with the same reason. The
 window says "Rule saved." only if there is a new rule. Otherwise it says why there is none
@@ -480,6 +483,8 @@ Every `/bb` command repeats the message.
 - Window: layout of all four tabs, whether the auction house type names are those of
   the items, the dropdown menus, dragging an item onto the slot (also from the
   guild bank), scrolling and Escape.
+- Tooltips of the window: whether they also appear over the arrow of a menu, and whether long
+  lines are wrapped.
 - Minimap button: position and dragging.
 - Recommendations: whether they match what the player would do.
 - Auctions: whether NEW_AUCTION_UPDATE and the message ERR_AUCTION_STARTED come as expected,

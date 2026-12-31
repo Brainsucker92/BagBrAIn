@@ -6,6 +6,7 @@ local RuleUI = {}
 ns.RuleUI = RuleUI
 local UI, Widgets, Rules, Request = ns.UI, ns.Widgets, ns.Rules, ns.Request
 local label, button, box, checkbox, dropdown, setShown = Widgets.label, Widgets.button, Widgets.box, Widgets.checkbox, Widgets.dropdown, Widgets.setShown
+local help = Widgets.help
 local say = UI.say
 
 local NAME = "rules"
@@ -152,7 +153,15 @@ local function buildForm(parent)
 	slot:SetPoint("TOPLEFT", parent, "TOPLEFT", 4, -4)
 	slot.icon = slot:CreateTexture(nil, "ARTWORK")
 	slot.icon:SetAllPoints(slot)
-	Widgets.itemTooltip(slot)
+	help(slot, "Item", "The item the rule is for. Drag it here from your bags, or click to choose it from a list.")
+	local explain = slot:GetScript("OnEnter")
+	slot:SetScript("OnEnter", function(self)
+		if not self.link then return explain(self) end
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:SetHyperlink(self.link)
+		GameTooltip:AddLine("Click to empty the slot", 0.5, 0.8, 1)
+		GameTooltip:Show()
+	end)
 	slot:SetScript("OnReceiveDrag", receive)
 	slot:SetScript("OnClick", function()
 		if CursorHasItem() or GetCursorInfo() == "item" then receive()
@@ -171,8 +180,13 @@ local function buildForm(parent)
 	Widgets.suggestAlts(fields.to)
 	fields.always = checkbox("Always", parent, "at every visit", 4, -78)
 	fields.account = checkbox("Account", parent, "for all characters", 130, -78)
-	button(parent, "Add rule", 90, 434, -80, function() RuleUI.add() end)
+	ns.Help.rule({ menu = parent.menu, amount = fields.amount, keep = fields.keep, tab = fields.tab, to = fields.to, account = fields.account },
+		function() return Request.kind(selected).action end)
+	help(fields.always, "At every visit", "Ticked: the rule stays and is carried out at every visit.\nNot ticked: it is carried out once and then removed. What could not be done stays for the next visit.")
+	help(button(parent, "Add rule", 90, 434, -80, function() RuleUI.add() end), "Add rule",
+		"Saves the rule. It replaces the previous one for this item, but a one-time rule only goes in front of a permanent one. If you are already at the place, it is carried out at once.")
 	pickButton = button(parent, "Choose item", 100, 424, -10, function() showPicker(not pickArea:IsShown()) end)
+	help(pickButton, "Choose item", "Switches between the list of rules and a list of the items in your bags, the bank and the guild bank. A click on an item puts it into the form.")
 end
 
 -- the list of rules ----------------------------------------------------------
@@ -229,7 +243,9 @@ end
 local function buildPicker(parent)
 	local source = dropdown("BagBrAInSource", parent, "", 130, 200, -120, function() return SOURCES end, "bags", setSource)
 	parent.source = source
+	help(source, "Where to look", "Which items the list shows. Bank and guild bank are as you have last seen them with this character.")
 	local find = box("PickFind", parent, "Search", 180, 10, -124)
+	help(find, "Search", "A part of the name. The list shows only the items that contain it. Empty: all.")
 	find:SetScript("OnTextChanged", function()
 		scrollToTop("BagBrAInPickScroll")
 		updatePicker()
@@ -261,6 +277,7 @@ end
 
 local function buildList(parent)
 	local find = box("Find", parent, "Search", 180, 10, -124)
+	help(find, "Search", "A part of a rule, such as an item, an action or a recipient. The list shows only the rules that contain it. Empty: all.\nThis changes nothing in the rules.")
 	find:SetScript("OnTextChanged", function()
 		FauxScrollFrame_SetOffset(BagBrAInScroll, 0)
 		BagBrAInScrollScrollBar:SetValue(0)
@@ -283,13 +300,16 @@ local function buildList(parent)
 		row.scope:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
 			GameTooltip:SetText(row.account and "For all characters" or "For this character")
-			GameTooltip:AddLine("Click to change", 1, 1, 1)
+			GameTooltip:AddLine(row.account and "Click: the rule applies only to the character you are playing" or "Click: the rule applies to all your characters", 1, 1, 1, 1)
 			GameTooltip:Show()
 		end)
 		row.scope:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		row.up = button(row, "^", 22, WIDTH - 140, 0, function() ns.Commands.shift(row.rule, -1) UI.refresh() end)
 		row.down = button(row, "v", 22, WIDTH - 118, 0, function() ns.Commands.shift(row.rule, 1) UI.refresh() end)
 		row.remove = button(row, "X", 22, WIDTH - 90, 0, function() ns.Commands.remove(row.rule) UI.refresh() end)
+		help(row.up, "Move up", "The rule goes before the one above it. The first rule that matches an item wins.")
+		help(row.down, "Move down", "The rule goes behind the one below it. The first rule that matches an item wins.")
+		help(row.remove, "Remove", "Deletes the rule at once, without asking. Items that have been moved stay where they are.")
 		rows[i] = row
 	end
 end

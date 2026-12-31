@@ -279,7 +279,7 @@ function FauxScrollFrame_GetOffset(f) return f.offset or 0 end
 function FauxScrollFrame_SetOffset(f, offset) f.offset = offset end
 function FauxScrollFrame_OnVerticalScroll(f, value, height, update) f.offset = math.floor(value / height + 0.5); update() end
 function CreateFrame(kind, name, parent, template)
-	local f = { events = {}, scripts = {}, shown = true }
+	local f = { events = {}, scripts = {}, shown = true, kind = kind, template = template }
 	function f:RegisterEvent(e) self.events[e] = true end
 	function f:UnregisterEvent(e) self.events[e] = nil end
 	function f:SetScript(s, fn) self.scripts[s] = fn end

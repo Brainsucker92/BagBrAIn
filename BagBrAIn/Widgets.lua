@@ -136,6 +136,20 @@ local function itemTooltip(frame)
 	frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- Explains a widget while the mouse is over it: what to enter and what it causes. text can be
+-- a function that returns it, and each line of it is a paragraph. A menu passes the mouse
+-- over its arrow on to these scripts by itself.
+local function help(widget, title, text)
+	widget:EnableMouse(true) -- a menu does not notice the mouse otherwise
+	widget:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP") -- lists open below
+		GameTooltip:SetText(title)
+		for line in (type(text) == "function" and text() or text):gmatch("[^\n]+") do GameTooltip:AddLine(line, 1, 1, 1, 1) end
+		GameTooltip:Show()
+	end)
+	widget:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
 -- Shows or hides a widget and its title.
 local function setShown(widget, shown)
 	for _, w in ipairs({ widget, widget.title }) do
@@ -164,4 +178,4 @@ end
 
 Widgets.ROW, Widgets.WIDTH = ROW, WIDTH
 Widgets.label, Widgets.button, Widgets.box, Widgets.checkbox, Widgets.dropdown = label, button, box, checkbox, dropdown
-Widgets.row, Widgets.itemTooltip, Widgets.suggestAlts, Widgets.setShown = row, itemTooltip, suggestAlts, setShown
+Widgets.row, Widgets.itemTooltip, Widgets.suggestAlts, Widgets.setShown, Widgets.help = row, itemTooltip, suggestAlts, setShown, help

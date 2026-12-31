@@ -22,7 +22,7 @@ end
 -- Every file puts something with its own name into ns, that is how we know it is there.
 local FILES = { "Turn", "Items", "Slots", "Tabs", "Contents", "Names", "Recipients", "Layout", "Sort", "Actions", "Conditions", "Rules", "Quota", "History", "Moves",
 	"Split", "Stacks", "Brain", "Recommend", "Visit", "Vendor", "Transfer", "Bank", "Guild", "GuildSort", "Mail", "Request", "Reader", "AutoStack", "Button",
-	"Widgets", "UI", "RuleUI", "GroupUI", "SuggestUI", "StackUI", "Commands" }
+	"Widgets", "Help", "UI", "RuleUI", "GroupUI", "SuggestUI", "StackUI", "Commands" }
 
 -- While loading, this takes the place of a missing file. It can be indexed and called,
 -- so that the files after it do not cause errors.

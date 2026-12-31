@@ -39,14 +39,6 @@ local function reject(s)
 	updateSuggestions()
 end
 
-local function rejectTooltip(self)
-	GameTooltip:SetOwner(self, "ANCHOR_TOP")
-	GameTooltip:SetText("Reject")
-	GameTooltip:AddLine("No longer suggest this for the item,", 1, 1, 1)
-	GameTooltip:AddLine("unless you do it by hand much more often.", 1, 1, 1)
-	GameTooltip:Show()
-end
-
 local function showList(found, summary)
 	if #found > #rows then summary = ("Showing %d. "):format(#rows) .. summary end
 	suggestions = found
@@ -63,9 +55,11 @@ function SuggestUI.check() ask(Recommend.start) end
 
 local function build(parent)
 	pane = parent
-	Widgets.button(parent, "Check my bags", 120, 4, -4, function() SuggestUI.check() end)
+	Widgets.help(Widgets.button(parent, "Check my bags", 120, 4, -4, function() SuggestUI.check() end), "Check my bags",
+		"Looks at your bags again and lists what you usually do with the items. Nothing is moved.")
 	guess = Widgets.checkbox("Guess", parent, "also guess for new items (often wrong)", 140, -3)
 	guess:SetScript("OnClick", function() SuggestUI.check() end)
+	Widgets.help(guess, "Also guess", "Ticked: also suggests something for items nobody has handled yet, judging by similar ones. This is often wrong.\nNot ticked: only what you have done with the same item before.")
 	for i = 1, 12 do
 		local row = Widgets.row(parent, i, -36)
 		row.use = Widgets.button(row, "Use", 50, WIDTH - 180, 0, function()
@@ -73,8 +67,8 @@ local function build(parent)
 			ns.RuleUI.fill(Request.kindFor(s.label).what, s.id, s.link, s.to)
 		end)
 		row.reject = Widgets.button(row, "Reject", 62, WIDTH - 126, 0, function() reject(row.suggestion) end)
-		row.reject:SetScript("OnEnter", rejectTooltip)
-		row.reject:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		Widgets.help(row.use, "Use", "Copies the suggestion into the form on the Rules tab. Nothing is saved or moved until you press Add rule there.")
+		Widgets.help(row.reject, "Reject", "No longer suggest this for the item, unless you do it by hand much more often. Undo takes it back.")
 		row:Hide()
 		rows[i] = row
 	end

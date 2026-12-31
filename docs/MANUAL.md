@@ -80,7 +80,8 @@ With `account` at the end it applies to all your characters:
 ## The window
 
 Click the BagBrAIn button at the minimap, or type `/bb`. Escape closes the window.
-Drag it to move it; it stays where you put it.
+Drag it to move it; it stays where you put it. Point at a field, a menu or a button to read what
+it is for and what happens if you leave it empty.
 
 | Minimap button | What happens |
 |---|---|

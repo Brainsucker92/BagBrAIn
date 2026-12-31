@@ -39,6 +39,7 @@ everything is supposed to work. The [glossary](../GLOSSARY.md) has the words for
 | `Request.lua` | makes a rule out of what the player asks for, or says why not |
 | `Reader.lua` | reads the text of a command: names, numbers, options and conditions |
 | `Widgets.lua` | what the window is built from: buttons, boxes, menus, rows |
+| `Help.lua` | the tooltips of the fields for a rule, which depend on the action |
 | `UI.lua` | the window: frame, tabs, the line at the bottom |
 | `RuleUI.lua` | its tab for the rules, with the form for single items |
 | `GroupUI.lua` | its tab for rules for groups, with the preview |
@@ -138,6 +139,8 @@ Everything is in `BagBrAInDB`:
   convert docs/logo.png -resize 128x128 -type TrueColorAlpha \
     -flip -orient BottomLeft -compress none BagBrAIn/Logo.tga
   ```
+- **Everything the player can enter or press** gets a tooltip with `Widgets.help`.
+  `tests/test_ui.lua` fails if one is missing.
 - **A new tab** is a file that calls `UI.addTab`. `UI.lua` does not know which tabs there
   are; their order is that of the `.toc`. It tells a tab when it is opened, and twice a
   second as long as it is shown.

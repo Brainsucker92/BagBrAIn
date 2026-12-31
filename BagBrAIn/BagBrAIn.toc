@@ -37,6 +37,7 @@ Reader.lua
 AutoStack.lua
 Button.lua
 Widgets.lua
+Help.lua
 UI.lua
 RuleUI.lua
 GroupUI.lua

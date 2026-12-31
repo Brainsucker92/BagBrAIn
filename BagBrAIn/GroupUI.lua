@@ -139,7 +139,24 @@ local function build(parent)
 
 	account = Widgets.checkbox("GroupAccount", parent, "for all characters", 4, -178)
 	account:SetScript("OnClick", function() changed = true end)
-	Widgets.button(parent, "Add rule", 90, 434, -180, add)
+	local addButton = Widgets.button(parent, "Add rule", 90, 434, -180, add)
+
+	local help = Widgets.help
+	ns.Help.rule({ menu = menus.action, amount = boxes.amount, keep = boxes.keep, tab = boxes.tab, to = boxes.to, account = account },
+		function() return menus.action.value end, true)
+	local ALL = "\nAll conditions have to match. The list below shows what the rule matches now."
+	help(menus.type, "Type", "Only items of this type, as in the auction house. Changing it sets the subtype back to \"any\"." .. ALL)
+	help(menus.subtype, "Subtype", "Only items of this subtype. Choose a type first, the subtypes depend on it." .. ALL)
+	help(menus.quality, "Quality", "Only items of this quality. The menu next to it says whether lower or higher ones match as well." .. ALL)
+	help(menus.compare, "Compare quality", "Whether the quality has to be exactly the chosen one, or can also be lower or higher. Without a quality this has no effect.")
+	help(menus.bind, "Binding", "Only items that are bound in this way, or will be when you pick up, equip or use them." .. ALL)
+	help(boxes.name, "Name contains", "A part of the name, for example potion. Upper and lower case make no difference. Empty: any name." .. ALL)
+	help(boxes.minLevel, "Item level from", "The lowest item level that matches. This is not the level a character needs. Empty: no limit." .. ALL)
+	help(boxes.maxLevel, "Item level to", "The highest item level that matches. This is not the level a character needs. Empty: no limit." .. ALL)
+	local PRICE = " a vendor pays for one piece, for example 1g20s or 50c. A number alone is copper. Empty: no limit."
+	help(boxes.minPrice, "Price from", "The lowest price" .. PRICE .. ALL)
+	help(boxes.maxPrice, "Price to", "The highest price" .. PRICE .. ALL)
+	help(addButton, "Add rule", "Saves the rule. It is carried out at every visit until you remove it. It goes behind the other rules, \"Never touch\" before them.")
 	header = Widgets.label(parent, "", 4, -214, "GameFontNormal")
 	for i = 1, ROWS do
 		rows[i] = Widgets.row(parent, i, -232)

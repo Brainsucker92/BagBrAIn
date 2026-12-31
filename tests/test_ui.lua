@@ -299,4 +299,30 @@ ns.db.chars["Selfmade-Realm"] = {}; ns.char.rules = {}
 SlashCmdList.BAGBRAIN("mail sel " .. item .. " 1"); check("ambiguous: nothing", #ns.char.rules, 0)
 SlashCmdList.BAGBRAIN("mail Friend " .. item .. " 1"); check("others unchanged", rule().to, "Friend")
 
+
+-- everything the player can enter, choose or press explains itself
+setup(); ns.UI.show("rules")
+local function hover(f) GameTooltip.lines = {}; f:GetScript("OnEnter")(f); return table.concat(GameTooltip.lines, "\n") end
+local explained, tabs = 0, {}
+for _, tab in pairs(BagBrAInWindow.tabs) do tabs[tab] = true end
+for _, f in ipairs(Sim.frames()) do
+	if (f.kind == "EditBox" or f.kind == "CheckButton" or f.template == "UIDropDownMenuTemplate" or f.template == "UIPanelButtonTemplate") and not tabs[f] then
+		local name = f:GetName() or f.text
+		if not f:GetScript("OnEnter") then error("no tooltip: " .. tostring(name)) end
+		hover(f)
+		if #GameTooltip.lines < 2 or #GameTooltip.lines[2] < 10 then error("says too little: " .. tostring(name)) end
+		explained = explained + 1
+	end
+end
+check("many of them", explained > 40, true)
+for _, kinds in ipairs({ ns.Request.kinds, ns.Request.groupKinds }) do -- a new action needs its texts, too
+	for _, kind in ipairs(kinds) do
+		local texts = ns.Help.ACTIONS[kind.action]
+		check(kind.action .. " is explained", texts and texts.does ~= nil, true); check(kind.action .. ": number", not kind.fields.amount or texts.number ~= nil, true)
+	end
+end
+ns.RuleUI.select("bank stock"); check("number of the chosen action", hover(BagBrAInAmount):find("always want to carry", 1, true) ~= nil, true)
+ns.RuleUI.select("vendor sell"); check("another one", hover(BagBrAInAmount):find("Sell exactly", 1, true) ~= nil, true); check("action", hover(BagBrAInAction):find("vendor", 1, true) ~= nil, true)
+check("empty slot", hover(BagBrAInSlot):find("Drag it here", 1, true) ~= nil, true); drag(0, 1); check("filled slot", hover(BagBrAInSlot), "Click to empty the slot")
+
 Test.done()
