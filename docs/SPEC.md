@@ -475,16 +475,15 @@ Every `/bb` command repeats the message.
 - Mail: items can be attached while the inbox is shown, also a stack split before.
 - Splitting finds the slot under the mouse, also with another bag addon.
 - Guild bank: `GetCursorInfo` reports an item held from the guild bank.
+- Stacking by itself: two seconds are enough, it does not interrupt milling or crafting.
+- Window: the four tabs fit next to the logo. Tooltips also appear over the arrow of a menu, and
+  long lines are wrapped.
 
 ## Still to be checked in the game
 
-- Stacking by itself: whether two seconds are enough between two pieces and until the loot
-  window opens, and whether it ever interrupts milling many stacks in a row.
-- Window: layout of all four tabs, whether the auction house type names are those of
+- Window: whether the auction house type names are those of
   the items, the dropdown menus, dragging an item onto the slot (also from the
   guild bank), scrolling and Escape.
-- Tooltips of the window: whether they also appear over the arrow of a menu, and whether long
-  lines are wrapped.
 - Minimap button: position and dragging.
 - Recommendations: whether they match what the player would do.
 - Auctions: whether NEW_AUCTION_UPDATE and the message ERR_AUCTION_STARTED come as expected,

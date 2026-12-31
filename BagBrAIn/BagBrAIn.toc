@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: BagBr|cff33ccffAI|rn
 ## Notes: Sorts your bags and handles your items at the bank, vendor and mailbox.
-## Version: 0.3-beta
+## Version: 0.4-beta
 ## X-License: All Rights Reserved, Copyright (c) 2026 Brainsucker92
 ## SavedVariables: BagBrAInDB
 

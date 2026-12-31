@@ -97,10 +97,10 @@ The [manual](docs/MANUAL.md) explains all commands.
 
 ## Status
 
-BagBrAIn is a beta. Sorting, the bank, mail and splitting have been
+BagBrAIn is a beta. Sorting, stacking, the bank, mail and splitting have been
 tried in the game. The vendor and the guild bank have so far been tested mainly in
 a simulator, so try them with something cheap first. The window, the minimap button and
-the suggestions are new and have only been tested in the simulator.
+the suggestions are new and have been tried in the game only in part.
 
 **About the "AI":** suggestions for items you have handled before come straight from
 your history. For items never handled, a small model can guess
