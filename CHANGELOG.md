@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7-beta
+
+- New: rules for groups can take everything that matches out of the bank. For example,
+  `/bb rule add take type=Glyph` takes out all glyphs at every visit until you remove the rule. In
+  the window, choose "Take out of the bank" in the tab "Group rule". The list below then shows what
+  matches in the bank, as last seen there if it is closed.
+
+This has so far been tested only in a simulator.
+
 ## 0.6-beta
 
 - New: when you put an item from your bags into the form on the tab "Rules", the window shows at
