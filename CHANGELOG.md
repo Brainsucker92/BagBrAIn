@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6-beta
+
+- New: when you put an item from your bags into the form on the tab "Rules", the window shows at
+  once what you usually do with it, or why there is no suggestion. "Use" fills the form with the
+  suggestion. Nothing is saved until you press "Add rule".
+
+This has so far been tested only in a simulator.
+
 ## 0.5-beta
 
 - New: rules for groups can depend on how many of an item you carry, all stacks together. For
