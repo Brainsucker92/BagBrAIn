@@ -100,6 +100,29 @@ ns.RuleUI.add(); check("then adds", rule().to, "Kate")
 ns.UI.show("rules"); for _, name in ipairs({ "Amount", "Keep", "Tab" }) do type_(name, "3") end; BagBrAInAlways:SetChecked(true); BagBrAInAccount:SetChecked(true)
 Sim.click(use.use); check("nothing left from before", BagBrAInAmount:GetText() .. BagBrAInKeep:GetText() .. BagBrAInTab:GetText(), ""); check("once", BagBrAInAlways:GetChecked(), nil); check("only here", BagBrAInAccount:GetChecked(), nil)
 
+-- the form says by itself what is usually done with the item
+local function take() for _, f in ipairs(Sim.frames()) do if f.advice then return f.take, f.advice:GetText() end end end
+local function advice() return (select(2, take())) end
+local function did(label, to, id) table.insert(ns.char.history, { id = id or 1, label = label, to = to, time = #ns.char.history * 3600 + 1, count = 1, f = { v = 1 } }) end
+setup(); check("no item, no suggestion", advice(), ""); check("nor a button", take():IsShown(), nil)
+did("mail", "Kate"); ns.RuleUI.select("vendor sell"); drag(0, 1)
+check("dropped: suggested", advice(), "Suggestion: mail to Kate, you did this 1 of 1 times"); check("the form stays", BagBrAInAction.value, "vendor sell"); check("no rule from it", #ns.char.rules, 0)
+take().scripts.OnEnter(take()); check("tooltip: all of it", GameTooltip.lines[2]:find("mail to Kate (100%)", 1, true) ~= nil, true)
+Sim.click(take()); check("use: fills the form", BagBrAInAction.value .. " " .. BagBrAInTo:GetText(), "mail Kate"); check("use: saves nothing", #ns.char.rules, 0)
+ns.RuleUI.add(); check("then adds it", rule().to, "Kate"); check("the next item: empty again", advice(), ""); check("without a button", take():IsShown(), nil)
+drag(0, 1); check("also with a rule", advice():find("^Suggestion: mail") ~= nil, true)
+Sim.click(BagBrAInSlot); check("slot emptied", advice(), "")
+setup(); drag(0, 1); check("nothing known: says so", advice(), "No suggestion: never handled before"); check("nothing to use", take():IsShown(), nil)
+setup(); did("auction"); drag(0, 1); check("auction", advice(), "No suggestion: usually put up for auction")
+setup(); did("bank"); did("sell"); drag(0, 1); check("unclear", advice(), "No suggestion: not clear from what you did before")
+setup(); did("bank"); ns.Recommend.reject((ns.Recommend.item(1))); drag(0, 1); check("rejected", advice(), "No suggestion: you have rejected it")
+setup(); Sim.defineItem(3, { name = "Rock", quality = 0 }); Sim.put(0, 2, 3); did("trash", nil, 3); drag(0, 2)
+check("destroy: said", advice(), "Suggestion: destroy, you destroyed it 1 of 1 times"); check("but there is no rule for it", take():IsShown(), nil)
+setup(); did("bank", nil, 2); ns.RuleUI.fill("bank deposit", 2, "item:2"); check("not in the bags", advice(), "No suggestion: only for items in your bags")
+Sim.put(0, 2, 2); for _, f in ipairs(Sim.frames()) do if f.text == "Choose item" and f.scripts.OnClick then Sim.click(f) break end end
+for _, f in ipairs(Sim.frames()) do if f.entry and f.entry.id == 2 and f:IsShown() then Sim.click(f) break end end
+check("chosen from the list as well", advice(), "Suggestion: put into the bank, you did this 1 of 1 times")
+
 -- the tab looks by itself, and says why there is nothing
 local function status() for _, text in ipairs({ "No recommendations for 1 item: 1 new.", "No recommendations for 2 items: 2 new.", "Thinking...", "1 recommendation for 1 item." }) do if Sim.shows(text) then return text end end end
 local function wait() assert(Sim.run(function() return not ns.Recommend.active() end, 60)) end

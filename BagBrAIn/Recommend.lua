@@ -78,8 +78,8 @@ local TEXT = { bank = "put into the bank", sell = "sell", trash = "destroy" }
 -- would only hide the useful ones. They are counted in the summary.
 local ONLY_COUNTED = { keep = "kept", auction = "auction", craft = "craft" }
 
--- Returns { line, id, link, label, to, action, carried } for this item, or nil and why there is
--- nothing to do. The label can differ from that of the action.
+-- Returns { line, text, reason, id, link, label, to, action, carried } for this item, or nil and why
+-- there is nothing to do. The label can differ from that of the action.
 local function advise(item, action, sure, reason)
 	local info, label, to = item.info, action.label, action.to
 	if label == "trash" and info.price > 0 then label = "sell" end
@@ -90,7 +90,7 @@ local function advise(item, action, sure, reason)
 	if item.protected(rule) then return nil, "protected" end
 	local text = label == "mail" and "mail to " .. to or TEXT[label]
 	local line = ("%s -> %s (%d%%): %s"):format(info.link, text, math.floor(sure * 100), reason)
-	return { line = line, id = info.id, link = info.link, label = label, to = to, action = action, carried = item.carried }
+	return { line = line, text = text, reason = reason, id = info.id, link = info.link, label = label, to = to, action = action, carried = item.carried }
 end
 
 -- Turns the label from the model into an action, and gives the reason. The model does not
@@ -199,6 +199,26 @@ end)
 
 function Recommend.active() return job ~= nil end
 
+-- An item in this slot, as advise needs it.
+local function describe(info, bag, slot, worn, carried)
+	return { info = info, carried = carried[info.id].count, protected = Rules.protection(info, bag, slot, worn) }
+end
+
+-- What is usually done with this one item in the bags, at once and without the model. Returns the
+-- same as advise, also if a rule covers the item: the player is asking about it. The reason can
+-- also be one of byHistory, or "away" if it is not in the bags.
+function Recommend.item(id)
+	local item
+	local worn, carried = Rules.worn(), Contents.of("bags")
+	Items.each(ns.BAGS, function(bag, slot, info)
+		if info.id == id and not item then item = describe(info, bag, slot, worn, carried) end
+	end)
+	if not item then return nil, "away" end
+	local action, share, reason = byHistory(History.record(), History.record(true), id, item.carried)
+	if not action then return nil, share end
+	return advise(item, action, share, reason)
+end
+
 -- Reads everything that depends on the slots at once. The model needs many frames, and until
 -- then the items can be somewhere else.
 function look(guess, report)
@@ -212,7 +232,7 @@ function look(guess, report)
 		if judged[info.id] then return end
 		if Rules.find(info, bag, slot, worn) then ruled[info.id] = true return end
 		judged[info.id] = true
-		local item = { info = info, carried = carried[info.id].count, protected = Rules.protection(info, bag, slot, worn) }
+		local item = describe(info, bag, slot, worn, carried)
 		local action, share, reason = byHistory(own, everyone, info.id, item.carried)
 		if action then
 			local found, why = advise(item, action, share, reason)

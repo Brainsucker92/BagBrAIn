@@ -4,7 +4,7 @@
 local _, ns = ...
 local RuleUI = {}
 ns.RuleUI = RuleUI
-local UI, Widgets, Rules, Request = ns.UI, ns.Widgets, ns.Rules, ns.Request
+local UI, Widgets, Rules, Request, Recommend = ns.UI, ns.Widgets, ns.Rules, ns.Request, ns.Recommend
 local label, button, box, checkbox, dropdown, setShown = Widgets.label, Widgets.button, Widgets.box, Widgets.checkbox, Widgets.dropdown, Widgets.setShown
 local help = Widgets.help
 local say = UI.say
@@ -29,11 +29,26 @@ local function showFields()
 	for name, widget in pairs(fields) do setShown(widget, name == "account" or used[name]) end
 end
 
+-- Why Recommend.item has nothing to suggest.
+local NOTHING = { kept = "usually kept", auction = "usually put up for auction", craft = "usually used in a profession",
+	protected = "it is protected", absent = "the recipient is not here", rejected = "you have rejected it",
+	unclear = "not clear from what you did before", new = "never handled before", away = "only for items in your bags" }
+
+-- Shows below the item what is usually done with it. The form changes only if the player wants it.
+local function suggest(id)
+	local found, why
+	if id then found, why = Recommend.item(id) end
+	form.suggestion = found
+	form.advice:SetText(found and ("Suggestion: %s, %s"):format(found.text, found.reason) or why and "No suggestion: " .. NOTHING[why] or "")
+	setShown(form.take, found and Request.kindFor(found.label)) -- there is no rule for destroying
+end
+
 local function setItem(id, link)
 	item = id and { id = id, link = link }
 	form.slot.link = link
 	form.slot.icon:SetTexture(id and GetItemIcon(id) or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
 	form.name:SetText(link or "Drag or choose an item")
+	suggest(id)
 end
 
 -- the items to choose from ---------------------------------------------------
@@ -169,7 +184,18 @@ local function buildForm(parent)
 		else showPicker(true) end
 	end)
 	parent.slot = slot
-	parent.name = label(parent, "", 48, -16, "GameFontHighlight")
+	parent.name = label(parent, "", 48, -7, "GameFontHighlight")
+	parent.advice = label(parent, "", 48, -24, "GameFontHighlightSmall")
+	parent.advice:SetWidth(310) -- up to the button
+	parent.advice:SetHeight(12)
+	parent.advice:SetJustifyH("LEFT")
+	parent.take = button(parent, "Use", 50, 366, -10, function()
+		local s = parent.suggestion
+		RuleUI.fill(Request.kindFor(s.label).what, s.id, s.link, s.to)
+	end)
+	help(parent.take, "Use the suggestion", function()
+		return (parent.suggestion and parent.suggestion.line .. "\n" or "") .. "Fills the form with it. Nothing is saved or moved until you press Add rule."
+	end)
 
 	parent.menu = dropdown("BagBrAInAction", parent, "", 150, 0, -46, function() return ACTIONS end, selected, select_)
 

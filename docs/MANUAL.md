@@ -101,6 +101,10 @@ it is for and what happens if you leave it empty.
      also switch above the list. "Search" filters it.
    - Bank and guild bank appear as last seen. Open the bank, and each tab of the guild
      bank, once with every character. Numbers appear after the next such visit.
+   - Below the item you see what you usually do with it, as in
+     [Suggestions](#suggestions), or why there is no suggestion. **Use** fills the form with
+     it. If you ignore it, nothing changes. It works only for items in your bags, and it
+     never guesses.
 2. Choose what should happen: bank, guild bank, stock, reserve, sell, mail or never
    touch. "Never touch" goes in front of the other rules of its kind (this character or
    all characters), so that none of them applies.

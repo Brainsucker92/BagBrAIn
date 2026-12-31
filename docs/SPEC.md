@@ -442,6 +442,9 @@ Shift and right click: stack; drag: move it around the minimap). Tabs:
   or guild bank as last seen, with counts; withdrawing shows where the item is); the list of rules with search, move, remove,
   a switch between character and account, and a tooltip with what a rule matches. A row acts
   only on the rule it shows. If that one has just been done and removed, nothing happens.
+  - An item put into the form shows at once what is usually done with it, or why nothing is
+    suggested: also if a rule covers it already, and also what the list only counts. It uses only
+    the history, as the model takes many seconds. "Use" fills the form, nothing else changes it.
 - "Group rule": conditions from dropdowns and fields, with a preview of the matching
   items before the rule is added. It is made again when the bags or the rules change.
 - "Suggestions": the list, and the summary below it. A suggestion only fills the form, and
@@ -496,7 +499,7 @@ Every `/bb` command repeats the message.
 
 - Window: whether the auction house type names are those of
   the items, the dropdown menus, dragging an item onto the slot (also from the
-  guild bank), scrolling and Escape.
+  guild bank), scrolling and Escape. Whether the suggestion below the item fits in its line.
 - Minimap button: position and dragging.
 - Recommendations: whether they match what the player would do.
 - Auctions: whether NEW_AUCTION_UPDATE and the message ERR_AUCTION_STARTED come as expected,
