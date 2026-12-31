@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5-beta
+
+- New: rules for groups can depend on how many of an item you carry, all stacks together. For
+  example, `/bb rule add bank subtype=Herb count<5` puts only rests of herbs into the bank that
+  are too small for milling. In the window, enter the number in "Carried from" and "to" in the
+  tab "Group rule".
+- Suggestions for herbs take the number in your bags into account: if you only put rests of fewer
+  than five into the bank, the bank is no longer suggested for more.
+- Fixed: milling with a button of another addon, such as Enchantrix, was not recorded.
+
+The new features have so far been tested only in a simulator.
+
 ## 0.4-beta
 
 - New: `/bb stack` merges all partial stacks in your bags, or in the open bank or guild bank
